@@ -1,0 +1,187 @@
+#include "Views.h"
+
+namespace detec::ui
+{
+using namespace juce;
+
+Panel panelFor (const String& t)
+{
+    if (t == "Drive") return Panel::Petrol;
+    if (t == "Gate")  return Panel::Grey;
+    if (t == "Echo")  return Panel::Navy;
+    return Panel::Black;
+}
+
+static std::pair<String, String> endsFor (const ParamSpec& s)
+{
+    auto fmt = [&s] (float v) {
+        if (s.unit == "Hz") return v >= 1000.f ? String (v / 1000.f, v >= 10000.f ? 0 : 1) + "K" : String ((int) v);
+        if (s.unit == "dB") return (v > 0 ? "+" : "") + String ((int) v);
+        if (s.unit == "ms") return String (v, v < 1.f ? 1 : 0) + "MS";
+        if (s.key == "mix") return String (v <= 0.f ? "DRY" : "WET");
+        return String (v, 0);
+    };
+    return { fmt (s.lo), fmt (s.hi) };
+}
+
+// =================================================================== ModuleView
+ModuleView::ModuleView (AudioProcessorValueTreeState& st, Module& m, const String& pre)
+    : module (m), panel (panelFor (m.typeName()))
+{
+    auto tipFn = [this] (const String& t) { tip (t); };
+    bool first = true;
+    for (auto& s : m.specs())
+    {
+        if (s.key.startsWith ("st") && s.key.substring (2).containsOnly ("0123456789")) continue;   // gate steps live in the step editor
+        if (s.kind == ParamSpec::Float)
+        {
+            auto style = first ? KnobStyle::Hero : (s.key == "mix" || s.key == "output" || s.key == "input" ? KnobStyle::Black : KnobStyle::Alu);
+            if (first && panel == Panel::Grey) style = KnobStyle::Cap;
+            auto* k = new Knob (st, pre + s.key, s.name, first && style != KnobStyle::Cap ? style : style, panel, tipFn, s.tip);
+            auto e = endsFor (s);
+            if (! first) { k->endLo = e.first; k->endHi = e.second; }
+            if (first) hero.reset (k); else knobs.add (k);
+            addAndMakeVisible (k);
+            first = false;
+        }
+        else if (s.kind == ParamSpec::Choice)
+            addAndMakeVisible (chips.add (new ChoiceChips (st, pre + s.key, tipFn, s.tip)));
+        else
+            addAndMakeVisible (keys.add (new LitKey (st, pre + s.key, s.name, panel, tipFn, s.tip)));
+    }
+    if (auto* gate = dynamic_cast<GateModule*> (&m))
+    {
+        steps = std::make_unique<StepEditor> (st, pre, gate->currentStep);
+        addAndMakeVisible (*steps);
+        for (auto name : { "A", "B", "C", "D" })
+        {
+            auto* b = patternButtons.add (new TextButton (name));
+            const int idx = patternButtons.size() - 1;
+            b->onClick = [this, idx] { steps->loadPattern (idx); };
+            b->setTooltip ("Load pattern " + String (name));
+            addAndMakeVisible (b);
+        }
+    }
+    else
+    {
+        vu = std::make_unique<Vu> (m.meter);
+        addAndMakeVisible (*vu);
+    }
+    line.setDefault (m.typeName() + " - HOVER A CONTROL");
+    addAndMakeVisible (line);
+}
+
+void ModuleView::paint (Graphics& g)
+{
+    paintPanel (g, getLocalBounds().toFloat(), panel);
+    g.setColour (legendFor (panel).withAlpha (0.75f));
+    g.setFont (jost (11.f, true).withExtraKerningFactor (0.3f));
+    g.drawText (module.typeName().toUpperCase() + "  -  DETEC", getLocalBounds().reduced (32, 10).removeFromTop (16), Justification::centredLeft, false);
+}
+
+void ModuleView::resized()
+{
+    auto r = getLocalBounds().reduced (32, 10);
+    r.removeFromTop (22);
+    auto left = r.removeFromLeft (190);
+    if (hero) hero->setBounds (left.withSizeKeepingCentre (180, jmin (left.getHeight(), 196)));
+
+    // right: small knobs in a grid (4 per row), keys underneath / beside
+    const int kw = 84, kh = 96;
+    const int cols = 4;
+    auto right = r.removeFromRight (cols * kw + (keys.isEmpty() ? 0 : 76));
+    if (! keys.isEmpty())
+    {
+        auto kcol = right.removeFromRight (76);
+        const int kH = kcol.getHeight() / jmax (1, keys.size());
+        for (auto* k : keys) k->setBounds (kcol.removeFromTop (kH).withSizeKeepingCentre (72, jmin (kH, 84)));
+    }
+    for (int i = 0; i < knobs.size(); ++i)
+        knobs[i]->setBounds (right.getX() + (i % cols) * kw, right.getY() + (i / cols) * (kh + 4), kw, kh);
+
+    // centre: display stack
+    auto mid = r.reduced (18, 6);
+    line.setBounds (mid.removeFromBottom (28));
+    mid.removeFromBottom (12);
+    for (auto* c : chips) { c->setBounds (mid.removeFromTop (24)); mid.removeFromTop (8); }
+    if (steps)
+    {
+        auto pb = mid.removeFromBottom (24);
+        for (auto* b : patternButtons) { b->setBounds (pb.removeFromLeft (36)); pb.removeFromLeft (6); }
+        mid.removeFromBottom (6);
+        steps->setBounds (mid);
+    }
+    else if (vu)
+    {
+        vu->setVisible (mid.getHeight() >= 60);
+        vu->setBounds (mid.withSizeKeepingCentre (jmin (mid.getWidth(), 200), jmin (mid.getHeight(), 92)));
+    }
+}
+
+// =================================================================== SlotView
+SlotView::SlotView (AudioProcessorValueTreeState& st, int idx, std::vector<std::unique_ptr<Module>>& mods,
+                    std::function<void (int, int)> onSwap)
+    : state (st), index (idx), modules (mods),
+      typeWatch (*st.getParameter ("s" + String (idx + 1) + "_type"), [this] (float v) { rebuild ((int) v); })
+{
+    const auto pre = "s" + String (idx + 1) + "_";
+    picker.addItem ("EMPTY", 1);
+    for (auto& t : moduleTypes()) picker.addItem (t.name.toUpperCase(), picker.getNumItems() + 1);
+    addAndMakeVisible (picker);
+    pickerAtt = std::make_unique<AudioProcessorValueTreeState::ComboBoxAttachment> (st, pre + "type", picker);
+    power = std::make_unique<LitKey> (st, pre + "on", "ON", Panel::Black, nullptr, String());
+    addAndMakeVisible (*power);
+    up.onClick = [onSwap, idx] { if (idx > 0) onSwap (idx, idx - 1); };
+    down.onClick = [onSwap, idx] { onSwap (idx, idx + 1); };
+    addAndMakeVisible (up); addAndMakeVisible (down);
+    typeWatch.sendInitialUpdate();
+}
+
+void SlotView::rebuild (int type)
+{
+    if (type == currentType) return;
+    currentType = type;
+    view.reset();
+    if (type > 0 && type <= (int) modules.size())
+    {
+        const auto& t = moduleTypes()[(size_t) type - 1];
+        view = std::make_unique<ModuleView> (state, *modules[(size_t) type - 1], "s" + String (index + 1) + "_" + t.id + "_");
+        addAndMakeVisible (*view);
+    }
+    resized();
+    repaint();
+}
+
+void SlotView::paint (Graphics& g)
+{
+    auto r = getLocalBounds().toFloat();
+    g.setColour (Colours::black.withAlpha (0.6f)); g.fillRect (r.translated (0, 4));
+    paintEars (g, r);
+    auto side = r.reduced (36.f, 0.f).removeFromLeft (96.f);
+    paintPanel (g, side, Panel::Black);
+    g.setColour (col::cream.withAlpha (0.6f));
+    g.setFont (jost (11.f, true).withExtraKerningFactor (0.3f));
+    g.drawText ("SLOT " + String (index + 1), side.removeFromTop (34.f), Justification::centred, false);
+    if (! view)
+    {
+        auto e = r.reduced (36.f, 0.f).withTrimmedLeft (96.f);
+        paintPanel (g, e, Panel::Black);
+        glowText (g, "EMPTY  -  PICK A MODULE ON THE LEFT", e.reduced (40.f, 90.f), vt (24.f), col::teal.withAlpha (0.6f), Justification::centred);
+    }
+}
+
+void SlotView::resized()
+{
+    auto r = getLocalBounds().reduced (36, 0);
+    auto side = r.removeFromLeft (96).reduced (10, 0);
+    side.removeFromTop (34);
+    picker.setBounds (side.removeFromTop (24));
+    side.removeFromTop (12);
+    power->setBounds (side.removeFromTop (76));
+    side.removeFromTop (8);
+    auto mv = side.removeFromTop (24);
+    up.setBounds (mv.removeFromLeft (mv.getWidth() / 2 - 2));
+    down.setBounds (mv.removeFromRight (mv.getWidth() - 4));
+    if (view) view->setBounds (r);
+}
+} // namespace detec::ui

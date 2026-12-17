@@ -5,7 +5,7 @@
 // and returns a sample that stays roughly within -1..1.
 namespace detec
 {
-enum class Character { Smooth, Tube, Fold, Hard };
+enum class Character { Smooth, Tube, Tape, Fold, Hard };
 
 inline float shapeSmooth (float x)   // sine-style soft clip, very gentle knee
 {
@@ -17,6 +17,12 @@ inline float shapeTube (float x, float bias)   // asymmetric, adds even harmonic
 {
     const float y = std::tanh (x + bias) - std::tanh (bias);
     return y;
+}
+
+inline float shapeTape (float x)   // soft knee that compresses before it clips
+{
+    const float y = x / (1.0f + std::fabs (x) * 0.6f);
+    return std::tanh (y * 1.25f);
 }
 
 inline float shapeFold (float x)   // wavefolder, goes metallic when pushed
@@ -37,6 +43,7 @@ inline float saturate (Character c, float x, float bias)
     {
         case Character::Smooth: return shapeSmooth (x);
         case Character::Tube:   return shapeTube (x, bias);
+        case Character::Tape:   return shapeTape (x);
         case Character::Fold:   return shapeFold (x);
         case Character::Hard:   return shapeHard (x) * 1.5f;
     }

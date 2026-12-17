@@ -1,0 +1,48 @@
+#include "Module.h"
+
+namespace detec
+{
+void Module::addParams (juce::AudioProcessorValueTreeState::ParameterLayout& l, const juce::String& pre) const
+{
+    using namespace juce;
+    const auto modName = typeName();
+    for (auto& s : specs())
+    {
+        const ParameterID id { pre + s.key, 1 };
+        const auto name = pre.isEmpty() ? s.name : pre.toUpperCase().trimCharactersAtEnd ("_") + " " + modName + " " + s.name;
+        if (s.kind == ParamSpec::Float)
+        {
+            NormalisableRange<float> r (s.lo, s.hi);
+            if (s.centre > 0) r.setSkewForCentre (s.centre);
+            l.add (std::make_unique<AudioParameterFloat> (id, name, r, s.def, AudioParameterFloatAttributes().withLabel (s.unit)));
+        }
+        else if (s.kind == ParamSpec::Choice)
+            l.add (std::make_unique<AudioParameterChoice> (id, name, s.choices, (int) s.def));
+        else
+            l.add (std::make_unique<AudioParameterBool> (id, name, s.def > 0.5f));
+    }
+}
+
+void Module::bind (juce::AudioProcessorValueTreeState& st, const juce::String& pre)
+{
+    prefix = pre;
+    for (auto& s : specs())
+        raw[s.key] = st.getRawParameterValue (pre + s.key);
+}
+
+float Module::p (const juce::String& key) const
+{
+    auto it = raw.find (key);
+    jassert (it != raw.end() && it->second != nullptr);
+    return it->second->load();
+}
+
+void Module::updateMeter (const juce::AudioBuffer<float>& b)
+{
+    float pk = 0.f;
+    for (int c = 0; c < b.getNumChannels(); ++c)
+        pk = juce::jmax (pk, b.getMagnitude (c, 0, b.getNumSamples()));
+    const float m = meter.load();
+    meter.store (pk > m ? pk : m * 0.9f + pk * 0.1f);
+}
+} // namespace detec
