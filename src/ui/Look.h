@@ -143,4 +143,16 @@ private:
     juce::String prefix;
     std::atomic<int>& playhead;
 };
+// ---------------------------------------------------------------- pan position scope (VFD)
+class PanScope : public juce::Component, private juce::Timer
+{
+public:
+    explicit PanScope (std::atomic<float>& src) : source (src) { startTimerHz (30); }
+    void paint (juce::Graphics&) override;
+
+private:
+    void timerCallback() override { trail.insert (trail.begin(), source.load()); if (trail.size() > 24) trail.pop_back(); repaint(); }
+    std::atomic<float>& source;
+    std::vector<float> trail;
+};
 } // namespace detec::ui

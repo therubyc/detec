@@ -113,7 +113,8 @@ void Look::drawRotarySlider (Graphics& g, int x, int y, int w, int h, float pos,
     const Colour legend ((uint32) (int64) s.getProperties().getWithDefault ("legend", (int64) col::cream.getARGB()));
     const auto area = Rectangle<float> ((float) x, (float) y, (float) w, (float) h);
     const float scaleR = jmin (area.getWidth(), area.getHeight()) * 0.5f;
-    const float bodyR = scaleR - (style == KnobStyle::Hero ? 18.f : 11.f);
+    const bool numbers = s.getProperties().getWithDefault ("numbers", false);
+    const float bodyR = scaleR - (numbers ? 34.f : (style == KnobStyle::Hero ? 18.f : 11.f));
     const auto c = area.getCentre();
     const float ang = a0 + pos * (a1 - a0);
 
@@ -125,6 +126,11 @@ void Look::drawRotarySlider (Graphics& g, int x, int y, int w, int h, float pos,
         const float d = (i % 5 == 0) ? (style == KnobStyle::Hero ? 5.f : 4.f) : (style == KnobStyle::Hero ? 3.f : 2.5f);
         const auto pt = c.getPointOnCircumference (bodyR + (style == KnobStyle::Hero ? 10.f : 6.5f), a);
         g.fillEllipse (Rectangle<float> (d, d).withCentre (pt));
+        if (numbers)
+        {
+            g.setFont (jost (12.f, true));
+            g.drawText (String (i), Rectangle<float> (22.f, 14.f).withCentre (c.getPointOnCircumference (bodyR + 26.f, a)), Justification::centred, false);
+        }
     }
 
     auto body = Rectangle<float> (bodyR * 2, bodyR * 2).withCentre (c);
@@ -437,5 +443,31 @@ void StepEditor::loadPattern (int idx)
             p->beginChangeGesture(); p->setValueNotifyingHost (p->convertTo0to1 (GateModule::patterns[idx][i])); p->endChangeGesture();
         }
     repaint();
+}
+
+// =================================================================== Pan scope
+void PanScope::paint (Graphics& g)
+{
+    auto r = getLocalBounds().toFloat();
+    paintVfd (g, r);
+    auto in = r.reduced (16.f, 10.f);
+    const float cy = in.getCentreY();
+    g.setColour (col::teal.withAlpha (0.25f));
+    g.drawHorizontalLine ((int) cy, in.getX(), in.getRight());
+    for (int i = 0; i <= 8; ++i)
+    {
+        const float x = in.getX() + in.getWidth() * i / 8.f;
+        g.drawVerticalLine ((int) x, cy - (i % 4 == 0 ? 8.f : 4.f), cy + (i % 4 == 0 ? 8.f : 4.f));
+    }
+    glowText (g, "L", in.withWidth (20), vt (20.f), col::teal.withAlpha (0.7f), Justification::centredLeft);
+    glowText (g, "R", in.withTrimmedLeft (in.getWidth() - 20), vt (20.f), col::teal.withAlpha (0.7f), Justification::centredRight);
+    for (size_t i = trail.size(); i-- > 0;)
+    {
+        const float x = in.getX() + 24.f + (in.getWidth() - 48.f) * (trail[i] + 1.f) * 0.5f;
+        const float a = 1.f - (float) i / (float) trail.size();
+        const float d = i == 0 ? 16.f : 10.f * a;
+        g.setColour ((i == 0 ? col::amber : col::teal).withAlpha (i == 0 ? 1.f : 0.35f * a));
+        g.fillEllipse (Rectangle<float> (d, d).withCentre ({ x, cy }));
+    }
 }
 } // namespace detec::ui

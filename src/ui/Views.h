@@ -1,5 +1,6 @@
 #pragma once
 #include "Look.h"
+#include "DriveParts.h"
 #include "../core/Modules.h"
 
 namespace detec::ui
@@ -25,8 +26,12 @@ private:
     juce::OwnedArray<ChoiceChips> chips;
     juce::OwnedArray<LitKey> keys;
     std::unique_ptr<StepEditor> steps;
-    juce::OwnedArray<juce::TextButton> patternButtons;
+    std::unique_ptr<RubberKey> presetPrev, presetNext;
+    std::unique_ptr<juce::TextButton> rand;
+    VfdLine presetName;
+    int presetIndex = 0;
     std::unique_ptr<Vu> vu;
+    std::unique_ptr<PanScope> scope;
     VfdLine line;
 };
 

@@ -1,5 +1,6 @@
 #pragma once
 #include "Module.h"
+#include "Airwindows.h"
 
 namespace detec
 {
@@ -7,6 +8,10 @@ namespace detec
 class DriveModule : public Module
 {
 public:
+    static constexpr int numCharacters = 8;
+    struct CharInfo { const char* name; const char* desc; const char* source; const char* a; const char* b; };
+    static const CharInfo characters[numCharacters];
+
     juce::String typeName() const override { return "Drive"; }
     std::vector<ParamSpec> specs() const override;
     void prepare (const juce::dsp::ProcessSpec&) override;
@@ -15,11 +20,15 @@ public:
     int latency() const override { return (int) std::round (oversampling.getLatencyInSamples()); }
 
 private:
+    void saturateBlock (juce::dsp::AudioBlock<float>&, double rate, int character, float a, float b);
     juce::dsp::Oversampling<float> oversampling { 2, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true };
     juce::dsp::StateVariableTPTFilter<float> lowCut, highCut;
     juce::dsp::FirstOrderTPTFilter<float> tone;
-    juce::dsp::DryWetMixer<float> mixer { 256 };
-    juce::SmoothedValue<float> inGain, drive, outGain, bias;
+    juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Lagrange3rd> dryDelay { 4096 }, rawDelay { 4096 };
+    juce::AudioBuffer<float> dry;
+    juce::SmoothedValue<float> inGain, drive, outGain, mix, active;
+    aw::Density density; aw::Purest purest; aw::DeRez derez;
+    float sagEnv[2] {};
     double sr = 44100.0;
 };
 
@@ -29,6 +38,10 @@ class GateModule : public Module
 public:
     static constexpr int numSteps = 16;
     static const float patterns[4][numSteps];
+    struct Preset { const char* name; int rate, mode; float length, attack, release, swing; float steps[numSteps]; };
+    static const std::vector<Preset>& presets();
+    static void applyPreset (juce::AudioProcessorValueTreeState&, const juce::String& prefix, int index);
+    static void randomise (juce::AudioProcessorValueTreeState&, const juce::String& prefix);
     juce::String typeName() const override { return "Gate"; }
     std::vector<ParamSpec> specs() const override;
     void prepare (const juce::dsp::ProcessSpec&) override;
@@ -39,6 +52,27 @@ public:
 private:
     double sr = 44100.0, freePpq = 0.0;
     float env = 0.f;
+    juce::SmoothedValue<float> mix;
+};
+
+// ---------------------------------------------------------------- PAN
+class PanModule : public Module
+{
+public:
+    juce::String typeName() const override { return "Pan"; }
+    std::vector<ParamSpec> specs() const override;
+    void prepare (const juce::dsp::ProcessSpec&) override;
+    void reset() override { freePpq = 0.0; trigPhase = 0.0; env = 0.f; armed = true; pan = 0.f; held = 0.f; lastCycle = -1; }
+    void process (juce::AudioBuffer<float>&, const TimeInfo&) override;
+    std::atomic<float> position { 0.f };   // -1 left .. +1 right, for the UI
+
+private:
+    float shape (int s, double ph, long long cycle);
+    double sr = 44100.0, freePpq = 0.0, trigPhase = 0.0;
+    float env = 0.f, pan = 0.f, held = 0.f;
+    bool armed = true;
+    long long lastCycle = -1;
+    juce::Random rng;
     juce::SmoothedValue<float> mix;
 };
 

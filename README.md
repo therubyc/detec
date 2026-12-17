@@ -4,8 +4,8 @@ Eigene Audio-Effekte (JUCE 8, VST3 + Standalone).
 
 | Plugin | Was |
 |---|---|
-| **Detec Drive** | Sättigung mit eigener Hardware-Oberfläche, 6 Presets |
-| **Detec Rack** | 4 Slots in Serie, jedes Modul in jeden Slot: Drive, Gate, Echo |
+| **Detec Drive** | Sättigung, Oberfläche wie im Mockup, 8 Charaktere, 6 Presets |
+| **Detec Rack** | 4 Slots in Serie, jedes Modul in jeden Slot: Drive, Gate, Echo, Pan |
 
 ## Bauen (Windows)
 Doppelklick auf `build.bat`. Beim ersten Mal lädt CMake JUCE 8.0.15 herunter.
@@ -14,10 +14,15 @@ Danach in Ableton: Einstellungen → Plug-ins → "VST3 Custom Folder" auf
 `C:\Program Files\Common Files\VST3` kopieren. Bei einem Update Ableton neu scannen lassen.
 
 ## Module
-- **Drive**: IN → Low Cut → Tone → Drive (4× Oversampling, 5 Kennlinien: Smooth, Tube, Tape, Fold, Hard, plus Bias)
-  → High Cut → Mix → Output. SUPERNOVA = +20 dB. LINK senkt den Output mit dem Drive (an/aus, nichts versteckt).
-- **Gate**: 16 Steps, im Display mit der Maus zeichnen, Patterns A–D. Modi Gate / Trem / Pan,
-  Rate 1/8–1/32, Length, Attack, Release, Swing, Mix. Läuft zur DAW synchron (steht die DAW, läuft es frei).
+- **Drive**: IN → Low Cut → Tone → Drive (4× Oversampling) → High Cut → Mix → Output.
+  Charaktere: Tube, Tape, Fold (Detec) sowie Density, Spiral, Purest, Mojo, DeRez (Airwindows, MIT).
+  ALGO A/B im Display (ziehen, Doppelklick = Standard) ändern ihre Bedeutung je Charakter (z. B. Bias/Sag, Density/Highpass, Rate/Rez).
+  SUPERNOVA = +20 dB, ANTI = nur hören, was die Sättigung hinzufügt, RAW = ohne Oversampling, IN/OUT = knackfreier Bypass,
+  LINK = Output folgt dem Drive. Das rote Display zeigt Preset und den zuletzt bewegten Wert.
+- **Gate**: 16 Steps im Display zeichnen, 16 Presets (◀ ▶) plus RAND. Modi Gate / Trem / Pan,
+  Rate 1/8 – 1/32 inkl. Triolen, Length, Attack, Release, Swing, Mix. Synchron zur DAW.
+- **Pan**: Auto-Panner. AUTO läuft im Takt (1/1 – 1/8T, Sinus, Dreieck, Rechteck, Rampe, Zufall),
+  TRIGGER springt bei jedem Treffer über der Threshold auf die andere Seite. Depth, Center, Phase, Smooth, Mix.
 - **Echo**: Zeit synchron (1/16 – 1/2), Feedback bis 110 % (der Loop sättigt), Tone im Loop,
   Engine Tape (Wow, Flutter, Drift, Sättigung) oder Digital, Mono oder Ping, Wobble, Duck, Freeze, Mix.
 
@@ -39,4 +44,4 @@ Repo pushen → Actions baut Windows und macOS (`.github/workflows/build.yml`), 
 ## Lizenzen
 JUCE 8: AGPLv3 oder kommerzielle JUCE-Lizenz (für Closed-Source-Verkauf nötig, siehe juce.com).
 Schriften Jost und VT323: SIL Open Font License (assets/OFL-*.txt).
-Airwindows-Code (MIT) ist noch nicht enthalten; beim Einbau Copyright-Hinweis von Chris Johnson mitliefern.
+Airwindows-Algorithmen (Density, Spiral, PurestDrive, Mojo, DeRez): Copyright (c) Chris Johnson, MIT-Lizenz, siehe licenses/AIRWINDOWS-LICENSE.txt. Der Hinweis muss in jeder veröffentlichten Version mitgeliefert werden.

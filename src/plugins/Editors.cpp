@@ -1,12 +1,13 @@
 #include "Plugins.h"
+#include "../ui/DriveParts.h"
 
 namespace detec
 {
 using namespace juce;
 using namespace ui;
 
-// =================================================================== Detec Drive front panel
-class DriveEditor : public AudioProcessorEditor
+// =================================================================== Detec Drive front panel (matches the mockup)
+class DriveEditor : public AudioProcessorEditor, private Timer
 {
 public:
     explicit DriveEditor (DriveProcessor& p)
@@ -14,111 +15,175 @@ public:
     {
         setLookAndFeel (&look);
         auto& st = p.state;
-        auto tip = [this] (const String& t) { line.setText (t); };
+        auto tip = [this] (const String& t) { hoverTip = t; updateStrip(); };
         std::map<String, ParamSpec> s;
         for (auto& sp : p.drive.specs()) s[sp.key] = sp;
 
         hero = std::make_unique<Knob> (st, "drive", "DRIVE", KnobStyle::Hero, Panel::Petrol, tip, s["drive"].tip);
+        hero->slider.getProperties().set ("numbers", true);
         addAndMakeVisible (*hero);
         struct K { const char* id; const char* lbl; KnobStyle st; const char* lo; const char* hi; };
-        const K small[] = { { "input", "INPUT", KnobStyle::Black, "-24", "+24" }, { "lowcut", "LOW CUT", KnobStyle::Alu, "20", "1K" },
-                            { "tone", "TONE", KnobStyle::Alu, "DARK", "OPEN" }, { "bias", "BIAS", KnobStyle::Alu, "0", "10" },
-                            { "highcut", "HIGH CUT", KnobStyle::Alu, "1K", "20K" }, { "mix", "MIX", KnobStyle::Black, "DRY", "WET" },
-                            { "output", "OUTPUT", KnobStyle::Black, "-24", "+12" } };
+        const K small[] = { { "input", "INPUT", KnobStyle::Black, "-12", "+12" }, { "lowcut", "LOW CUT", KnobStyle::Alu, "OFF", "400" },
+                            { "tone", "TONE", KnobStyle::Alu, "DARK", "BRIGHT" }, { "highcut", "HIGH CUT", KnobStyle::Alu, "3", "OFF" },
+                            { "mix", "MIX", KnobStyle::Black, "DRY", "WET" }, { "output", "OUTPUT", KnobStyle::Black, "-12", "+12" } };
         for (auto& k : small)
         {
             auto* kn = knobs.add (new Knob (st, k.id, k.lbl, k.st, Panel::Petrol, tip, s[k.id].tip));
             kn->endLo = k.lo; kn->endHi = k.hi;
             addAndMakeVisible (kn);
         }
-        character = std::make_unique<ChoiceChips> (st, "character", tip, s["character"].tip);
-        addAndMakeVisible (*character);
-        supernova = std::make_unique<LitKey> (st, "supernova", "SUPERNOVA", Panel::Petrol, tip, s["supernova"].tip);
-        link = std::make_unique<LitKey> (st, "link", "LINK", Panel::Petrol, tip, s["link"].tip);
-        addAndMakeVisible (*supernova); addAndMakeVisible (*link);
-        addAndMakeVisible (vu);
-        line.setDefault ("DETEC DRIVE - HOVER ANY CONTROL");
-        addAndMakeVisible (line);
-        addAndMakeVisible (seg);
-        for (auto* b : { &prev, &next }) addAndMakeVisible (b);
-        prev.onClick = [this] { proc.applyPreset (proc.currentPreset - 1); showPreset(); };
-        next.onClick = [this] { proc.applyPreset (proc.currentPreset + 1); showPreset(); };
-        showPreset();
-        setSize (1180, 420);
+        for (auto [id, lbl] : { std::pair { "supernova", "SUPERNOVA" }, { "anti", "ANTI" }, { "raw", "RAW" } })
+            addAndMakeVisible (keys.add (new BezelKey (st, id, lbl, tip, s[id].tip)));
+        lever = std::make_unique<Lever> (st, "inout", tip, s["inout"].tip);
+        addAndMakeVisible (*lever);
+        selector = std::make_unique<ChickenHead> (st, "character", tip, s["character"].tip);
+        addAndMakeVisible (*selector);
+        fieldA = std::make_unique<VfdField> (st, "algoa", tip, s["algoa"].tip);
+        fieldB = std::make_unique<VfdField> (st, "algob", tip, s["algob"].tip);
+        link = std::make_unique<VfdChip> (st, "link", "LINK", tip, s["link"].tip);
+        for (auto* c : std::initializer_list<Component*> { fieldA.get(), fieldB.get(), link.get(), &vu, &seg, &prev, &next })
+            addAndMakeVisible (c);
+        prev.onClick = [this] { proc.applyPreset (proc.currentPreset - 1); };
+        next.onClick = [this] { proc.applyPreset (proc.currentPreset + 1); };
+
+        for (auto* prm : proc.getParameters())
+            if (auto* r = dynamic_cast<RangedAudioParameter*> (prm)) last[r->getParameterID()] = r->getValue();
+        lastTouched = "drive";
+        updateStrip();
+        timerCallback();
+        startTimerHz (25);
+        setSize (1400, 480);
     }
     ~DriveEditor() override { setLookAndFeel (nullptr); }
-
-    void showPreset()
-    {
-        seg.setText (DriveProcessor::presets()[(size_t) proc.currentPreset].name);
-        tag = "RACK PRESET 0" + String (proc.currentPreset + 1) + "  " + String (DriveProcessor::presets()[(size_t) proc.currentPreset].name).toUpperCase();
-        repaint();
-    }
 
     void paint (Graphics& g) override
     {
         g.fillAll (col::rack);
-        auto unit = getLocalBounds().toFloat().reduced (0, 10);
+        auto unit = getLocalBounds().toFloat();
         paintEars (g, unit);
         auto panel = unit.reduced (36.f, 0.f);
         paintPanel (g, panel, Panel::Petrol);
         auto head = panel.reduced (32.f, 0.f).withTrimmedTop (16.f).withHeight (16.f);
         g.setFont (jost (11.f, true).withExtraKerningFactor (0.3f));
         g.setColour (col::cream.withAlpha (0.75f)); g.drawText ("DRIVE", head, Justification::centredLeft, false);
-        g.setColour (col::cream); g.drawText ("DETEC", head, Justification::centred, false);
-        g.setColour (Colour (0xffff8a70)); g.drawText (tag, head, Justification::centredRight, false);
-        g.setColour (col::cream.withAlpha (0.8f)); g.setFont (jost (11.f).withExtraKerningFactor (0.16f));
+        g.setColour (Colour (0xffff8a70)); g.drawText (presetTag(), head, Justification::centredRight, false);
+        g.setColour (Colour (0xffff5a3c)); g.setFont (jost (13.f, true).withExtraKerningFactor (0.6f));
+        g.drawText ("DETEC", head, Justification::centred, false);
+        g.setColour (col::cream.withAlpha (0.85f)); g.setFont (jost (11.f, true).withExtraKerningFactor (0.16f));
         g.drawText ("CHARACTER", charLabel, Justification::centred, false);
-        g.drawText ("RACK PRESET", segLabel, Justification::centred, false);
+        // VFD strip behind the character info
+        paintVfd (g, strip);
+        auto top = strip.reduced (12.f, 8.f).removeFromTop (20.f);
+        const auto& ci = DriveModule::characters[(size_t) character()];
+        if (hoverTip.isNotEmpty())
+            glowText (g, hoverTip, top, vt (19.f), col::teal, Justification::centredLeft);
+        else
+        {
+            glowText (g, String (ci.name).toUpperCase() + "  -  " + ci.desc, top, vt (19.f), col::teal, Justification::centredLeft);
+            glowText (g, ci.source, top, vt (19.f), Colour (0xffff8a50), Justification::centredRight);
+        }
     }
 
     void resized() override
     {
-        auto r = getLocalBounds().reduced (36, 10).reduced (32, 0);
-        r.removeFromTop (16 + 16 + 20);
-        r.removeFromBottom (20);
-        auto row1 = r.removeFromTop (220);
+        auto r = getLocalBounds().reduced (36, 0).reduced (32, 0);
+        r.removeFromTop (16 + 16 + 24);
+        auto row1 = r.removeFromTop (248);
         r.removeFromTop (16);
-        auto row2 = r;
-        const int side = 368;
+        auto row2 = r.removeFromTop (128);
+        const int side = 368, gut = 24;
 
-        auto l1 = row1.removeFromLeft (side), r1 = row1.removeFromRight (side), m1 = row1.reduced (24, 0);
-        hero->setBounds (l1.withSizeKeepingCentre (210, 220));
-        vu.setBounds (m1.removeFromTop (110).withSizeKeepingCentre (230, 110));
-        m1.removeFromTop (12);
-        auto keyRow = m1.removeFromTop (76);
-        supernova->setBounds (keyRow.removeFromLeft (keyRow.getWidth() / 2).withSizeKeepingCentre (96, 76));
-        link->setBounds (keyRow.withSizeKeepingCentre (96, 76));
+        auto l1 = row1.removeFromLeft (side); row1.removeFromLeft (gut);
+        auto r1 = row1.removeFromRight (side); row1.removeFromRight (gut);
+        auto m1 = row1;
+        hero->setBounds (l1.withSizeKeepingCentre (250, 248));
+        vu.setBounds (m1.removeFromTop (150).withSizeKeepingCentre (300, 150));
+        m1.removeFromTop (14);
+        auto keyRow = m1.removeFromTop (74).withSizeKeepingCentre (4 * 86, 74);
+        for (auto* k : keys) k->setBounds (keyRow.removeFromLeft (86));
+        lever->setBounds (keyRow);
+
         charLabel = r1.removeFromTop (16).toFloat();
-        r1.removeFromTop (8);
-        character->setBounds (r1.removeFromTop (28));
-        r1.removeFromTop (16);
-        line.setBounds (r1.removeFromTop (60));
+        auto stripArea = r1.removeFromBottom (72);
+        selector->setBounds (r1.reduced (0, 2));
+        strip = stripArea.toFloat().reduced (6.f, 6.f);
+        auto fields = strip.toNearestInt().reduced (12, 8).removeFromBottom (24);
+        fieldA->setBounds (fields.removeFromLeft (120)); fields.removeFromLeft (8);
+        fieldB->setBounds (fields.removeFromLeft (120));
+        link->setBounds (fields.removeFromRight (64));
 
-        auto l2 = row2.removeFromLeft (side), r2 = row2.removeFromRight (side), m2 = row2.reduced (24, 0);
-        for (int i = 0; i < 3; ++i) knobs[i]->setBounds (l2.removeFromLeft (side / 3));
-        for (int i = 3; i < 7; ++i) knobs[i]->setBounds (r2.removeFromLeft (side / 4));
-        segLabel = m2.removeFromTop (16).toFloat();
-        m2.removeFromTop (8);
-        auto segRow = m2.removeFromTop (56);
-        prev.setBounds (segRow.removeFromLeft (36).withSizeKeepingCentre (36, 30));
-        next.setBounds (segRow.removeFromRight (36).withSizeKeepingCentre (36, 30));
-        seg.setBounds (segRow.reduced (10, 0));
+        auto l2 = row2.removeFromLeft (side); row2.removeFromLeft (gut);
+        auto r2 = row2.removeFromRight (side); row2.removeFromRight (gut);
+        for (int i = 0; i < 3; ++i) knobs[i]->setBounds (l2.removeFromLeft (side / 3).withSizeKeepingCentre (112, 104));
+        for (int i = 3; i < 6; ++i) knobs[i]->setBounds (r2.removeFromLeft (side / 3).withSizeKeepingCentre (112, 104));
+        auto segArea = row2.reduced (0, 14);
+        prev.setBounds (segArea.removeFromLeft (34).withSizeKeepingCentre (34, 54));
+        next.setBounds (segArea.removeFromRight (34).withSizeKeepingCentre (34, 54));
+        seg.setBounds (segArea.reduced (6, 0));
     }
 
 private:
+    int character() const { return jlimit (0, DriveModule::numCharacters - 1, (int) proc.state.getRawParameterValue ("character")->load()); }
+
+    String presetTag() const
+    {
+        return "RACK PRESET 0" + String (proc.currentPreset + 1) + "  " + String (DriveProcessor::presets()[(size_t) proc.currentPreset].name).toUpperCase();
+    }
+
+    void updateStrip()
+    {
+        const auto& ci = DriveModule::characters[(size_t) character()];
+        fieldA->setName (ci.a); fieldB->setName (ci.b);
+        repaint (strip.toNearestInt().expanded (8));
+    }
+
+    static String abbrev (const String& id)
+    {
+        static const std::map<String, String> m { { "drive", "dr" }, { "input", "In" }, { "lowcut", "LC" }, { "tone", "tn" }, { "highcut", "HC" },
+                                                  { "mix", "m" }, { "output", "ou" }, { "algoa", "A" }, { "algob", "b" } };
+        auto it = m.find (id); return it == m.end() ? String() : it->second;
+    }
+
+    String valueText() const
+    {
+        auto* prm = proc.state.getParameter (lastTouched);
+        const float v = prm->convertFrom0to1 (prm->getValue());
+        String num;
+        if (lastTouched == "lowcut" || lastTouched == "highcut") num = v >= 1000.f ? String (v / 1000.f, 1) : String (roundToInt (v));
+        else if (lastTouched == "mix") num = String (roundToInt (v));
+        else if (lastTouched == "tone" || lastTouched.startsWith ("algo")) num = String (roundToInt (v * 100.f));
+        else num = String (v, 1);
+        return abbrev (lastTouched) + " " + num;
+    }
+
+    void timerCallback() override
+    {
+        for (auto& [id, val] : last)
+        {
+            const float now = proc.state.getParameter (id)->getValue();
+            if (now != val) { val = now; if (abbrev (id).isNotEmpty()) lastTouched = id; if (id == "character") updateStrip(); }
+        }
+        const auto txt = String (proc.currentPreset + 1).paddedLeft ('0', 2) + " " + DriveProcessor::presets()[(size_t) proc.currentPreset].name;
+        seg.setTexts (txt, valueText());
+        if (shownPreset != proc.currentPreset) { shownPreset = proc.currentPreset; repaint(); }
+    }
+
     DriveProcessor& proc;
     Look look;
     std::unique_ptr<Knob> hero;
     OwnedArray<Knob> knobs;
-    std::unique_ptr<ChoiceChips> character;
-    std::unique_ptr<LitKey> supernova, link;
-    Vu vu;
-    VfdLine line;
-    SevenSeg seg;
-    TextButton prev { "<" }, next { ">" };
-    String tag;
-    Rectangle<float> charLabel, segLabel;
+    OwnedArray<BezelKey> keys;
+    std::unique_ptr<Lever> lever;
+    std::unique_ptr<ChickenHead> selector;
+    std::unique_ptr<VfdField> fieldA, fieldB;
+    std::unique_ptr<VfdChip> link;
+    VuMeter vu;
+    SegPanel seg;
+    RubberKey prev { false }, next { true };
+    Rectangle<float> charLabel, strip;
+    String hoverTip, lastTouched;
+    std::map<String, float> last;
+    int shownPreset = -1;
 };
 
 AudioProcessorEditor* DriveProcessor::createEditor() { return new DriveEditor (*this); }

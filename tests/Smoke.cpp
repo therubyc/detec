@@ -4,6 +4,7 @@ using namespace juce;
 
 static void run (AudioProcessor& p, const char* name)
 {
+    printf ("");
     p.setPlayConfigDetails (2, 2, 48000, 512);
     p.prepareToPlay (48000, 512);
     AudioBuffer<float> b (2, 512); MidiBuffer m; Random r (1);
@@ -21,6 +22,7 @@ static void run (AudioProcessor& p, const char* name)
         if (String (typeid (*c).name()).containsIgnoreCase ("Vu")) printf ("VU %s vis %d\n", c->getBounds().toString().toRawUTF8(), (int) c->isVisible());
         for (auto* ch : c->getChildren()) dump (ch, d + 1); };
     dump (ed, 0);
+    if (String (name) == "rack") ed->setSize (1320, 1180);
     auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f);
     File f (File::getCurrentWorkingDirectory().getChildFile (String (name) + ".png"));
     f.deleteFile(); FileOutputStream os (f); PNGImageFormat().writeImageToStream (img, os);
@@ -34,6 +36,7 @@ int main()
     { detec::RackProcessor r;
       // push feedback to max to check the echo loop stays bounded
       r.state.getParameter ("s3_echo_feedback")->setValueNotifyingHost (1.f);
+      detec::GateModule::applyPreset (r.state, "s2_gate_", 4);
       run (r, "rack"); }
     return 0;
 }

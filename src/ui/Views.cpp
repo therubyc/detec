@@ -9,6 +9,7 @@ Panel panelFor (const String& t)
     if (t == "Drive") return Panel::Petrol;
     if (t == "Gate")  return Panel::Grey;
     if (t == "Echo")  return Panel::Navy;
+    if (t == "Pan")   return Panel::Black;
     return Panel::Black;
 }
 
@@ -53,14 +54,27 @@ ModuleView::ModuleView (AudioProcessorValueTreeState& st, Module& m, const Strin
     {
         steps = std::make_unique<StepEditor> (st, pre, gate->currentStep);
         addAndMakeVisible (*steps);
-        for (auto name : { "A", "B", "C", "D" })
-        {
-            auto* b = patternButtons.add (new TextButton (name));
-            const int idx = patternButtons.size() - 1;
-            b->onClick = [this, idx] { steps->loadPattern (idx); };
-            b->setTooltip ("Load pattern " + String (name));
-            addAndMakeVisible (b);
-        }
+        presetPrev = std::make_unique<RubberKey> (false);
+        presetNext = std::make_unique<RubberKey> (true);
+        rand = std::make_unique<TextButton> ("RAND");
+        auto& stRef = st;
+        auto show = [this] { presetName.setDefault ("PRESET  " + String (GateModule::presets()[(size_t) presetIndex].name)); };
+        auto go = [this, &stRef, pre, show] (int d) {
+            const int n = (int) GateModule::presets().size();
+            presetIndex = (presetIndex + d + n) % n;
+            GateModule::applyPreset (stRef, pre, presetIndex);
+            show(); steps->repaint(); };
+        presetPrev->onClick = [go] { go (-1); };
+        presetNext->onClick = [go] { go (1); };
+        rand->onClick = [this, &stRef, pre] { GateModule::randomise (stRef, pre); presetName.setDefault ("PRESET  RANDOM"); steps->repaint(); };
+        show();
+        for (auto* c : std::initializer_list<Component*> { presetPrev.get(), presetNext.get(), rand.get(), &presetName })
+            addAndMakeVisible (c);
+    }
+    else if (auto* pan = dynamic_cast<PanModule*> (&m))
+    {
+        scope = std::make_unique<PanScope> (pan->position);
+        addAndMakeVisible (*scope);
     }
     else
     {
@@ -106,11 +120,16 @@ void ModuleView::resized()
     for (auto* c : chips) { c->setBounds (mid.removeFromTop (24)); mid.removeFromTop (8); }
     if (steps)
     {
-        auto pb = mid.removeFromBottom (24);
-        for (auto* b : patternButtons) { b->setBounds (pb.removeFromLeft (36)); pb.removeFromLeft (6); }
+        auto pb = mid.removeFromBottom (28);
+        presetPrev->setBounds (pb.removeFromLeft (30));
+        rand->setBounds (pb.removeFromRight (56)); pb.removeFromRight (6);
+        presetNext->setBounds (pb.removeFromRight (30));
+        presetName.setBounds (pb.reduced (6, 0));
         mid.removeFromBottom (6);
         steps->setBounds (mid);
     }
+    else if (scope)
+        scope->setBounds (mid);
     else if (vu)
     {
         vu->setVisible (mid.getHeight() >= 60);

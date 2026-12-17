@@ -24,6 +24,7 @@ set(DETEC_SOURCES
     src/core/Modules.cpp
     src/ui/Look.cpp
     src/ui/Views.cpp
+    src/ui/DriveParts.cpp
     src/plugins/Plugins.cpp
     src/plugins/Editors.cpp)
 

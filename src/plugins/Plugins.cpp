@@ -66,14 +66,14 @@ void DriveProcessor::processBlock (AudioBuffer<float>& b, MidiBuffer&)
 
 const std::vector<DriveProcessor::Preset>& DriveProcessor::presets()
 {
-    // character: 0 Smooth 1 Tube 2 Tape 3 Fold 4 Hard
+    // character: 0 Tube 1 Tape 2 Fold 3 Density 4 Spiral 5 Purest 6 Mojo 7 DeRez
     static const std::vector<Preset> p {
-        { "EArtH", { { "drive", 5.f }, { "character", 1.f }, { "bias", .45f }, { "lowcut", 30.f }, { "tone", .7f }, { "highcut", 12000.f }, { "mix", 100.f }, { "output", -2.f }, { "supernova", 0.f } } },
-        { "dUSt",  { { "drive", 9.f }, { "character", 2.f }, { "bias", .2f }, { "lowcut", 120.f }, { "tone", .55f }, { "highcut", 7000.f }, { "mix", 80.f }, { "output", -4.f }, { "supernova", 0.f } } },
-        { "rUSt",  { { "drive", 14.f }, { "character", 1.f }, { "bias", .8f }, { "lowcut", 80.f }, { "tone", .8f }, { "highcut", 9000.f }, { "mix", 100.f }, { "output", -8.f }, { "supernova", 0.f } } },
-        { "HEAt",  { { "drive", 18.f }, { "character", 0.f }, { "bias", .3f }, { "lowcut", 40.f }, { "tone", 1.f }, { "highcut", 16000.f }, { "mix", 100.f }, { "output", -10.f }, { "supernova", 0.f } } },
-        { "SCrAP", { { "drive", 12.f }, { "character", 3.f }, { "bias", .5f }, { "lowcut", 200.f }, { "tone", .9f }, { "highcut", 6000.f }, { "mix", 60.f }, { "output", -6.f }, { "supernova", 1.f } } },
-        { "SoFt",  { { "drive", 3.f }, { "character", 2.f }, { "bias", .1f }, { "lowcut", 20.f }, { "tone", .85f }, { "highcut", 18000.f }, { "mix", 50.f }, { "output", 0.f }, { "supernova", 0.f } } },
+        { "EArtH", { { "drive", 3.f }, { "character", 0.f }, { "algoa", .45f }, { "algob", .2f }, { "lowcut", 30.f }, { "tone", .7f }, { "highcut", 12000.f }, { "mix", 100.f }, { "output", -2.f }, { "supernova", 0.f }, { "anti", 0.f }, { "raw", 0.f } } },
+        { "dUSt",  { { "drive", 6.2f }, { "character", 3.f }, { "algoa", .5f }, { "algob", .15f }, { "lowcut", 120.f }, { "tone", .55f }, { "highcut", 7000.f }, { "mix", 80.f }, { "output", -4.f }, { "supernova", 0.f }, { "anti", 0.f }, { "raw", 1.f } } },
+        { "rUSt",  { { "drive", 6.f }, { "character", 0.f }, { "algoa", .8f }, { "algob", .6f }, { "lowcut", 80.f }, { "tone", .8f }, { "highcut", 9000.f }, { "mix", 100.f }, { "output", -8.f }, { "supernova", 0.f }, { "anti", 0.f }, { "raw", 0.f } } },
+        { "HEAt",  { { "drive", 7.5f }, { "character", 6.f }, { "algoa", .4f }, { "algob", 0.f }, { "lowcut", 40.f }, { "tone", 1.f }, { "highcut", 16000.f }, { "mix", 100.f }, { "output", -10.f }, { "supernova", 0.f }, { "anti", 0.f }, { "raw", 0.f } } },
+        { "SCrAP", { { "drive", 5.f }, { "character", 7.f }, { "algoa", .6f }, { "algob", .5f }, { "lowcut", 200.f }, { "tone", .9f }, { "highcut", 6000.f }, { "mix", 60.f }, { "output", -6.f }, { "supernova", 1.f }, { "anti", 0.f }, { "raw", 1.f } } },
+        { "SoFt",  { { "drive", 2.f }, { "character", 4.f }, { "algoa", .4f }, { "algob", 0.f }, { "lowcut", 20.f }, { "tone", .85f }, { "highcut", 18000.f }, { "mix", 50.f }, { "output", 0.f }, { "supernova", 0.f }, { "anti", 0.f }, { "raw", 0.f } } },
     };
     return p;
 }
@@ -94,7 +94,7 @@ static AudioProcessorValueTreeState::ParameterLayout rackLayout()
     AudioProcessorValueTreeState::ParameterLayout l;
     StringArray typeNames { "Empty" };
     for (auto& t : moduleTypes()) typeNames.add (t.name);
-    const int defaults[] = { 1, 2, 3, 0 };   // Drive, Gate, Echo, empty
+    const int defaults[] = { 1, 2, 3, 4 };   // Drive, Gate, Echo, Pan
     for (int s = 0; s < RackProcessor::numSlots; ++s)
     {
         const auto pre = "s" + String (s + 1) + "_";
