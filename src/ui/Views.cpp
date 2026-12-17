@@ -54,22 +54,10 @@ ModuleView::ModuleView (AudioProcessorValueTreeState& st, Module& m, const Strin
     {
         steps = std::make_unique<StepEditor> (st, pre, gate->currentStep);
         addAndMakeVisible (*steps);
-        presetPrev = std::make_unique<RubberKey> (false);
-        presetNext = std::make_unique<RubberKey> (true);
         rand = std::make_unique<TextButton> ("RAND");
         auto& stRef = st;
-        auto show = [this] { presetName.setDefault ("PRESET  " + String (GateModule::presets()[(size_t) presetIndex].name)); };
-        auto go = [this, &stRef, pre, show] (int d) {
-            const int n = (int) GateModule::presets().size();
-            presetIndex = (presetIndex + d + n) % n;
-            GateModule::applyPreset (stRef, pre, presetIndex);
-            show(); steps->repaint(); };
-        presetPrev->onClick = [go] { go (-1); };
-        presetNext->onClick = [go] { go (1); };
         rand->onClick = [this, &stRef, pre] { GateModule::randomise (stRef, pre); presetName.setDefault ("PRESET  RANDOM"); steps->repaint(); };
-        show();
-        for (auto* c : std::initializer_list<Component*> { presetPrev.get(), presetNext.get(), rand.get(), &presetName })
-            addAndMakeVisible (c);
+        addAndMakeVisible (*rand);
     }
     else if (auto* pan = dynamic_cast<PanModule*> (&m))
     {
@@ -80,6 +68,20 @@ ModuleView::ModuleView (AudioProcessorValueTreeState& st, Module& m, const Strin
     {
         vu = std::make_unique<Vu> (m.meter);
         addAndMakeVisible (*vu);
+    }
+    {
+        auto& stRef = st;
+        auto go = [this, &stRef, pre] (int d) {
+            const int n = (int) module.presets().size();
+            if (n == 0) return;
+            presetIndex = presetIndex < 0 ? (d > 0 ? 0 : n - 1) : (presetIndex + d + n) % n;
+            module.applyPreset (stRef, pre, presetIndex);
+            presetName.setDefault (String (presetIndex + 1).paddedLeft ('0', 2) + "  " + module.presets()[(size_t) presetIndex].name.toUpperCase());
+            if (steps) steps->repaint(); };
+        presetPrev.onClick = [go] { go (-1); };
+        presetNext.onClick = [go] { go (1); };
+        presetName.setDefault ("PRESETS  " + String ((int) m.presets().size()));
+        for (auto* c : std::initializer_list<Component*> { &presetPrev, &presetNext, &presetName }) addAndMakeVisible (c);
     }
     line.setDefault (m.typeName() + " - HOVER A CONTROL");
     addAndMakeVisible (line);
@@ -96,19 +98,28 @@ void ModuleView::paint (Graphics& g)
 void ModuleView::resized()
 {
     auto r = getLocalBounds().reduced (32, 10);
-    r.removeFromTop (22);
+    auto headRow = r.removeFromTop (22);
+    {
+        auto pb = headRow.withTrimmedLeft (190 + 18).withWidth (360).withHeight (24).translated (0, -4);
+        presetPrev.setBounds (pb.removeFromLeft (28));
+        presetNext.setBounds (pb.removeFromRight (28));
+        presetName.setBounds (pb.reduced (4, 0));
+    }
     auto left = r.removeFromLeft (190);
     if (hero) hero->setBounds (left.withSizeKeepingCentre (180, jmin (left.getHeight(), 196)));
 
     // right: small knobs in a grid (4 per row), keys underneath / beside
     const int kw = 84, kh = 96;
     const int cols = 4;
-    auto right = r.removeFromRight (cols * kw + (keys.isEmpty() ? 0 : 76));
+    const int keyCols = keys.size() > 3 ? 2 : (keys.isEmpty() ? 0 : 1);
+    auto right = r.removeFromRight (cols * kw + keyCols * 70);
     if (! keys.isEmpty())
     {
-        auto kcol = right.removeFromRight (76);
-        const int kH = kcol.getHeight() / jmax (1, keys.size());
-        for (auto* k : keys) k->setBounds (kcol.removeFromTop (kH).withSizeKeepingCentre (72, jmin (kH, 84)));
+        auto kArea = right.removeFromRight (keyCols * 70);
+        const int rows = (keys.size() + keyCols - 1) / keyCols;
+        const int kH = kArea.getHeight() / jmax (1, rows);
+        for (int i = 0; i < keys.size(); ++i)
+            keys[i]->setBounds (kArea.getX() + (i % keyCols) * 70, kArea.getY() + (i / keyCols) * kH, 70, kH);
     }
     for (int i = 0; i < knobs.size(); ++i)
         knobs[i]->setBounds (right.getX() + (i % cols) * kw, right.getY() + (i / cols) * (kh + 4), kw, kh);
@@ -120,12 +131,8 @@ void ModuleView::resized()
     for (auto* c : chips) { c->setBounds (mid.removeFromTop (24)); mid.removeFromTop (8); }
     if (steps)
     {
-        auto pb = mid.removeFromBottom (28);
-        presetPrev->setBounds (pb.removeFromLeft (30));
-        rand->setBounds (pb.removeFromRight (56)); pb.removeFromRight (6);
-        presetNext->setBounds (pb.removeFromRight (30));
-        presetName.setBounds (pb.reduced (6, 0));
-        mid.removeFromBottom (6);
+        rand->setBounds (mid.removeFromRight (56).withSizeKeepingCentre (56, 28));
+        mid.removeFromRight (8);
         steps->setBounds (mid);
     }
     else if (scope)

@@ -38,9 +38,8 @@ public:
     juce::AudioProcessorEditor* createEditor() override;
     DriveModule drive;
 
-    struct Preset { const char* name; std::vector<std::pair<const char*, float>> values; };
-    static const std::vector<Preset>& presets();
     void applyPreset (int index);
+    juce::String presetName() const { return drive.presets()[(size_t) currentPreset].name; }
     int currentPreset = 0;
 };
 
@@ -55,6 +54,11 @@ public:
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     juce::AudioProcessorEditor* createEditor() override;
     void swapSlots (int a, int b);   // message thread: swaps every parameter of two slots
+
+    struct RackPreset { const char* name; std::array<std::pair<const char*, const char*>, numSlots> slots; };   // {module id, preset name}
+    static const std::vector<RackPreset>& rackPresets();
+    void applyRackPreset (int index);
+    int currentRackPreset = -1;
 
     std::array<std::vector<std::unique_ptr<Module>>, numSlots> slots;   // one instance per module type per slot
 

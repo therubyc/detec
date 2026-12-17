@@ -206,9 +206,9 @@ const float GateModule::patterns[4][numSteps] = {
 
 
 // rate: 0 1/8, 1 1/16, 2 1/32, 3 1/8T, 4 1/16T   mode: 0 Gate, 1 Trem, 2 Pan
-const std::vector<GateModule::Preset>& GateModule::presets()
+const std::vector<GateModule::Pattern>& GateModule::patternList()
 {
-    static const std::vector<Preset> p {
+    static const std::vector<Pattern> p {
         { "CLASSIC 16THS", 1, 0, .5f, 1.f, 15.f, 0.f,   { 1,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1 } },
         { "OFFBEAT PUMP",  1, 0, .95f, 25.f, 40.f, 0.f, { 0,0,1,1, 0,0,1,1, 0,0,1,1, 0,0,1,1 } },
         { "GALLOP",        1, 0, .45f, 1.f, 12.f, 0.f,  { 1,0,1,1, 1,0,1,1, 1,0,1,1, 1,0,1,1 } },
@@ -237,16 +237,17 @@ static void setParam (juce::AudioProcessorValueTreeState& st, const juce::String
     }
 }
 
-void GateModule::applyPreset (juce::AudioProcessorValueTreeState& st, const juce::String& pre, int i)
+std::vector<Preset> GateModule::presets() const
 {
-    const auto& ps = presets()[(size_t) juce::jlimit (0, (int) presets().size() - 1, i)];
-    setParam (st, pre + "rate", (float) ps.rate);
-    setParam (st, pre + "mode", (float) ps.mode);
-    setParam (st, pre + "length", ps.length);
-    setParam (st, pre + "attack", ps.attack);
-    setParam (st, pre + "release", ps.release);
-    setParam (st, pre + "swing", ps.swing);
-    for (int s = 0; s < numSteps; ++s) setParam (st, pre + "st" + juce::String (s + 1), ps.steps[s]);
+    std::vector<Preset> out;
+    for (auto& g : patternList())
+    {
+        Preset p { g.name, { { "rate", (float) g.rate }, { "mode", (float) g.mode }, { "length", g.length },
+                             { "attack", g.attack }, { "release", g.release }, { "swing", g.swing } } };
+        for (int i = 0; i < numSteps; ++i) p.values.push_back ({ "st" + juce::String (i + 1), g.steps[i] });
+        out.push_back (p);
+    }
+    return out;
 }
 
 void GateModule::randomise (juce::AudioProcessorValueTreeState& st, const juce::String& pre)
@@ -518,5 +519,66 @@ void EchoModule::process (juce::AudioBuffer<float>& buffer, const TimeInfo& t)
             buffer.setSample (c, i, in[c] * (1.f - m) + wet[juce::jmin (c, 1)] * m * duckGain);
     }
     updateMeter (buffer);
+}
+
+// =================================================================== PRESETS (Soundtoys-style: from subtle to wild)
+// Drive character: 0 Tube 1 Tape 2 Fold 3 Density 4 Spiral 5 Purest 6 Mojo 7 DeRez
+// Names are short so they read on the 7-segment display.
+std::vector<Preset> DriveModule::presets() const
+{
+    return {
+        { "EArtH", { { "drive", 3.f }, { "character", 0.f }, { "algoa", .45f }, { "algob", .2f }, { "lowcut", 30.f }, { "tone", .7f }, { "highcut", 12000.f }, { "output", -2.f } } },
+        { "dUSt",  { { "drive", 6.2f }, { "character", 3.f }, { "algoa", .5f }, { "algob", .15f }, { "lowcut", 120.f }, { "tone", .55f }, { "highcut", 7000.f }, { "mix", 80.f }, { "output", -4.f }, { "raw", 1.f } } },
+        { "rUSt",  { { "drive", 6.f }, { "character", 0.f }, { "algoa", .8f }, { "algob", .6f }, { "lowcut", 80.f }, { "tone", .8f }, { "highcut", 9000.f }, { "output", -8.f } } },
+        { "HEAt",  { { "drive", 7.5f }, { "character", 6.f }, { "lowcut", 40.f }, { "highcut", 16000.f }, { "output", -10.f } } },
+        { "SCrAP", { { "drive", 5.f }, { "character", 7.f }, { "algoa", .6f }, { "algob", .5f }, { "lowcut", 200.f }, { "tone", .9f }, { "highcut", 6000.f }, { "mix", 60.f }, { "output", -6.f }, { "supernova", 1.f }, { "raw", 1.f } } },
+        { "SoFt",  { { "drive", 2.f }, { "character", 4.f }, { "tone", .85f }, { "highcut", 18000.f }, { "mix", 50.f } } },
+        { "GLUE",  { { "drive", 2.5f }, { "character", 5.f }, { "algoa", .7f }, { "link", 1.f } } },
+        { "tAPE",  { { "drive", 4.5f }, { "character", 1.f }, { "algoa", .3f }, { "tone", .75f }, { "highcut", 14000.f }, { "link", 1.f } } },
+        { "bASS",  { { "drive", 5.f }, { "character", 0.f }, { "algoa", .3f }, { "algob", .5f }, { "highcut", 6000.f }, { "mix", 65.f }, { "output", -3.f } } },
+        { "SMASH", { { "drive", 9.f }, { "character", 6.f }, { "mix", 35.f }, { "output", -2.f } } },
+        { "FUZZ",  { { "drive", 8.f }, { "character", 2.f }, { "algoa", .35f }, { "supernova", 1.f }, { "lowcut", 90.f }, { "highcut", 8000.f }, { "output", -12.f } } },
+        { "rAdIo", { { "drive", 4.f }, { "character", 7.f }, { "algoa", .45f }, { "algob", .35f }, { "lowcut", 320.f }, { "highcut", 4000.f }, { "output", 2.f } } },
+        { "dEnSE", { { "drive", 4.f }, { "character", 3.f }, { "algoa", .75f }, { "algob", .1f }, { "link", 1.f } } },
+        { "dELtA", { { "drive", 6.f }, { "character", 3.f }, { "algoa", .6f }, { "anti", 1.f }, { "output", 6.f } } },
+    };
+}
+
+// Echo time: 0 1/16 1 1/8T 2 1/8 3 1/8D 4 1/4 5 1/4D 6 1/2   engine: 0 Tape 1 Digital   style: 0 Mono 1 Ping
+std::vector<Preset> EchoModule::presets() const
+{
+    return {
+        { "SLAPBACK",       { { "time", 0.f }, { "feedback", .1f }, { "tone", 5000.f }, { "engine", 0.f }, { "style", 0.f }, { "wobble", .15f }, { "mix", .3f } } },
+        { "SHORT ROOM",     { { "time", 0.f }, { "feedback", .55f }, { "tone", 3500.f }, { "engine", 0.f }, { "style", 1.f }, { "wobble", .1f }, { "mix", .22f } } },
+        { "PING 8THS",      { { "time", 2.f }, { "feedback", .45f }, { "tone", 8000.f }, { "engine", 1.f }, { "style", 1.f }, { "wobble", 0.f }, { "mix", .3f } } },
+        { "DOTTED LEAD",    { { "time", 3.f }, { "feedback", .5f }, { "tone", 5000.f }, { "engine", 0.f }, { "style", 1.f }, { "wobble", .2f }, { "mix", .32f } } },
+        { "TRIPLET BOUNCE", { { "time", 1.f }, { "feedback", .5f }, { "tone", 7000.f }, { "engine", 1.f }, { "style", 1.f }, { "mix", .3f } } },
+        { "CLEAN QUARTER",  { { "time", 4.f }, { "feedback", .35f }, { "tone", 12000.f }, { "engine", 1.f }, { "style", 0.f }, { "mix", .3f } } },
+        { "DUCKED VOCAL",   { { "time", 4.f }, { "feedback", .45f }, { "tone", 4500.f }, { "engine", 0.f }, { "style", 1.f }, { "duck", .85f }, { "mix", .45f } } },
+        { "DUB SPACE",      { { "time", 5.f }, { "feedback", .75f }, { "tone", 1800.f }, { "engine", 0.f }, { "style", 1.f }, { "wobble", .4f }, { "mix", .4f } } },
+        { "WARBLE TAPE",    { { "time", 4.f }, { "feedback", .55f }, { "tone", 2500.f }, { "engine", 0.f }, { "style", 0.f }, { "wobble", .95f }, { "mix", .38f } } },
+        { "DARK HALLWAY",   { { "time", 6.f }, { "feedback", .7f }, { "tone", 900.f }, { "engine", 0.f }, { "style", 1.f }, { "wobble", .3f }, { "mix", .35f } } },
+        { "RUNAWAY",        { { "time", 3.f }, { "feedback", 1.06f }, { "tone", 3000.f }, { "engine", 0.f }, { "style", 1.f }, { "wobble", .35f }, { "mix", .4f } } },
+        { "BROKEN MACHINE", { { "time", 2.f }, { "feedback", .8f }, { "tone", 1400.f }, { "engine", 0.f }, { "style", 0.f }, { "wobble", 1.f }, { "duck", .4f }, { "mix", .5f } } },
+    };
+}
+
+// Pan mode: 0 Auto 1 Trigger   rate: 0 1/1 1 1/2 2 1/4 3 1/8 4 1/16 5 1/4T 6 1/8T   shape: 0 Sine 1 Tri 2 Square 3 Ramp 4 Random
+std::vector<Preset> PanModule::presets() const
+{
+    return {
+        { "SUBTLE WIDTH", { { "depth", .25f }, { "rate", 0.f }, { "shape", 0.f }, { "smooth", .3f } } },
+        { "SLOW SWAY",    { { "depth", .7f }, { "rate", 0.f }, { "shape", 0.f }, { "smooth", .2f } } },
+        { "QUARTER SWING",{ { "depth", .8f }, { "rate", 2.f }, { "shape", 1.f }, { "smooth", .15f } } },
+        { "8TH BOUNCE",   { { "depth", .85f }, { "rate", 3.f }, { "shape", 2.f }, { "smooth", .12f } } },
+        { "TRIPLET SPIN", { { "depth", .8f }, { "rate", 6.f }, { "shape", 1.f }, { "smooth", .1f } } },
+        { "ROTARY",       { { "depth", .5f }, { "rate", 4.f }, { "shape", 0.f }, { "smooth", .05f } } },
+        { "RAMP SWEEP",   { { "depth", 1.f }, { "rate", 1.f }, { "shape", 3.f }, { "smooth", .35f } } },
+        { "RANDOM DOTS",  { { "depth", .9f }, { "rate", 4.f }, { "shape", 4.f }, { "smooth", .04f } } },
+        { "DRUNK",        { { "depth", .9f }, { "rate", 2.f }, { "shape", 4.f }, { "smooth", .85f } } },
+        { "HIT PONG",     { { "depth", 1.f }, { "mode", 1.f }, { "shape", 2.f }, { "smooth", .08f }, { "thresh", -26.f } } },
+        { "HIT DRIFT",    { { "depth", .8f }, { "mode", 1.f }, { "shape", 4.f }, { "smooth", .5f }, { "thresh", -26.f } } },
+        { "LEFT LEAN",    { { "depth", .4f }, { "center", -.4f }, { "rate", 2.f }, { "shape", 1.f }, { "smooth", .2f } } },
+    };
 }
 } // namespace detec

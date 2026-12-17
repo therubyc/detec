@@ -8,6 +8,7 @@ namespace detec
 class DriveModule : public Module
 {
 public:
+    std::vector<Preset> presets() const override;
     static constexpr int numCharacters = 8;
     struct CharInfo { const char* name; const char* desc; const char* source; const char* a; const char* b; };
     static const CharInfo characters[numCharacters];
@@ -38,9 +39,9 @@ class GateModule : public Module
 public:
     static constexpr int numSteps = 16;
     static const float patterns[4][numSteps];
-    struct Preset { const char* name; int rate, mode; float length, attack, release, swing; float steps[numSteps]; };
-    static const std::vector<Preset>& presets();
-    static void applyPreset (juce::AudioProcessorValueTreeState&, const juce::String& prefix, int index);
+    struct Pattern { const char* name; int rate, mode; float length, attack, release, swing; float steps[numSteps]; };
+    static const std::vector<Pattern>& patternList();
+    std::vector<Preset> presets() const override;
     static void randomise (juce::AudioProcessorValueTreeState&, const juce::String& prefix);
     juce::String typeName() const override { return "Gate"; }
     std::vector<ParamSpec> specs() const override;
@@ -59,6 +60,7 @@ private:
 class PanModule : public Module
 {
 public:
+    std::vector<Preset> presets() const override;
     juce::String typeName() const override { return "Pan"; }
     std::vector<ParamSpec> specs() const override;
     void prepare (const juce::dsp::ProcessSpec&) override;
@@ -80,6 +82,7 @@ private:
 class EchoModule : public Module
 {
 public:
+    std::vector<Preset> presets() const override;
     juce::String typeName() const override { return "Echo"; }
     std::vector<ParamSpec> specs() const override;
     void prepare (const juce::dsp::ProcessSpec&) override;

@@ -18,6 +18,12 @@ struct ParamSpec
     juce::String tip;                              // shown in the display on hover
 };
 
+struct Preset
+{
+    juce::String name;
+    std::vector<std::pair<juce::String, float>> values;   // unlisted params go back to their default
+};
+
 struct TimeInfo
 {
     double bpm = 120.0, ppq = 0.0;
@@ -30,6 +36,9 @@ public:
     virtual ~Module() = default;
     virtual juce::String typeName() const = 0;
     virtual std::vector<ParamSpec> specs() const = 0;
+
+    virtual std::vector<Preset> presets() const { return {}; }
+    void applyPreset (juce::AudioProcessorValueTreeState&, const juce::String& prefix, int index) const;
 
     void addParams (juce::AudioProcessorValueTreeState::ParameterLayout& l, const juce::String& prefix) const;
     void bind (juce::AudioProcessorValueTreeState& s, const juce::String& prefix);

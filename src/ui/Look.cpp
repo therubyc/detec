@@ -261,8 +261,9 @@ void ChoiceChips::paint (Graphics& g)
         const bool on = i == current;
         if (on) { g.setColour (col::teal); g.fillRoundedRectangle (r, 2.f); }
         else    { g.setColour (col::teal.withAlpha (0.35f)); g.drawRoundedRectangle (r, 2.f, 1.f); }
-        if (on) { g.setFont (vt (19.f)); g.setColour (Colour (0xff021210)); g.drawText (names[i].toUpperCase(), r, Justification::centred, false); }
-        else glowText (g, names[i].toUpperCase(), r, vt (19.f), col::teal, Justification::centred);
+        const float fh = names.size() > 6 ? 16.f : 19.f;
+        if (on) { g.setFont (vt (fh)); g.setColour (Colour (0xff021210)); g.drawText (names[i].toUpperCase(), r, Justification::centred, false); }
+        else glowText (g, names[i].toUpperCase(), r, vt (fh), col::teal, Justification::centred);
     }
 }
 
@@ -284,11 +285,12 @@ LitKey::LitKey (AudioProcessorValueTreeState& st, const String& id, const String
 void LitKey::paint (Graphics& g)
 {
     auto r = getLocalBounds().toFloat();
-    auto key = r.removeFromTop (r.getHeight() - 20.f).withSizeKeepingCentre (48.f, 48.f);
+    const float ks = jmin (48.f, r.getHeight() - 22.f);
+    auto key = r.removeFromTop (r.getHeight() - 18.f).withSizeKeepingCentre (ks, ks);
     g.setColour (Colours::black.withAlpha (0.5f)); g.fillRoundedRectangle (key.translated (3, 6), 6.f);
     g.setGradientFill (ColourGradient (Colour (0xff8a8c8f), key.getX(), key.getY(), Colour (0xff1b1c1d), key.getX(), key.getBottom(), false));
     g.fillRoundedRectangle (key, 6.f);
-    auto lens = key.reduced (9.f);
+    auto lens = key.reduced (key.getWidth() * 0.19f);
     if (on)
     {
         g.setColour (Colour (0xfffff3d2).withAlpha (0.35f)); g.fillRoundedRectangle (lens.expanded (6.f), 6.f);

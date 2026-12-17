@@ -127,7 +127,7 @@ private:
 
     String presetTag() const
     {
-        return "RACK PRESET 0" + String (proc.currentPreset + 1) + "  " + String (DriveProcessor::presets()[(size_t) proc.currentPreset].name).toUpperCase();
+        return "RACK PRESET 0" + String (proc.currentPreset + 1) + "  " + proc.presetName().toUpperCase();
     }
 
     void updateStrip()
@@ -163,7 +163,7 @@ private:
             const float now = proc.state.getParameter (id)->getValue();
             if (now != val) { val = now; if (abbrev (id).isNotEmpty()) lastTouched = id; if (id == "character") updateStrip(); }
         }
-        const auto txt = String (proc.currentPreset + 1).paddedLeft ('0', 2) + " " + DriveProcessor::presets()[(size_t) proc.currentPreset].name;
+        const auto txt = String (proc.currentPreset + 1).paddedLeft ('0', 2) + " " + proc.presetName();
         seg.setTexts (txt, valueText());
         if (shownPreset != proc.currentPreset) { shownPreset = proc.currentPreset; repaint(); }
     }
@@ -203,6 +203,10 @@ public:
         addAndMakeVisible (viewport);
         out = std::make_unique<Knob> (p.state, "rack_out", "OUT", KnobStyle::Black, Panel::Black, nullptr, String());
         addAndMakeVisible (*out);
+        prev.onClick = [this] { proc.applyRackPreset (proc.currentRackPreset - 1); showPreset(); };
+        next.onClick = [this] { proc.applyRackPreset (proc.currentRackPreset + 1); showPreset(); };
+        for (auto* c : std::initializer_list<Component*> { &prev, &next, &seg }) addAndMakeVisible (c);
+        showPreset();
         setSize (1320, 860);
     }
     ~RackEditor() override { setLookAndFeel (nullptr); }
@@ -215,7 +219,14 @@ public:
         g.setFont (jost (13.f, true).withExtraKerningFactor (0.3f));
         g.setColour (col::cream); g.drawText ("DETEC RACK", head.reduced (24, 0), Justification::centredLeft, false);
         g.setColour (Colour (0xffff8a70)); g.setFont (jost (11.f, true).withExtraKerningFactor (0.3f));
-        g.drawText ("4 SLOTS  -  SERIAL  -  TOP TO BOTTOM", head, Justification::centred, false);
+        g.drawText ("4 SLOTS  -  SERIAL  -  TOP TO BOTTOM", head.reduced (24, 0).withTrimmedLeft (150), Justification::centredLeft, false);
+        g.setColour (col::cream.withAlpha (0.7f)); g.setFont (jost (9.f, true).withExtraKerningFactor (0.3f));
+        g.drawText ("RACK PRESET", seg.getBounds().toFloat().translated (0, -13).withHeight (12), Justification::centred, false);
+    }
+
+    void showPreset()
+    {
+        seg.setText (proc.currentRackPreset < 0 ? String ("RACK PRESETS  -  PRESS >") : String (proc.currentRackPreset + 1).paddedLeft ('0', 2) + "  " + RackProcessor::rackPresets()[(size_t) proc.currentRackPreset].name);
     }
 
     void resized() override
@@ -223,6 +234,10 @@ public:
         auto r = getLocalBounds();
         auto head = r.removeFromTop (100).reduced (12, 8);
         out->setBounds (head.removeFromRight (90).withTrimmedTop (0));
+        auto pb = head.withSizeKeepingCentre (440, 34).translated (120, 8);
+        prev.setBounds (pb.removeFromLeft (34));
+        next.setBounds (pb.removeFromRight (34));
+        seg.setBounds (pb.reduced (6, 0));
         viewport.setBounds (r.reduced (12, 4));
         const int w = viewport.getWidth() - viewport.getScrollBarThickness();
         content.setSize (w, RackProcessor::numSlots * (SlotView::height + 10));
@@ -237,6 +252,8 @@ private:
     Component content;
     OwnedArray<SlotView> views;
     std::unique_ptr<Knob> out;
+    RubberKey prev { false }, next { true };
+    VfdLine seg;
 };
 
 AudioProcessorEditor* RackProcessor::createEditor() { return new RackEditor (*this); }

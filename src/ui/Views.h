@@ -26,10 +26,10 @@ private:
     juce::OwnedArray<ChoiceChips> chips;
     juce::OwnedArray<LitKey> keys;
     std::unique_ptr<StepEditor> steps;
-    std::unique_ptr<RubberKey> presetPrev, presetNext;
+    RubberKey presetPrev { false }, presetNext { true };
     std::unique_ptr<juce::TextButton> rand;
     VfdLine presetName;
-    int presetIndex = 0;
+    int presetIndex = -1;
     std::unique_ptr<Vu> vu;
     std::unique_ptr<PanScope> scope;
     VfdLine line;

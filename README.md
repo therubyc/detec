@@ -26,6 +26,11 @@ Danach in Ableton: Einstellungen → Plug-ins → "VST3 Custom Folder" auf
 - **Echo**: Zeit synchron (1/16 – 1/2), Feedback bis 110 % (der Loop sättigt), Tone im Loop,
   Engine Tape (Wow, Flutter, Drift, Sättigung) oder Digital, Mono oder Ping, Wobble, Duck, Freeze, Mix.
 
+## Presets
+Jedes Modul hat Presets (◀ ▶ im Display oben): Drive 14, Gate 16, Echo 12, Pan 12 – von dezent bis kaputt.
+Dazu 10 Rack-Presets, die alle vier Slots auf einmal setzen (Trance Chop, Dub Station, Lofi Bounce, Broken Radio …).
+`tests/Render.cpp` + `tests/make_sources.py` rendern jedes Preset als Hörbeispiel.
+
 ## Rack
 - Modul pro Slot im Dropdown links wählen, ON schaltet den Slot stumm/aktiv, UP/DN tauscht mit dem Nachbarslot
   (alle Einstellungen wandern mit).

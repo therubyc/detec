@@ -64,28 +64,11 @@ void DriveProcessor::processBlock (AudioBuffer<float>& b, MidiBuffer&)
     drive.process (b, readTime (getPlayHead()));
 }
 
-const std::vector<DriveProcessor::Preset>& DriveProcessor::presets()
-{
-    // character: 0 Tube 1 Tape 2 Fold 3 Density 4 Spiral 5 Purest 6 Mojo 7 DeRez
-    static const std::vector<Preset> p {
-        { "EArtH", { { "drive", 3.f }, { "character", 0.f }, { "algoa", .45f }, { "algob", .2f }, { "lowcut", 30.f }, { "tone", .7f }, { "highcut", 12000.f }, { "mix", 100.f }, { "output", -2.f }, { "supernova", 0.f }, { "anti", 0.f }, { "raw", 0.f } } },
-        { "dUSt",  { { "drive", 6.2f }, { "character", 3.f }, { "algoa", .5f }, { "algob", .15f }, { "lowcut", 120.f }, { "tone", .55f }, { "highcut", 7000.f }, { "mix", 80.f }, { "output", -4.f }, { "supernova", 0.f }, { "anti", 0.f }, { "raw", 1.f } } },
-        { "rUSt",  { { "drive", 6.f }, { "character", 0.f }, { "algoa", .8f }, { "algob", .6f }, { "lowcut", 80.f }, { "tone", .8f }, { "highcut", 9000.f }, { "mix", 100.f }, { "output", -8.f }, { "supernova", 0.f }, { "anti", 0.f }, { "raw", 0.f } } },
-        { "HEAt",  { { "drive", 7.5f }, { "character", 6.f }, { "algoa", .4f }, { "algob", 0.f }, { "lowcut", 40.f }, { "tone", 1.f }, { "highcut", 16000.f }, { "mix", 100.f }, { "output", -10.f }, { "supernova", 0.f }, { "anti", 0.f }, { "raw", 0.f } } },
-        { "SCrAP", { { "drive", 5.f }, { "character", 7.f }, { "algoa", .6f }, { "algob", .5f }, { "lowcut", 200.f }, { "tone", .9f }, { "highcut", 6000.f }, { "mix", 60.f }, { "output", -6.f }, { "supernova", 1.f }, { "anti", 0.f }, { "raw", 1.f } } },
-        { "SoFt",  { { "drive", 2.f }, { "character", 4.f }, { "algoa", .4f }, { "algob", 0.f }, { "lowcut", 20.f }, { "tone", .85f }, { "highcut", 18000.f }, { "mix", 50.f }, { "output", 0.f }, { "supernova", 0.f }, { "anti", 0.f }, { "raw", 0.f } } },
-    };
-    return p;
-}
-
 void DriveProcessor::applyPreset (int i)
 {
-    currentPreset = (i + (int) presets().size()) % (int) presets().size();
-    for (auto& [k, v] : presets()[(size_t) currentPreset].values)
-        if (auto* prm = state.getParameter (k))
-        {
-            prm->beginChangeGesture(); prm->setValueNotifyingHost (prm->convertTo0to1 (v)); prm->endChangeGesture();
-        }
+    const int n = (int) drive.presets().size();
+    currentPreset = (i % n + n) % n;
+    drive.applyPreset (state, "", currentPreset);
 }
 
 // =================================================================== RACK plugin
@@ -152,6 +135,47 @@ void RackProcessor::processBlock (AudioBuffer<float>& b, MidiBuffer&)
     {
         const float g = outGain.getNextValue();
         for (int c = 0; c < b.getNumChannels(); ++c) b.getWritePointer (c)[i] *= g;
+    }
+}
+
+const std::vector<RackProcessor::RackPreset>& RackProcessor::rackPresets()
+{
+    static const std::vector<RackPreset> p {
+        { "INIT",           { { { "drive", "EArtH" }, { "", "" }, { "", "" }, { "", "" } } } },
+        { "TRANCE CHOP",    { { { "drive", "GLUE" }, { "gate", "CLASSIC 16THS" }, { "echo", "PING 8THS" }, { "pan", "SUBTLE WIDTH" } } } },
+        { "PUMPING BASS",   { { { "drive", "bASS" }, { "gate", "OFFBEAT PUMP" }, { "", "" }, { "", "" } } } },
+        { "DUB STATION",    { { { "drive", "tAPE" }, { "echo", "DUB SPACE" }, { "pan", "SLOW SWAY" }, { "", "" } } } },
+        { "LOFI BOUNCE",    { { { "drive", "rAdIo" }, { "gate", "SWING HOUSE" }, { "echo", "WARBLE TAPE" }, { "pan", "RANDOM DOTS" } } } },
+        { "STUTTER SPACE",  { { { "gate", "STUTTER" }, { "echo", "TRIPLET BOUNCE" }, { "pan", "HIT PONG" }, { "", "" } } } },
+        { "WIDE LEAD",      { { { "drive", "SoFt" }, { "echo", "DOTTED LEAD" }, { "pan", "QUARTER SWING" }, { "", "" } } } },
+        { "DIRTY DRUMS",    { { { "drive", "SMASH" }, { "echo", "SHORT ROOM" }, { "pan", "HIT DRIFT" }, { "", "" } } } },
+        { "BROKEN RADIO",   { { { "drive", "SCrAP" }, { "gate", "BROKEN BEAT" }, { "echo", "BROKEN MACHINE" }, { "pan", "DRUNK" } } } },
+        { "TREMOLO DREAM",  { { { "gate", "SOFT TREM" }, { "echo", "DARK HALLWAY" }, { "pan", "SLOW SWAY" }, { "", "" } } } },
+    };
+    return p;
+}
+
+void RackProcessor::applyRackPreset (int i)
+{
+    const int n = (int) rackPresets().size();
+    currentRackPreset = (i % n + n) % n;
+    const auto& rp = rackPresets()[(size_t) currentRackPreset];
+    for (int s = 0; s < numSlots; ++s)
+    {
+        const auto pre = "s" + String (s + 1) + "_";
+        const String modId = rp.slots[(size_t) s].first, presetName = rp.slots[(size_t) s].second;
+        int type = 0;
+        for (size_t t = 0; t < moduleTypes().size(); ++t) if (moduleTypes()[t].id == modId) type = (int) t + 1;
+        auto set = [this] (const String& id, float v) { if (auto* prm = state.getParameter (id)) { prm->beginChangeGesture(); prm->setValueNotifyingHost (prm->convertTo0to1 (v)); prm->endChangeGesture(); } };
+        set (pre + "type", (float) type);
+        set (pre + "on", 1.f);
+        if (type > 0)
+        {
+            auto& m = *slots[(size_t) s][(size_t) type - 1];
+            const auto list = m.presets();
+            for (size_t k = 0; k < list.size(); ++k)
+                if (list[k].name == presetName) m.applyPreset (state, pre + modId + "_", (int) k);
+        }
     }
 }
 

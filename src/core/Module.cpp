@@ -30,6 +30,20 @@ void Module::bind (juce::AudioProcessorValueTreeState& st, const juce::String& p
         raw[s.key] = st.getRawParameterValue (pre + s.key);
 }
 
+void Module::applyPreset (juce::AudioProcessorValueTreeState& st, const juce::String& pre, int index) const
+{
+    const auto list = presets();
+    if (list.empty()) return;
+    const auto& ps = list[(size_t) juce::jlimit (0, (int) list.size() - 1, index)];
+    for (auto& s : specs())
+        if (auto* prm = st.getParameter (pre + s.key))
+        {
+            float v = s.def;
+            for (auto& [k, val] : ps.values) if (k == s.key) v = val;
+            prm->beginChangeGesture(); prm->setValueNotifyingHost (prm->convertTo0to1 (v)); prm->endChangeGesture();
+        }
+}
+
 float Module::p (const juce::String& key) const
 {
     auto it = raw.find (key);

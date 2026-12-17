@@ -36,7 +36,7 @@ int main()
     { detec::RackProcessor r;
       // push feedback to max to check the echo loop stays bounded
       r.state.getParameter ("s3_echo_feedback")->setValueNotifyingHost (1.f);
-      detec::GateModule::applyPreset (r.state, "s2_gate_", 4);
+      r.applyRackPreset (1);
       run (r, "rack"); }
     return 0;
 }
