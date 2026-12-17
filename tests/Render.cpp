@@ -56,6 +56,28 @@ static void set (detec::RackProcessor& r, const String& id, float v)
 int main (int argc, char** argv)
 {
     ScopedJuceInitialiser_GUI init;
+    if (argc > 1 && String (argv[1]) == "--sweep")
+    {   // stability + self-oscillation check of the analog core
+        Random r (3);
+        for (int model = 0; model < 4; ++model)
+            for (int mode = 0; mode < 6; ++mode)
+                for (float reso : { 0.f, 0.6f, 1.0f, 1.2f })
+                {
+                    detec::AnalogFilter f; f.prepare (44100); f.set (model, mode, reso, 1.f);
+                    float pk = 0, tail = 0; bool bad = false;
+                    for (int i = 0; i < 88200; ++i)
+                    {
+                        const float x = i < 44100 ? (r.nextFloat() * 2 - 1) * 0.8f : 0.f;   // 1 s noise, then silence
+                        const float fc = 200.f * std::pow (2.f, 6.f * (float) (i % 22050) / 22050.f);
+                        const float y = f.process (x, 0, i < 44100 ? fc : 440.f);
+                        if (! std::isfinite (y)) bad = true;
+                        pk = jmax (pk, std::abs (y));
+                        if (i > 80000) tail = jmax (tail, std::abs (y));
+                    }
+                    printf ("model %d mode %d reso %.1f  peak %6.2f  tail-in-silence %6.3f %s\n", model, mode, reso, pk, tail, bad ? "NAN" : "");
+                }
+        return 0;
+    }
     const File src (argv[1]), dst (argv[2]);
     dst.createDirectory();
     const std::map<String, String> sourceFor { { "drive", "drums_bass.wav" }, { "gate", "pad.wav" }, { "echo", "pluck.wav" }, { "pan", "mix.wav" }, { "filter", "mix.wav" }, { "filter2", "mix.wav" }, { "rack", "mix.wav" } };

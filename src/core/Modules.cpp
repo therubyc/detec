@@ -431,9 +431,6 @@ void PanModule::process (juce::AudioBuffer<float>& buffer, const TimeInfo& t)
 }
 
 // =================================================================== FILTER
-static const juce::dsp::LadderFilterMode ladderModes[] = {
-    juce::dsp::LadderFilterMode::LPF12, juce::dsp::LadderFilterMode::LPF24, juce::dsp::LadderFilterMode::BPF12,
-    juce::dsp::LadderFilterMode::BPF24, juce::dsp::LadderFilterMode::HPF12, juce::dsp::LadderFilterMode::HPF24 };
 static const float modeMakeup[] = { 1.f, 1.f, 2.2f, 3.2f, 1.2f, 1.4f };   // band/high pass lose level; keep modes comparable
 static const juce::StringArray filterModes { "LP12", "LP24", "BP12", "BP24", "HP12", "HP24" };
 static const double filterRateBeats[] = { 4.0, 2.0, 1.0, 0.5, 0.25, 2.0 / 3.0, 1.0 / 3.0 };
@@ -469,22 +466,38 @@ float FilterMod::next (int source, int shape, double cycle, double ppq, float le
 
 static float modulatedCutoff (float base, float depthOct, float m, int source, double sr)
 {
-    const float oct = source == 2 ? depthOct * m : depthOct * m;   // env: 0..depth, LFO/steps: -depth..+depth
+    float oct = depthOct * m;
+    if (source == 4)
+    {   // Notes: snap to a minor pentatonic scale, so self-oscillation plays melodies
+        static const int scale[] = { 0, 3, 5, 7, 10 };
+        const float semis = oct * 12.f;
+        const int octave = (int) std::floor (semis / 12.f);
+        const float within = semis - octave * 12.f;
+        int best = 0; float bd = 99.f;
+        for (int d : scale) if (std::abs (within - d) < bd) { bd = std::abs (within - d); best = d; }
+        if (std::abs (within - 12.f) < bd) { best = 12; }
+        oct = (octave * 12 + best) / 12.f;
+    }
     return juce::jlimit (20.f, (float) sr * 0.45f, base * std::exp2 (oct));
 }
+
+static const juce::StringArray filterModels { "Ladder", "Diode", "OTA", "MS" };
+static const juce::StringArray filterSources { "Off", "LFO", "Env", "Steps", "Notes" };
 
 std::vector<ParamSpec> FilterModule::specs() const
 {
     return {
-        fl ("cutoff", "Cutoff", 20.f, 20000.f, 1200.f, "Hz", 900.f, "CUTOFF - WHERE THE FILTER SITS"),
+        fl ("cutoff", "Cutoff", 20.f, 20000.f, 1200.f, "Hz", 900.f, "CUTOFF - WHERE THE FILTER SITS (AND ITS PITCH WHEN IT SINGS)"),
+        ch ("model", "Model", filterModels, 0, "MODEL - LADDER, DIODE, OTA OR MS CIRCUIT"),
         ch ("mode", "Mode", filterModes, 1, "MODE - LOW, BAND OR HIGH PASS, 12 OR 24 DB"),
-        ch ("source", "Source", { "Off", "LFO", "Env", "Steps" }, 1, "SOURCE - WHAT MOVES THE CUTOFF: LFO, YOUR PLAYING, OR RANDOM STEPS"),
+        ch ("source", "Source", filterSources, 1, "SOURCE - LFO, YOUR PLAYING, RANDOM STEPS, OR NOTES (STEPS IN A SCALE)"),
         ch ("rate", "Rate", filterRates, 2, "RATE - SPEED OF THE LFO OR LENGTH OF ONE STEP"),
         ch ("shape", "Shape", { "Sine", "Tri", "Up", "Down", "Square" }, 0, "SHAPE - LFO WAVEFORM"),
-        fl ("reso", "Reso", 0.f, 1.f, .35f, "", -1, "RESO - RESONANCE, SINGS ABOVE 0.8"),
+        fl ("reso", "Reso", 0.f, 1.2f, .35f, "", -1, "RESO - RESONANCE, ABOVE 1.0 THE FILTER SINGS ON ITS OWN"),
         fl ("drive", "Drive", 0.f, 1.f, .2f, "", -1, "DRIVE - SATURATION INSIDE THE FILTER LOOP"),
         fl ("depth", "Depth", -4.f, 4.f, 2.f, "oct", -1, "DEPTH - HOW MANY OCTAVES THE CUTOFF MOVES, NEGATIVE = INVERTED"),
         fl ("sens", "Sens", -12.f, 24.f, 6.f, "dB", -1, "SENS - HOW STRONGLY YOUR PLAYING OPENS THE FILTER (ENV)"),
+        fl ("glide", "Glide", 0.f, 1.f, .05f, "", -1, "GLIDE - SLIDES BETWEEN STEPS AND NOTES"),
         fl ("mix", "Mix", 0.f, 1.f, 1.f, "", -1, "MIX - BLEND WITH THE UNFILTERED SIGNAL"),
         fl ("output", "Output", -12.f, 12.f, 0.f, "dB", -1, "OUTPUT - FINAL LEVEL"),
     };
@@ -493,9 +506,8 @@ std::vector<ParamSpec> FilterModule::specs() const
 void FilterModule::prepare (const juce::dsp::ProcessSpec& spec)
 {
     sr = spec.sampleRate;
-    juce::dsp::ProcessSpec s2 = spec; s2.numChannels = juce::jmax (2u, spec.numChannels);
-    ladder.prepare (s2);
-    dry.setSize ((int) s2.numChannels, (int) spec.maximumBlockSize);
+    filter.prepare (sr);
+    dry.setSize ((int) juce::jmax (2u, spec.numChannels), (int) spec.maximumBlockSize);
     mix.reset (sr, 0.02); out.reset (sr, 0.02);
     reset();
 }
@@ -507,31 +519,36 @@ static float blockLevel (const juce::AudioBuffer<float>& b, int start, int n)
     return l;
 }
 
+static float glideCoef (float glide, double sr) { return 1.f - std::exp (-1.f / ((0.0015f + glide * glide * 0.4f) * (float) sr)); }
+
 void FilterModule::process (juce::AudioBuffer<float>& buffer, const TimeInfo& t)
 {
-    const int n = buffer.getNumSamples(), chans = buffer.getNumChannels();
+    const int n = buffer.getNumSamples(), chans = juce::jmin (2, buffer.getNumChannels());
     const int mode = juce::jlimit (0, 5, (int) p ("mode")), source = (int) p ("source"), shape = (int) p ("shape");
     const double cycle = filterRateBeats[juce::jlimit (0, 6, (int) p ("rate"))];
     const float base = p ("cutoff"), depth = p ("depth"), sens = juce::Decibels::decibelsToGain (p ("sens"));
-    ladder.setMode (ladderModes[mode]);
-    ladder.setResonance (juce::jlimit (0.f, 0.98f, p ("reso")));
-    ladder.setDrive (1.f + p ("drive") * 9.f);
+    const float gc = glideCoef (p ("glide"), sr);
+    filter.set ((int) p ("model"), mode, p ("reso"), p ("drive"));
     mix.setTargetValue (p ("mix"));
     out.setTargetValue (juce::Decibels::decibelsToGain (p ("output")));
     for (int c = 0; c < chans; ++c) dry.copyFrom (c, 0, buffer, c, 0, n);
+    if (logCut > 9.5f) logCut = std::log2 (base);
 
     double pos = t.playing ? t.ppq : mod.freePpq;
     const double ppqPerSample = t.bpm / 60.0 / sr;
-    float cut = base;
     for (int start = 0; start < n; start += 32)
     {
         const int len = juce::jmin (32, n - start);
-        const float m = source == 0 ? 0.f : mod.next (source, shape, cycle, pos, blockLevel (buffer, start, len), sens, len);
-        cut = source == 0 ? base : modulatedCutoff (base, depth, m, source, sr);
-        ladder.setCutoffFrequencyHz (cut);
-        juce::dsp::AudioBlock<float> blk (buffer);
-        auto sub = blk.getSubBlock ((size_t) start, (size_t) len);
-        ladder.process (juce::dsp::ProcessContextReplacing<float> (sub));
+        const int src = source == 4 ? 3 : source;
+        const float m = source == 0 ? 0.f : mod.next (src, shape, cycle, pos, blockLevel (dry, start, len), sens, len);
+        const float target = std::log2 (source == 0 ? base : modulatedCutoff (base, depth, m, source, sr));
+        for (int i = start; i < start + len; ++i)
+        {
+            logCut += (target - logCut) * gc;
+            const float fc = std::exp2 (logCut);
+            for (int c = 0; c < chans; ++c)
+                buffer.setSample (c, i, filter.process (buffer.getSample (c, i), c, fc));
+        }
         pos += ppqPerSample * len;
     }
     if (! t.playing) mod.freePpq = pos;
@@ -541,7 +558,7 @@ void FilterModule::process (juce::AudioBuffer<float>& buffer, const TimeInfo& t)
         for (int c = 0; c < chans; ++c)
             buffer.setSample (c, i, (dry.getSample (c, i) * (1.f - mx) + buffer.getSample (c, i) * modeMakeup[mode] * mx) * g);
     }
-    cutA.store (cut); modeA.store (mode); resoShown.store (p ("reso"));
+    cutA.store (std::exp2 (logCut)); modeA.store (mode); resoShown.store (juce::jmin (1.f, p ("reso")));
     updateMeter (buffer);
 }
 
@@ -550,15 +567,16 @@ std::vector<ParamSpec> DualFilterModule::specs() const
 {
     return {
         fl ("cuta", "Cut A", 20.f, 20000.f, 700.f, "Hz", 900.f, "CUT A - CUTOFF OF FILTER A (WHITE)"),
+        ch ("model", "Model", filterModels, 0, "MODEL - CIRCUIT OF BOTH FILTERS: LADDER, DIODE, OTA OR MS"),
         ch ("modea", "Mode A", filterModes, 1, "MODE A - TYPE OF FILTER A"),
         ch ("modeb", "Mode B", filterModes, 4, "MODE B - TYPE OF FILTER B"),
         ch ("routing", "Routing", { "Serial", "Parallel" }, 0, "ROUTING - A INTO B, OR A AND B SIDE BY SIDE"),
-        ch ("source", "Source", { "Off", "LFO", "Env", "Steps" }, 1, "SOURCE - WHAT MOVES BOTH CUTOFFS"),
+        ch ("source", "Source", filterSources, 1, "SOURCE - WHAT MOVES BOTH CUTOFFS (NOTES = STEPS IN A SCALE)"),
         ch ("rate", "Rate", filterRates, 3, "RATE - SPEED OF THE LFO OR LENGTH OF ONE STEP"),
         ch ("shape", "Shape", { "Sine", "Tri", "Up", "Down", "Square" }, 0, "SHAPE - LFO WAVEFORM"),
         fl ("cutb", "Cut B", 20.f, 20000.f, 2500.f, "Hz", 900.f, "CUT B - CUTOFF OF FILTER B (RED)"),
-        fl ("resoa", "Reso A", 0.f, 1.f, .4f, "", -1, "RESO A - RESONANCE OF FILTER A"),
-        fl ("resob", "Reso B", 0.f, 1.f, .3f, "", -1, "RESO B - RESONANCE OF FILTER B"),
+        fl ("resoa", "Reso A", 0.f, 1.2f, .4f, "", -1, "RESO A - RESONANCE OF FILTER A, ABOVE 1.0 IT SINGS"),
+        fl ("resob", "Reso B", 0.f, 1.2f, .3f, "", -1, "RESO B - RESONANCE OF FILTER B, ABOVE 1.0 IT SINGS"),
         fl ("drive", "Drive", 0.f, 1.f, .2f, "", -1, "DRIVE - SATURATION INSIDE BOTH FILTERS"),
         fl ("depth", "Depth", -4.f, 4.f, 2.f, "oct", -1, "DEPTH - OCTAVES OF MOVEMENT FOR FILTER A"),
         fl ("spread", "B Follow", -1.f, 1.f, 1.f, "", -1, "B FOLLOW - HOW FILTER B FOLLOWS: 1 = SAME, -1 = OPPOSITE"),
@@ -570,55 +588,50 @@ std::vector<ParamSpec> DualFilterModule::specs() const
 void DualFilterModule::prepare (const juce::dsp::ProcessSpec& spec)
 {
     sr = spec.sampleRate;
-    juce::dsp::ProcessSpec s2 = spec; s2.numChannels = juce::jmax (2u, spec.numChannels);
-    a.prepare (s2); b.prepare (s2);
-    dry.setSize ((int) s2.numChannels, (int) spec.maximumBlockSize);
-    bufB.setSize ((int) s2.numChannels, (int) spec.maximumBlockSize);
+    a.prepare (sr); b.prepare (sr);
+    dry.setSize ((int) juce::jmax (2u, spec.numChannels), (int) spec.maximumBlockSize);
     mix.reset (sr, 0.02); out.reset (sr, 0.02);
     reset();
 }
 
 void DualFilterModule::process (juce::AudioBuffer<float>& buffer, const TimeInfo& t)
 {
-    const int n = buffer.getNumSamples(), chans = buffer.getNumChannels();
+    const int n = buffer.getNumSamples(), chans = juce::jmin (2, buffer.getNumChannels());
     const int ma = juce::jlimit (0, 5, (int) p ("modea")), mb = juce::jlimit (0, 5, (int) p ("modeb"));
+    const int model = (int) p ("model");
     const bool parallel = (int) p ("routing") == 1;
     const int source = (int) p ("source"), shape = (int) p ("shape");
     const double cycle = filterRateBeats[juce::jlimit (0, 6, (int) p ("rate"))];
     const float baseA = p ("cuta"), baseB = p ("cutb"), depth = p ("depth"), follow = p ("spread");
-    const float drv = 1.f + p ("drive") * 9.f;
-    a.setMode (ladderModes[ma]); b.setMode (ladderModes[mb]);
-    a.setResonance (juce::jlimit (0.f, 0.98f, p ("resoa"))); b.setResonance (juce::jlimit (0.f, 0.98f, p ("resob")));
-    a.setDrive (drv); b.setDrive (drv);
+    a.set (model, ma, p ("resoa"), p ("drive"));
+    b.set (model, mb, p ("resob"), p ("drive"));
+    const float gc = glideCoef (source >= 3 ? 0.12f : 0.f, sr);
     mix.setTargetValue (p ("mix"));
     out.setTargetValue (juce::Decibels::decibelsToGain (p ("output")));
     const float makeup = parallel ? 0.5f * (modeMakeup[ma] + modeMakeup[mb]) : juce::jmax (modeMakeup[ma], modeMakeup[mb]);
     for (int c = 0; c < chans; ++c) dry.copyFrom (c, 0, buffer, c, 0, n);
+    if (logA > 9.5f) { logA = std::log2 (baseA); logB = std::log2 (baseB); }
 
     double pos = t.playing ? t.ppq : mod.freePpq;
     const double ppqPerSample = t.bpm / 60.0 / sr;
-    float ca = baseA, cb = baseB;
     for (int start = 0; start < n; start += 32)
     {
         const int len = juce::jmin (32, n - start);
-        const float m = source == 0 ? 0.f : mod.next (source, shape, cycle, pos, blockLevel (dry, start, len), 4.f, len);
-        ca = source == 0 ? baseA : modulatedCutoff (baseA, depth, m, source, sr);
-        cb = source == 0 ? baseB : modulatedCutoff (baseB, depth * follow, m, source, sr);
-        a.setCutoffFrequencyHz (ca); b.setCutoffFrequencyHz (cb);
-        juce::dsp::AudioBlock<float> blk (buffer), blkB (bufB);
-        auto subA = blk.getSubBlock ((size_t) start, (size_t) len);
-        if (parallel)
+        const int src = source == 4 ? 3 : source;
+        const float m = source == 0 ? 0.f : mod.next (src, shape, cycle, pos, blockLevel (dry, start, len), 4.f, len);
+        const float ta = std::log2 (source == 0 ? baseA : modulatedCutoff (baseA, depth, m, source, sr));
+        const float tb = std::log2 (source == 0 ? baseB : modulatedCutoff (baseB, depth * follow, m, source, sr));
+        for (int i = start; i < start + len; ++i)
         {
-            auto subB = blkB.getSubBlock ((size_t) start, (size_t) len).getSubsetChannelBlock (0, (size_t) chans);
-            subB.copyFrom (subA);
-            a.process (juce::dsp::ProcessContextReplacing<float> (subA));
-            b.process (juce::dsp::ProcessContextReplacing<float> (subB));
-            subA.add (subB).multiplyBy (0.7f);
-        }
-        else
-        {
-            a.process (juce::dsp::ProcessContextReplacing<float> (subA));
-            b.process (juce::dsp::ProcessContextReplacing<float> (subA));
+            logA += (ta - logA) * gc; logB += (tb - logB) * gc;
+            const float fa = std::exp2 (logA), fb = std::exp2 (logB);
+            for (int c = 0; c < chans; ++c)
+            {
+                const float x = buffer.getSample (c, i);
+                const float y = parallel ? 0.7f * (a.process (x, c, fa) + b.process (x, c, fb))
+                                         : b.process (a.process (x, c, fa), c, fb);
+                buffer.setSample (c, i, y);
+            }
         }
         pos += ppqPerSample * len;
     }
@@ -629,8 +642,8 @@ void DualFilterModule::process (juce::AudioBuffer<float>& buffer, const TimeInfo
         for (int c = 0; c < chans; ++c)
             buffer.setSample (c, i, (dry.getSample (c, i) * (1.f - mx) + buffer.getSample (c, i) * makeup * mx) * g);
     }
-    cutA.store (ca); cutB.store (cb); modeA.store (ma); modeB.store (mb);
-    resoShown.store (juce::jmax (p ("resoa"), p ("resob")));
+    cutA.store (std::exp2 (logA)); cutB.store (std::exp2 (logB)); modeA.store (ma); modeB.store (mb);
+    resoShown.store (juce::jmin (1.f, juce::jmax (p ("resoa"), p ("resob"))));
     updateMeter (buffer);
 }
 
@@ -641,18 +654,27 @@ std::vector<Preset> FilterModule::presets() const
     return {
         { "DARK STATIC",   { { "cutoff", 600.f }, { "mode", 1.f }, { "source", 0.f }, { "reso", .2f } } },
         { "TELEPHONE",     { { "cutoff", 1500.f }, { "mode", 3.f }, { "source", 0.f }, { "reso", .45f }, { "drive", .5f }, { "output", 4.f } } },
-        { "THIN HIGHPASS", { { "cutoff", 700.f }, { "mode", 4.f }, { "source", 0.f }, { "reso", .25f }, { "output", 6.5f } } },
-        { "SLOW SWEEP",    { { "cutoff", 900.f }, { "mode", 1.f }, { "source", 1.f }, { "rate", 0.f }, { "shape", 0.f }, { "depth", 2.5f }, { "reso", .5f } } },
-        { "WOBBLE 8THS",   { { "cutoff", 500.f }, { "mode", 1.f }, { "source", 1.f }, { "rate", 3.f }, { "shape", 0.f }, { "depth", 3.f }, { "reso", .6f }, { "drive", .4f }, { "output", -3.4f } } },
-        { "TRIPLET PUMP",  { { "cutoff", 800.f }, { "mode", 1.f }, { "source", 1.f }, { "rate", 6.f }, { "shape", 3.f }, { "depth", 2.5f }, { "reso", .4f } } },
-        { "CHOP SQUARE",   { { "cutoff", 400.f }, { "mode", 1.f }, { "source", 1.f }, { "rate", 3.f }, { "shape", 4.f }, { "depth", 3.f }, { "reso", .3f } } },
+        { "THIN HIGHPASS", { { "cutoff", 700.f }, { "mode", 4.f }, { "source", 0.f }, { "reso", .25f }, { "output", 12.0f } } },
+        { "SLOW SWEEP",    { { "cutoff", 900.f }, { "mode", 1.f }, { "source", 1.f }, { "rate", 0.f }, { "shape", 0.f }, { "depth", 2.5f }, { "reso", .5f }, { "output", 2.5f } } },
+        { "WOBBLE 8THS",   { { "cutoff", 500.f }, { "mode", 1.f }, { "source", 1.f }, { "rate", 3.f }, { "shape", 0.f }, { "depth", 3.f }, { "reso", .6f }, { "drive", .4f }, { "output", 0.6f } } },
+        { "TRIPLET PUMP",  { { "cutoff", 800.f }, { "mode", 1.f }, { "source", 1.f }, { "rate", 6.f }, { "shape", 3.f }, { "depth", 2.5f }, { "reso", .4f }, { "output", 2.5f } } },
+        { "CHOP SQUARE",   { { "cutoff", 400.f }, { "mode", 1.f }, { "source", 1.f }, { "rate", 3.f }, { "shape", 4.f }, { "depth", 3.f }, { "reso", .3f }, { "output", 2.4f } } },
         { "AUTO WAH",      { { "cutoff", 400.f }, { "mode", 3.f }, { "source", 2.f }, { "depth", 3.f }, { "sens", 12.f }, { "reso", .6f }, { "output", 6.2f } } },
-        { "ACID SQUELCH",  { { "cutoff", 300.f }, { "mode", 1.f }, { "source", 2.f }, { "depth", 3.5f }, { "sens", 10.f }, { "reso", .88f }, { "drive", .6f }, { "output", -4.7f } } },
+        { "ACID SQUELCH",  { { "cutoff", 300.f }, { "mode", 1.f }, { "source", 2.f }, { "depth", 3.5f }, { "sens", 10.f }, { "reso", .88f }, { "drive", .6f }, { "output", -0.8f } } },
         { "DUCK UNDER",    { { "cutoff", 12000.f }, { "mode", 1.f }, { "source", 2.f }, { "depth", -4.f }, { "sens", 6.f }, { "reso", .2f } } },
-        { "RANDOM BUBBLES",{ { "cutoff", 1200.f }, { "mode", 3.f }, { "source", 3.f }, { "rate", 4.f }, { "depth", 2.f }, { "reso", .7f } } },
-        { "STEP SEQUENCE", { { "cutoff", 900.f }, { "mode", 1.f }, { "source", 3.f }, { "rate", 3.f }, { "depth", 2.5f }, { "reso", .65f }, { "drive", .3f }, { "output", -2.0f } } },
-        { "SCREAMER",      { { "cutoff", 1000.f }, { "mode", 2.f }, { "source", 1.f }, { "rate", 1.f }, { "shape", 1.f }, { "depth", 2.f }, { "reso", .95f }, { "drive", .8f }, { "output", -10.6f } } },
+        { "RANDOM BUBBLES",{ { "cutoff", 1200.f }, { "mode", 3.f }, { "source", 3.f }, { "rate", 4.f }, { "depth", 2.f }, { "reso", .7f }, { "output", -11.5f } } },
+        { "STEP SEQUENCE", { { "cutoff", 900.f }, { "mode", 1.f }, { "source", 3.f }, { "rate", 3.f }, { "depth", 2.5f }, { "reso", .65f }, { "drive", .3f }, { "output", 1.7f } } },
+        { "SCREAMER",      { { "cutoff", 1000.f }, { "mode", 2.f }, { "source", 1.f }, { "rate", 1.f }, { "shape", 1.f }, { "depth", 2.f }, { "reso", .95f }, { "drive", .8f }, { "output", -12.0f } } },
         { "HP RISER",      { { "cutoff", 200.f }, { "mode", 5.f }, { "source", 1.f }, { "rate", 0.f }, { "shape", 2.f }, { "depth", 3.f }, { "reso", .5f } } },
+        // self-oscillating: the filter itself becomes the instrument (model: 0 Ladder 1 Diode 2 OTA 3 MS, source 4 = Notes)
+        { "SINGING STEPS", { { "cutoff", 440.f }, { "model", 0.f }, { "mode", 1.f }, { "source", 4.f }, { "rate", 4.f }, { "depth", 1.5f }, { "reso", 1.06f }, { "glide", .15f }, { "drive", .3f }, { "output", -2.1f } } },
+        { "ACID WHISTLE",  { { "cutoff", 330.f }, { "model", 1.f }, { "mode", 1.f }, { "source", 4.f }, { "rate", 4.f }, { "depth", 1.f }, { "reso", 1.08f }, { "glide", .35f }, { "drive", .6f }, { "output", 3.0f } } },
+        { "BLEEP MACHINE", { { "cutoff", 900.f }, { "model", 2.f }, { "mode", 2.f }, { "source", 3.f }, { "rate", 4.f }, { "depth", 2.5f }, { "reso", 1.15f }, { "glide", 0.f }, { "mix", .8f }, { "output", -12.0f } } },
+        { "SCREAM ARP",    { { "cutoff", 500.f }, { "model", 3.f }, { "mode", 0.f }, { "source", 4.f }, { "rate", 6.f }, { "depth", 2.f }, { "reso", 1.12f }, { "drive", .7f }, { "glide", .05f }, { "output", -7.2f } } },
+        { "BUBBLE SYNTH",  { { "cutoff", 700.f }, { "model", 1.f }, { "mode", 2.f }, { "source", 4.f }, { "rate", 4.f }, { "depth", 2.f }, { "reso", 1.04f }, { "mix", .55f }, { "glide", .1f }, { "output", -12.0f } } },
+        { "PING DROPS",    { { "cutoff", 1800.f }, { "model", 0.f }, { "mode", 3.f }, { "source", 2.f }, { "depth", -2.5f }, { "sens", 12.f }, { "reso", 0.99f }, { "mix", .6f }, { "output", -12.0f } } },
+        { "SLOW SIREN",    { { "cutoff", 600.f }, { "model", 2.f }, { "mode", 0.f }, { "source", 1.f }, { "rate", 0.f }, { "shape", 1.f }, { "depth", 1.5f }, { "reso", 1.12f }, { "output", -9.0f } } },
+        { "SUB DRONE",     { { "cutoff", 110.f }, { "model", 0.f }, { "mode", 1.f }, { "source", 0.f }, { "reso", 1.1f }, { "mix", .6f } } },
     };
 }
 
@@ -660,17 +682,21 @@ std::vector<Preset> DualFilterModule::presets() const
 {
     return {
         { "BAND WINDOW",   { { "cuta", 3000.f }, { "modea", 1.f }, { "cutb", 300.f }, { "modeb", 4.f }, { "routing", 0.f }, { "source", 0.f }, { "output", 4.7f } } },
-        { "TWIN PEAKS",    { { "cuta", 600.f }, { "modea", 3.f }, { "cutb", 2400.f }, { "modeb", 3.f }, { "routing", 1.f }, { "source", 0.f }, { "resoa", .7f }, { "resob", .7f } } },
-        { "OPPOSITES",     { { "cuta", 800.f }, { "modea", 1.f }, { "cutb", 800.f }, { "modeb", 5.f }, { "routing", 1.f }, { "source", 1.f }, { "rate", 1.f }, { "depth", 2.5f }, { "spread", -1.f } } },
-        { "VOWELS",        { { "cuta", 700.f }, { "modea", 3.f }, { "cutb", 1200.f }, { "modeb", 3.f }, { "routing", 1.f }, { "source", 1.f }, { "rate", 2.f }, { "shape", 1.f }, { "depth", 1.f }, { "spread", .6f }, { "resoa", .8f }, { "resob", .8f } } },
-        { "SWEEP PAIR",    { { "cuta", 500.f }, { "modea", 1.f }, { "cutb", 200.f }, { "modeb", 4.f }, { "routing", 0.f }, { "source", 1.f }, { "rate", 0.f }, { "depth", 2.f }, { "spread", 1.f }, { "resoa", .55f } } },
-        { "PHASER-ISH",    { { "cuta", 900.f }, { "modea", 2.f }, { "cutb", 1800.f }, { "modeb", 2.f }, { "routing", 1.f }, { "source", 1.f }, { "rate", 1.f }, { "depth", 1.5f }, { "spread", .8f }, { "resoa", .6f }, { "resob", .6f }, { "mix", .5f } } },
-        { "TALKING BASS",  { { "cuta", 400.f }, { "modea", 3.f }, { "cutb", 900.f }, { "modeb", 3.f }, { "routing", 1.f }, { "source", 2.f }, { "depth", 2.5f }, { "spread", .5f }, { "resoa", .75f }, { "resob", .75f } } },
-        { "SQUELCH STACK", { { "cuta", 300.f }, { "modea", 1.f }, { "cutb", 150.f }, { "modeb", 4.f }, { "routing", 0.f }, { "source", 2.f }, { "depth", 3.5f }, { "spread", .3f }, { "resoa", .85f }, { "drive", .6f }, { "output", -5.3f } } },
-        { "CROSS STEPS",   { { "cuta", 900.f }, { "modea", 1.f }, { "cutb", 900.f }, { "modeb", 5.f }, { "routing", 1.f }, { "source", 3.f }, { "rate", 3.f }, { "depth", 2.5f }, { "spread", -1.f }, { "resoa", .6f }, { "resob", .5f } } },
-        { "GATED WOBBLE",  { { "cuta", 600.f }, { "modea", 1.f }, { "cutb", 300.f }, { "modeb", 4.f }, { "routing", 0.f }, { "source", 1.f }, { "rate", 3.f }, { "shape", 4.f }, { "depth", 2.5f }, { "spread", 0.f }, { "resoa", .5f }, { "output", 4.8f } } },
-        { "TRIPLET DANCE", { { "cuta", 1000.f }, { "modea", 3.f }, { "cutb", 2000.f }, { "modeb", 3.f }, { "routing", 1.f }, { "source", 1.f }, { "rate", 6.f }, { "shape", 2.f }, { "depth", 2.f }, { "spread", -.5f }, { "resoa", .7f }, { "resob", .7f }, { "output", 2.4f } } },
-        { "DIRTY TUNNEL",  { { "cuta", 1500.f }, { "modea", 1.f }, { "cutb", 500.f }, { "modeb", 5.f }, { "routing", 0.f }, { "source", 1.f }, { "rate", 0.f }, { "shape", 1.f }, { "depth", 1.5f }, { "spread", -1.f }, { "resoa", .7f }, { "resob", .6f }, { "drive", .9f }, { "mix", .9f } } },
+        { "TWIN PEAKS",    { { "cuta", 600.f }, { "modea", 3.f }, { "cutb", 2400.f }, { "modeb", 3.f }, { "routing", 1.f }, { "source", 0.f }, { "resoa", .7f }, { "resob", .7f }, { "output", -10.8f } } },
+        { "OPPOSITES",     { { "cuta", 800.f }, { "modea", 1.f }, { "cutb", 800.f }, { "modeb", 5.f }, { "routing", 1.f }, { "source", 1.f }, { "rate", 1.f }, { "depth", 2.5f }, { "spread", -1.f }, { "output", 3.0f } } },
+        { "VOWELS",        { { "cuta", 700.f }, { "modea", 3.f }, { "cutb", 1200.f }, { "modeb", 3.f }, { "routing", 1.f }, { "source", 1.f }, { "rate", 2.f }, { "shape", 1.f }, { "depth", 1.f }, { "spread", .6f }, { "resoa", .8f }, { "resob", .8f }, { "output", -12.0f } } },
+        { "SWEEP PAIR",    { { "cuta", 500.f }, { "modea", 1.f }, { "cutb", 200.f }, { "modeb", 4.f }, { "routing", 0.f }, { "source", 1.f }, { "rate", 0.f }, { "depth", 2.f }, { "spread", 1.f }, { "resoa", .55f }, { "output", 1.6f } } },
+        { "PHASER-ISH",    { { "cuta", 900.f }, { "modea", 2.f }, { "cutb", 1800.f }, { "modeb", 2.f }, { "routing", 1.f }, { "source", 1.f }, { "rate", 1.f }, { "depth", 1.5f }, { "spread", .8f }, { "resoa", .6f }, { "resob", .6f }, { "mix", .5f }, { "output", -1.8f } } },
+        { "TALKING BASS",  { { "cuta", 400.f }, { "modea", 3.f }, { "cutb", 900.f }, { "modeb", 3.f }, { "routing", 1.f }, { "source", 2.f }, { "depth", 2.5f }, { "spread", .5f }, { "resoa", .75f }, { "resob", .75f }, { "output", -8.1f } } },
+        { "SQUELCH STACK", { { "cuta", 300.f }, { "modea", 1.f }, { "cutb", 150.f }, { "modeb", 4.f }, { "routing", 0.f }, { "source", 2.f }, { "depth", 3.5f }, { "spread", .3f }, { "resoa", .85f }, { "drive", .6f }, { "output", -2.5f } } },
+        { "CROSS STEPS",   { { "cuta", 900.f }, { "modea", 1.f }, { "cutb", 900.f }, { "modeb", 5.f }, { "routing", 1.f }, { "source", 3.f }, { "rate", 3.f }, { "depth", 2.5f }, { "spread", -1.f }, { "resoa", .6f }, { "resob", .5f }, { "output", 2.8f } } },
+        { "GATED WOBBLE",  { { "cuta", 600.f }, { "modea", 1.f }, { "cutb", 300.f }, { "modeb", 4.f }, { "routing", 0.f }, { "source", 1.f }, { "rate", 3.f }, { "shape", 4.f }, { "depth", 2.5f }, { "spread", 0.f }, { "resoa", .5f }, { "output", 12.0f } } },
+        { "TRIPLET DANCE", { { "cuta", 1000.f }, { "modea", 3.f }, { "cutb", 2000.f }, { "modeb", 3.f }, { "routing", 1.f }, { "source", 1.f }, { "rate", 6.f }, { "shape", 2.f }, { "depth", 2.f }, { "spread", -.5f }, { "resoa", .7f }, { "resob", .7f }, { "output", -9.5f } } },
+        { "ROBOT CHOIR",   { { "model", 2.f }, { "cuta", 330.f }, { "modea", 3.f }, { "cutb", 495.f }, { "modeb", 3.f }, { "routing", 1.f }, { "source", 4.f }, { "rate", 3.f }, { "depth", 1.5f }, { "spread", .5f }, { "resoa", 1.12f }, { "resob", 1.12f }, { "output", -12.0f } } },
+        { "CROSS WHISTLE", { { "model", 0.f }, { "cuta", 440.f }, { "modea", 1.f }, { "cutb", 880.f }, { "modeb", 5.f }, { "routing", 1.f }, { "source", 4.f }, { "rate", 4.f }, { "depth", 1.5f }, { "spread", -1.f }, { "resoa", 1.06f }, { "resob", 1.05f }, { "output", -3.8f } } },
+        { "TWIN ACID",     { { "model", 1.f }, { "cuta", 300.f }, { "modea", 1.f }, { "cutb", 600.f }, { "modeb", 3.f }, { "routing", 0.f }, { "source", 4.f }, { "rate", 4.f }, { "depth", 1.f }, { "spread", 1.f }, { "resoa", 1.05f }, { "resob", .8f }, { "drive", .5f } } },
+        { "DUAL BLEEPS",   { { "model", 3.f }, { "cuta", 800.f }, { "modea", 2.f }, { "cutb", 1200.f }, { "modeb", 2.f }, { "routing", 1.f }, { "source", 3.f }, { "rate", 4.f }, { "depth", 2.5f }, { "spread", -.7f }, { "resoa", 1.15f }, { "resob", 1.15f }, { "output", -12.0f } } },
+        { "DIRTY TUNNEL",  { { "cuta", 1500.f }, { "modea", 1.f }, { "cutb", 500.f }, { "modeb", 5.f }, { "routing", 0.f }, { "source", 1.f }, { "rate", 0.f }, { "shape", 1.f }, { "depth", 1.5f }, { "spread", -1.f }, { "resoa", .7f }, { "resob", .6f }, { "drive", .9f }, { "mix", .9f }, { "output", -3.3f } } },
     };
 }
 

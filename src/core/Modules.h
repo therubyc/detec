@@ -1,6 +1,7 @@
 #pragma once
 #include "Module.h"
 #include "Airwindows.h"
+#include "AnalogFilter.h"
 
 namespace detec
 {
@@ -97,17 +98,18 @@ public:
     juce::String typeName() const override { return "Filter"; }
     std::vector<ParamSpec> specs() const override;
     void prepare (const juce::dsp::ProcessSpec&) override;
-    void reset() override { ladder.reset(); mod = {}; mod.sr = sr; }
+    void reset() override { filter.reset(); mod = {}; mod.sr = sr; logCut = 10.f; }
     void process (juce::AudioBuffer<float>&, const TimeInfo&) override;
     std::atomic<float> cutA { 1000.f }, cutB { 0.f };   // live cutoff for the display (B = 0: single filter)
     std::atomic<int> modeA { 0 }, modeB { 0 };
     std::atomic<float> resoShown { 0.f };
 
 private:
-    juce::dsp::LadderFilter<float> ladder;
+    AnalogFilter filter;
     juce::AudioBuffer<float> dry;
     FilterMod mod;
     juce::SmoothedValue<float> mix, out;
+    float logCut = 10.f;
     double sr = 44100.0;
 };
 
@@ -118,17 +120,18 @@ public:
     juce::String typeName() const override { return "Dual Filter"; }
     std::vector<ParamSpec> specs() const override;
     void prepare (const juce::dsp::ProcessSpec&) override;
-    void reset() override { a.reset(); b.reset(); mod = {}; mod.sr = sr; }
+    void reset() override { a.reset(); b.reset(); mod = {}; mod.sr = sr; logA = logB = 10.f; }
     void process (juce::AudioBuffer<float>&, const TimeInfo&) override;
     std::atomic<float> cutA { 1000.f }, cutB { 2000.f };
     std::atomic<int> modeA { 0 }, modeB { 0 };
     std::atomic<float> resoShown { 0.f };
 
 private:
-    juce::dsp::LadderFilter<float> a, b;
-    juce::AudioBuffer<float> dry, bufB;
+    AnalogFilter a, b;
+    juce::AudioBuffer<float> dry;
     FilterMod mod;
     juce::SmoothedValue<float> mix, out;
+    float logA = 10.f, logB = 10.f;
     double sr = 44100.0;
 };
 

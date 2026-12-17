@@ -21,10 +21,11 @@ Danach in Ableton: Einstellungen → Plug-ins → "VST3 Custom Folder" auf
   LINK = Output folgt dem Drive. Das rote Display zeigt Preset und den zuletzt bewegten Wert.
 - **Gate**: 16 Steps im Display zeichnen, 16 Presets (◀ ▶) plus RAND. Modi Gate / Trem / Pan,
   Rate 1/8 – 1/32 inkl. Triolen, Length, Attack, Release, Swing, Mix. Synchron zur DAW.
-- **Filter**: Ladder-Filter LP/BP/HP mit 12 oder 24 dB, Reso, Drive im Loop. Bewegt von LFO (Sinus, Dreieck, Up, Down, Square, synchron),
-  Hüllkurve (Auto-Wah) oder Zufalls-Steps; Depth ±4 Oktaven, Sens, Mix, Output. 14 Presets.
+- **Filter**: eigener Analog-Kern mit 4 Schaltungen (Ladder, Diode, OTA, MS) mit Bauteil-Toleranz, Drift, Rauschboden und
+  2× interner Rate; Reso über 1.0 = Selbstoszillation. LP/BP/HP mit 12 oder 24 dB, Drive im Loop. Bewegt von LFO (Sinus, Dreieck, Up, Down, Square, synchron),
+  Hüllkurve (Auto-Wah), Zufalls-Steps oder NOTES (Steps in Moll-Pentatonik, damit der singende Filter Melodien spielt), mit GLIDE; Depth ±4 Oktaven, Sens, Glide, Mix, Output. 22 Presets, davon 8 mit Selbstoszillation.
 - **Dual Filter**: zwei Filter A (weiß) und B (rot), seriell oder parallel, eine Modulation für beide;
-  B FOLLOW = 1 gleich, −1 gegenläufig. 12 Presets.
+  B FOLLOW = 1 gleich, −1 gegenläufig. 16 Presets.
 - **Pan**: Auto-Panner. AUTO läuft im Takt (1/1 – 1/8T, Sinus, Dreieck, Rechteck, Rampe, Zufall),
   TRIGGER springt bei jedem Treffer über der Threshold auf die andere Seite. Depth, Center, Phase, Smooth, Mix.
 - **Echo**: Zeit synchron (1/16 – 1/2), Feedback bis 110 % (der Loop sättigt), Tone im Loop,
