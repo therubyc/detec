@@ -78,6 +78,60 @@ private:
     juce::SmoothedValue<float> mix;
 };
 
+// ---------------------------------------------------------------- FILTER (shared engine)
+// Ladder filter(s) with saturation in the loop, modulated by LFO, envelope follower or random steps.
+struct FilterMod
+{
+    double sr = 44100.0, freePpq = 0.0;
+    float env = 0.f, held = 0.f;
+    long long lastStep = -1;
+    juce::Random rng;
+    // returns -1..1 (LFO / steps) or 0..1 (envelope)
+    float next (int source, int shape, double cycleBeats, double ppq, float inputLevel, float sensGain, int n);
+};
+
+class FilterModule : public Module
+{
+public:
+    std::vector<Preset> presets() const override;
+    juce::String typeName() const override { return "Filter"; }
+    std::vector<ParamSpec> specs() const override;
+    void prepare (const juce::dsp::ProcessSpec&) override;
+    void reset() override { ladder.reset(); mod = {}; mod.sr = sr; }
+    void process (juce::AudioBuffer<float>&, const TimeInfo&) override;
+    std::atomic<float> cutA { 1000.f }, cutB { 0.f };   // live cutoff for the display (B = 0: single filter)
+    std::atomic<int> modeA { 0 }, modeB { 0 };
+    std::atomic<float> resoShown { 0.f };
+
+private:
+    juce::dsp::LadderFilter<float> ladder;
+    juce::AudioBuffer<float> dry;
+    FilterMod mod;
+    juce::SmoothedValue<float> mix, out;
+    double sr = 44100.0;
+};
+
+class DualFilterModule : public Module
+{
+public:
+    std::vector<Preset> presets() const override;
+    juce::String typeName() const override { return "Dual Filter"; }
+    std::vector<ParamSpec> specs() const override;
+    void prepare (const juce::dsp::ProcessSpec&) override;
+    void reset() override { a.reset(); b.reset(); mod = {}; mod.sr = sr; }
+    void process (juce::AudioBuffer<float>&, const TimeInfo&) override;
+    std::atomic<float> cutA { 1000.f }, cutB { 2000.f };
+    std::atomic<int> modeA { 0 }, modeB { 0 };
+    std::atomic<float> resoShown { 0.f };
+
+private:
+    juce::dsp::LadderFilter<float> a, b;
+    juce::AudioBuffer<float> dry, bufB;
+    FilterMod mod;
+    juce::SmoothedValue<float> mix, out;
+    double sr = 44100.0;
+};
+
 // ---------------------------------------------------------------- ECHO
 class EchoModule : public Module
 {

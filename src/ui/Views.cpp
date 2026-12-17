@@ -10,6 +10,7 @@ Panel panelFor (const String& t)
     if (t == "Gate")  return Panel::Grey;
     if (t == "Echo")  return Panel::Navy;
     if (t == "Pan")   return Panel::Black;
+    if (t == "Filter" || t == "Dual Filter") return Panel::Grey;
     return Panel::Black;
 }
 
@@ -58,6 +59,16 @@ ModuleView::ModuleView (AudioProcessorValueTreeState& st, Module& m, const Strin
         auto& stRef = st;
         rand->onClick = [this, &stRef, pre] { GateModule::randomise (stRef, pre); presetName.setDefault ("PRESET  RANDOM"); steps->repaint(); };
         addAndMakeVisible (*rand);
+    }
+    else if (auto* f = dynamic_cast<FilterModule*> (&m))
+    {
+        fscope = std::make_unique<FilterScope> (f->cutA, f->cutB, f->modeA, f->modeB, f->resoShown);
+        addAndMakeVisible (*fscope);
+    }
+    else if (auto* f2 = dynamic_cast<DualFilterModule*> (&m))
+    {
+        fscope = std::make_unique<FilterScope> (f2->cutA, f2->cutB, f2->modeA, f2->modeB, f2->resoShown);
+        addAndMakeVisible (*fscope);
     }
     else if (auto* pan = dynamic_cast<PanModule*> (&m))
     {
@@ -128,7 +139,18 @@ void ModuleView::resized()
     auto mid = r.reduced (18, 6);
     line.setBounds (mid.removeFromBottom (28));
     mid.removeFromBottom (12);
-    for (auto* c : chips) { c->setBounds (mid.removeFromTop (24)); mid.removeFromTop (8); }
+    {
+        const int cols = chips.size() > 4 ? 2 : 1;
+        const int rows = (chips.size() + cols - 1) / cols;
+        const int rowH = rows > 3 ? 22 : 24, gap = rows > 3 ? 5 : 8;
+        for (int i = 0; i < chips.size(); ++i)
+        {
+            auto row = mid.withHeight (rowH).translated (0, (i / cols) * (rowH + gap));
+            if (cols == 2) row = (i % 2 == 0) ? row.withWidth (row.getWidth() / 2 - 4) : row.withTrimmedLeft (row.getWidth() / 2 + 4);
+            chips[i]->setBounds (row);
+        }
+        mid.removeFromTop (rows * (rowH + gap));
+    }
     if (steps)
     {
         rand->setBounds (mid.removeFromRight (56).withSizeKeepingCentre (56, 28));
@@ -137,6 +159,11 @@ void ModuleView::resized()
     }
     else if (scope)
         scope->setBounds (mid);
+    else if (fscope)
+    {
+        fscope->setVisible (mid.getHeight() >= 40);
+        fscope->setBounds (mid);
+    }
     else if (vu)
     {
         vu->setVisible (mid.getHeight() >= 60);

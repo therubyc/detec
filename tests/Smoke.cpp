@@ -37,6 +37,10 @@ int main()
       // push feedback to max to check the echo loop stays bounded
       r.state.getParameter ("s3_echo_feedback")->setValueNotifyingHost (1.f);
       r.applyRackPreset (1);
+      r.state.getParameter ("s1_type")->setValueNotifyingHost (r.state.getParameter ("s1_type")->convertTo0to1 (5.f));
+      r.state.getParameter ("s2_type")->setValueNotifyingHost (r.state.getParameter ("s2_type")->convertTo0to1 (6.f));
+      r.slots[0][4]->applyPreset (r.state, "s1_filter_", 4);
+      r.slots[1][5]->applyPreset (r.state, "s2_filter2_", 3);
       run (r, "rack"); }
     return 0;
 }

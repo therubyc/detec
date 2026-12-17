@@ -155,4 +155,19 @@ private:
     std::atomic<float>& source;
     std::vector<float> trail;
 };
+// ---------------------------------------------------------------- filter response scope (A white, B red)
+class FilterScope : public juce::Component, private juce::Timer
+{
+public:
+    FilterScope (std::atomic<float>& a, std::atomic<float>& b, std::atomic<int>& ma, std::atomic<int>& mb, std::atomic<float>& reso)
+        : cutA (a), cutB (b), modeA (ma), modeB (mb), resonance (reso) { startTimerHz (30); }
+    void paint (juce::Graphics&) override;
+
+private:
+    void timerCallback() override { repaint(); }
+    juce::Path curve (juce::Rectangle<float>, float fc, int mode, float reso) const;
+    std::atomic<float> &cutA, &cutB;
+    std::atomic<int> &modeA, &modeB;
+    std::atomic<float>& resonance;
+};
 } // namespace detec::ui

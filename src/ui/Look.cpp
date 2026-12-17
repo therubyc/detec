@@ -472,4 +472,51 @@ void PanScope::paint (Graphics& g)
         g.fillEllipse (Rectangle<float> (d, d).withCentre ({ x, cy }));
     }
 }
+
+// =================================================================== Filter scope
+Path FilterScope::curve (Rectangle<float> r, float fc, int mode, float reso) const
+{
+    Path p;
+    const int order = (mode % 2 == 0) ? 2 : 4;
+    const int kind = mode / 2;   // 0 LP 1 BP 2 HP
+    for (int i = 0; i <= 120; ++i)
+    {
+        const float f = 20.f * std::pow (1000.f, (float) i / 120.f);
+        const float x = f / jmax (20.f, fc);
+        float mag;
+        if (kind == 0)      mag = 1.f / std::sqrt (1.f + std::pow (x, (float) order));
+        else if (kind == 2) mag = 1.f / std::sqrt (1.f + std::pow (1.f / x, (float) order));
+        else                mag = 1.f / std::sqrt (1.f + std::pow (std::abs (x - 1.f / x) * 1.5f, (float) order * 0.5f));
+        const float lx = std::log2 (x);
+        mag *= 1.f + reso * reso * 5.f * std::exp (-lx * lx * 18.f);
+        const float db = jlimit (-36.f, 18.f, Decibels::gainToDecibels (mag));
+        const float px = r.getX() + r.getWidth() * (float) i / 120.f;
+        const float py = jmap (db, 18.f, -36.f, r.getY(), r.getBottom());
+        if (i == 0) p.startNewSubPath (px, py); else p.lineTo (px, py);
+    }
+    return p;
+}
+
+void FilterScope::paint (Graphics& g)
+{
+    auto r = getLocalBounds().toFloat();
+    paintVfd (g, r);
+    auto in = r.reduced (10.f, 8.f);
+    g.setColour (col::teal.withAlpha (0.15f));
+    for (float f : { 100.f, 1000.f, 10000.f })
+        g.drawVerticalLine ((int) (in.getX() + in.getWidth() * std::log (f / 20.f) / std::log (1000.f)), in.getY(), in.getBottom());
+    g.drawHorizontalLine ((int) jmap (0.f, 18.f, -36.f, in.getY(), in.getBottom()), in.getX(), in.getRight());
+    const float rs = resonance.load();
+    if (cutB.load() > 0.f)
+    {
+        auto pb = curve (in, cutB.load(), modeB.load(), rs);
+        g.setColour (Colour (0xffff5a44).withAlpha (0.3f)); g.strokePath (pb, PathStrokeType (5.f));
+        g.setColour (Colour (0xffff5a44)); g.strokePath (pb, PathStrokeType (2.f));
+    }
+    auto pa = curve (in, cutA.load(), modeA.load(), rs);
+    g.setColour (Colour (0xffeef4f7).withAlpha (0.3f)); g.strokePath (pa, PathStrokeType (5.f));
+    g.setColour (Colour (0xffeef4f7)); g.strokePath (pa, PathStrokeType (2.f));
+    const float hz = cutA.load();
+    glowText (g, (hz >= 1000.f ? String (hz / 1000.f, 1) + "K" : String (roundToInt (hz))) + " HZ", in.removeFromTop (18), vt (18.f), col::teal, Justification::topRight);
+}
 } // namespace detec::ui

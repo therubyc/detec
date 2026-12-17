@@ -32,6 +32,7 @@ private:
     int presetIndex = -1;
     std::unique_ptr<Vu> vu;
     std::unique_ptr<PanScope> scope;
+    std::unique_ptr<FilterScope> fscope;
     VfdLine line;
 };
 

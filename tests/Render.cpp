@@ -58,7 +58,7 @@ int main (int argc, char** argv)
     ScopedJuceInitialiser_GUI init;
     const File src (argv[1]), dst (argv[2]);
     dst.createDirectory();
-    const std::map<String, String> sourceFor { { "drive", "drums_bass.wav" }, { "gate", "pad.wav" }, { "echo", "pluck.wav" }, { "pan", "mix.wav" }, { "rack", "mix.wav" } };
+    const std::map<String, String> sourceFor { { "drive", "drums_bass.wav" }, { "gate", "pad.wav" }, { "echo", "pluck.wav" }, { "pan", "mix.wav" }, { "filter", "mix.wav" }, { "filter2", "mix.wav" }, { "rack", "mix.wav" } };
     String json = "{\n";
 
     for (size_t t = 0; t < detec::moduleTypes().size(); ++t)
