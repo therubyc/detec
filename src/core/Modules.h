@@ -139,20 +139,38 @@ private:
 class EchoModule : public Module
 {
 public:
+    static constexpr int maxTaps = 8;
+    struct Style { const char* name; const char* desc; float lp, hp, wow, flutter, noise; int sat; float bits, srDiv, smear; };
+    static const Style styles[];
+    static const int numStyles;
+    struct Pattern { const char* name; int n; float pos[maxTaps], lvl[maxTaps]; };
+    static const Pattern patterns[];
+
     std::vector<Preset> presets() const override;
     juce::String typeName() const override { return "Echo"; }
+    int uiHeight() const override { return 340; }
     std::vector<ParamSpec> specs() const override;
     void prepare (const juce::dsp::ProcessSpec&) override;
     void reset() override;
     void process (juce::AudioBuffer<float>&, const TimeInfo&) override;
 
+    // for the display
+    std::atomic<float> shownMsL { 375.f }, shownMsR { 375.f }, shownFb { .4f };
+    std::atomic<int> shownMode { 0 }, shownPattern { 0 }, shownDiv { -1 }, shownStyle { 0 };
+    static juce::String divName (int i);
+
 private:
+    float timeBeatsOrMs (float t, bool sync, double bpm, int& divIndex) const;
+    float loopProcess (float x, int c, const Style& st, float satGain);
+    float allpass (float x, int c, int k, float g);
+
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Lagrange3rd> line { 1 << 18 };
-    juce::dsp::FirstOrderTPTFilter<float> loopTone, loopLowCut;
-    juce::SmoothedValue<float> delaySamples, mix, fb;
+    juce::dsp::StateVariableTPTFilter<float> loopLp, loopHp;
+    juce::SmoothedValue<float> timeL, timeR, mix, fb;
+    std::vector<float> ap[2][2];
+    int apPos[2][2] {};
     double sr = 44100.0, wowPhase = 0.0, flutterPhase = 0.0;
-    float duckEnv = 0.f, drift = 0.f, driftTarget = 0.f;
+    float duckEnv = 0.f, drift = 0.f, driftTarget = 0.f, held[2] {}, holdCount = 0.f;
     juce::Random rng;
-    float fbState[2] { 0.f, 0.f };
 };
 } // namespace detec

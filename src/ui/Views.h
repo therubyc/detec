@@ -6,6 +6,7 @@
 namespace detec::ui
 {
 Panel panelFor (const juce::String& typeName);
+class EchoScope;
 
 // Builds a hardware front panel for any module from its parameter specs:
 // first knob = hero, choices = VFD chips, bools = lit keys, the rest = small knobs.
@@ -33,6 +34,7 @@ private:
     std::unique_ptr<Vu> vu;
     std::unique_ptr<PanScope> scope;
     std::unique_ptr<FilterScope> fscope;
+    std::unique_ptr<EchoScope> escope;
     VfdLine line;
 };
 
@@ -45,6 +47,8 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     static constexpr int height = 252;
+    int preferredHeight() const { return view ? jmaxHeight : height; }
+    std::function<void()> onHeightChange;
 
 private:
     void rebuild (int type);
@@ -57,6 +61,18 @@ private:
     juce::TextButton up { "UP" }, down { "DN" };
     std::unique_ptr<ModuleView> view;
     juce::ParameterAttachment typeWatch;
-    int currentType = -1;
+    int currentType = -1, jmaxHeight = 252;
+};
+
+// VFD display of the echo: taps left above the line, right below, time and style as text
+class EchoScope : public juce::Component, private juce::Timer
+{
+public:
+    explicit EchoScope (EchoModule& m) : echo (m) { startTimerHz (20); }
+    void paint (juce::Graphics&) override;
+
+private:
+    void timerCallback() override { repaint(); }
+    EchoModule& echo;
 };
 } // namespace detec::ui

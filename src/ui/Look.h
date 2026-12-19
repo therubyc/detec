@@ -60,8 +60,10 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
     void mouseEnter (const juce::MouseEvent&) override { if (onTip) onTip (tip); }
     void mouseExit (const juce::MouseEvent&) override { if (onTip) onTip ({}); }
+    int lineCount() const { return names.size() > 6 ? 2 : 1; }
 
 private:
+    juce::Rectangle<float> cell (int i) const;
     juce::RangedAudioParameter* param;
     juce::StringArray names;
     int current = 0;

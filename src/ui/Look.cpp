@@ -251,26 +251,31 @@ ChoiceChips::ChoiceChips (AudioProcessorValueTreeState& st, const String& id, st
     att.sendInitialUpdate();
 }
 
+Rectangle<float> ChoiceChips::cell (int i) const
+{
+    const int lines = lineCount(), perLine = (names.size() + lines - 1) / lines;
+    const float lh = (getHeight() - (lines - 1) * 3.f) / (float) lines;
+    const float w = (float) getWidth() / (float) jmax (1, perLine);
+    return Rectangle<float> ((i % perLine) * w, (i / perLine) * (lh + 3.f), w, lh).reduced (2.f, 0.f);
+}
+
 void ChoiceChips::paint (Graphics& g)
 {
-    g.setColour (Colour (0xff031110)); g.fillRoundedRectangle (getLocalBounds().toFloat().expanded (0.f, 0.f), 3.f);
-    const float w = (float) getWidth() / (float) jmax (1, names.size());
+    g.setColour (Colour (0xff031110)); g.fillRoundedRectangle (getLocalBounds().toFloat(), 3.f);
+    const float fh = (names.size() > 6 && lineCount() == 1) ? 16.f : 18.f;
     for (int i = 0; i < names.size(); ++i)
     {
-        auto r = Rectangle<float> (i * w, 0, w, (float) getHeight()).reduced (2.f, 0.f);
+        auto r = cell (i);
         const bool on = i == current;
-        if (on) { g.setColour (col::teal); g.fillRoundedRectangle (r, 2.f); }
-        else    { g.setColour (col::teal.withAlpha (0.35f)); g.drawRoundedRectangle (r, 2.f, 1.f); }
-        const float fh = names.size() > 6 ? 16.f : 19.f;
-        if (on) { g.setFont (vt (fh)); g.setColour (Colour (0xff021210)); g.drawText (names[i].toUpperCase(), r, Justification::centred, false); }
-        else glowText (g, names[i].toUpperCase(), r, vt (fh), col::teal, Justification::centred);
+        if (on) { g.setColour (col::teal); g.fillRoundedRectangle (r, 2.f); g.setFont (vt (fh)); g.setColour (Colour (0xff021210)); g.drawText (names[i].toUpperCase(), r, Justification::centred, false); }
+        else { g.setColour (col::teal.withAlpha (0.35f)); g.drawRoundedRectangle (r, 2.f, 1.f); glowText (g, names[i].toUpperCase(), r, vt (fh), col::teal, Justification::centred); }
     }
 }
 
 void ChoiceChips::mouseDown (const MouseEvent& e)
 {
-    const int i = jlimit (0, names.size() - 1, (int) (e.position.x / ((float) getWidth() / (float) names.size())));
-    att.setValueAsCompleteGesture ((float) i);
+    for (int i = 0; i < names.size(); ++i)
+        if (cell (i).expanded (2.f, 1.5f).contains (e.position)) { att.setValueAsCompleteGesture ((float) i); return; }
 }
 
 // =================================================================== LitKey

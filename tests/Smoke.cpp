@@ -22,7 +22,7 @@ static void run (AudioProcessor& p, const char* name)
         if (String (typeid (*c).name()).containsIgnoreCase ("Vu")) printf ("VU %s vis %d\n", c->getBounds().toString().toRawUTF8(), (int) c->isVisible());
         for (auto* ch : c->getChildren()) dump (ch, d + 1); };
     dump (ed, 0);
-    if (String (name) == "rack") ed->setSize (1320, 1180);
+    if (String (name) == "rack") ed->setSize (1440, 1300);
     auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f);
     File f (File::getCurrentWorkingDirectory().getChildFile (String (name) + ".png"));
     f.deleteFile(); FileOutputStream os (f); PNGImageFormat().writeImageToStream (img, os);
@@ -41,6 +41,7 @@ int main()
       r.state.getParameter ("s2_type")->setValueNotifyingHost (r.state.getParameter ("s2_type")->convertTo0to1 (6.f));
       r.slots[0][4]->applyPreset (r.state, "s1_filter_", 4);
       r.slots[1][5]->applyPreset (r.state, "s2_filter2_", 3);
+      r.slots[2][2]->applyPreset (r.state, "s3_echo_", 16);
       run (r, "rack"); }
     return 0;
 }

@@ -60,6 +60,11 @@ ModuleView::ModuleView (AudioProcessorValueTreeState& st, Module& m, const Strin
         rand->onClick = [this, &stRef, pre] { GateModule::randomise (stRef, pre); presetName.setDefault ("PRESET  RANDOM"); steps->repaint(); };
         addAndMakeVisible (*rand);
     }
+    else if (auto* e = dynamic_cast<EchoModule*> (&m))
+    {
+        escope = std::make_unique<EchoScope> (*e);
+        addAndMakeVisible (*escope);
+    }
     else if (auto* f = dynamic_cast<FilterModule*> (&m))
     {
         fscope = std::make_unique<FilterScope> (f->cutA, f->cutB, f->modeA, f->modeB, f->resoShown);
@@ -121,7 +126,8 @@ void ModuleView::resized()
 
     // right: small knobs in a grid (4 per row), keys underneath / beside
     const int kw = 84, kh = 96;
-    const int cols = 4;
+    const int rowsFit = jmax (1, (getHeight() - 42) / (kh + 4));
+    const int cols = jlimit (4, 6, (knobs.size() + rowsFit - 1) / rowsFit);
     const int keyCols = keys.size() > 3 ? 2 : (keys.isEmpty() ? 0 : 1);
     auto right = r.removeFromRight (cols * kw + keyCols * 70);
     if (! keys.isEmpty())
@@ -143,13 +149,20 @@ void ModuleView::resized()
         const int cols = chips.size() > 4 ? 2 : 1;
         const int rows = (chips.size() + cols - 1) / cols;
         const int rowH = rows > 3 ? 22 : 24, gap = rows > 3 ? 5 : 8;
-        for (int i = 0; i < chips.size(); ++i)
+        int y = 0;
+        for (int i = 0; i < chips.size(); i += cols)
         {
-            auto row = mid.withHeight (rowH).translated (0, (i / cols) * (rowH + gap));
-            if (cols == 2) row = (i % 2 == 0) ? row.withWidth (row.getWidth() / 2 - 4) : row.withTrimmedLeft (row.getWidth() / 2 + 4);
-            chips[i]->setBounds (row);
+            int lines = 1;
+            for (int k = i; k < jmin (chips.size(), i + cols); ++k) lines = jmax (lines, chips[k]->lineCount());
+            for (int k = i; k < jmin (chips.size(), i + cols); ++k)
+            {
+                auto row = mid.withHeight (rowH * lines + (lines - 1) * 3).translated (0, y);
+                if (cols == 2) row = (k % 2 == 0) ? row.withWidth (row.getWidth() / 2 - 4) : row.withTrimmedLeft (row.getWidth() / 2 + 4);
+                chips[k]->setBounds (row);
+            }
+            y += rowH * lines + (lines - 1) * 3 + gap;
         }
-        mid.removeFromTop (rows * (rowH + gap));
+        mid.removeFromTop (y);
     }
     if (steps)
     {
@@ -159,6 +172,8 @@ void ModuleView::resized()
     }
     else if (scope)
         scope->setBounds (mid);
+    else if (escope)
+        escope->setBounds (mid);
     else if (fscope)
     {
         fscope->setVisible (mid.getHeight() >= 40);
@@ -200,7 +215,9 @@ void SlotView::rebuild (int type)
         const auto& t = moduleTypes()[(size_t) type - 1];
         view = std::make_unique<ModuleView> (state, *modules[(size_t) type - 1], "s" + String (index + 1) + "_" + t.id + "_");
         addAndMakeVisible (*view);
+        jmaxHeight = modules[(size_t) type - 1]->uiHeight();
     }
+    if (onHeightChange) onHeightChange();
     resized();
     repaint();
 }
@@ -236,5 +253,63 @@ void SlotView::resized()
     up.setBounds (mv.removeFromLeft (mv.getWidth() / 2 - 2));
     down.setBounds (mv.removeFromRight (mv.getWidth() - 4));
     if (view) view->setBounds (r);
+}
+
+// =================================================================== EchoScope
+void EchoScope::paint (Graphics& g)
+{
+    auto r = getLocalBounds().toFloat();
+    paintVfd (g, r);
+    auto in = r.reduced (12.f, 8.f);
+    const int mode = echo.shownMode.load(), styleIdx = echo.shownStyle.load(), div = echo.shownDiv.load();
+    const float msL = echo.shownMsL.load(), msR = echo.shownMsR.load(), fb = jmin (1.1f, echo.shownFb.load());
+    auto head = in.removeFromTop (20.f);
+    const String timeText = div >= 0 ? EchoModule::divName (div) + "  " + String (roundToInt (msL)) + " MS" : String (roundToInt (msL)) + " MS";
+    glowText (g, String (EchoModule::styles[styleIdx].name).toUpperCase() + "  -  " + timeText, head, vt (19.f), col::teal, Justification::centredLeft);
+    static const char* modes[] = { "SINGLE", "DUAL", "PING", "RHYTHM" };
+    glowText (g, mode == 1 ? "R " + String (roundToInt (msR)) + " MS" : String (modes[jlimit (0, 3, mode)]), head, vt (19.f), col::amber, Justification::centredRight);
+    in.removeFromTop (4.f);
+    const float cy = in.getCentreY(), h = in.getHeight() * 0.45f;
+    g.setColour (col::teal.withAlpha (0.25f)); g.drawHorizontalLine ((int) cy, in.getX(), in.getRight());
+    glowText (g, "L", in.withWidth (14.f).withHeight (16.f), vt (16.f), col::teal.withAlpha (0.6f), Justification::topLeft);
+    glowText (g, "R", in.withWidth (14.f).withTrimmedTop (in.getHeight() - 16.f), vt (16.f), col::teal.withAlpha (0.6f), Justification::bottomLeft);
+    // time axis: show ~4 repeats (or 2 rhythm cycles)
+    const float span = mode == 3 ? msL * 2.f : jmax (msL, msR) * 4.5f;
+    auto xFor = [&] (float ms) { return in.getX() + 18.f + (in.getWidth() - 24.f) * jmin (1.f, ms / span); };
+    auto tap = [&] (float ms, float lvl, bool up) {
+        const float x = xFor (ms);
+        const float y2 = up ? cy - h * lvl : cy + h * lvl;
+        g.setColour (col::teal.withAlpha (0.3f)); g.drawLine (x, cy, x, y2, 5.f);
+        g.setColour (col::teal); g.drawLine (x, cy, x, y2, 2.f);
+    };
+    if (mode == 3)
+    {
+        const auto& p = EchoModule::patterns[jlimit (0, 7, echo.shownPattern.load())];
+        for (int rep = 0; rep < 2; ++rep)
+            for (int k = 0; k < p.n; ++k)
+            {
+                const float lvl = p.lvl[k] * std::pow (jmax (0.05f, fb), (float) rep);
+                const float ms = msL * (rep + p.pos[k]);
+                tap (ms, lvl, k % 2 == 0); tap (ms, lvl * 0.7f, k % 2 == 1);
+            }
+    }
+    else
+    {
+        float tl = 0.f, tr = 0.f, a = 1.f;
+        for (int k = 1; k <= 12; ++k, a *= fb)
+        {
+            if (mode == 2)
+            {   // ping-pong alternates: L at msL, R at msL+msR, L ...
+                const float t = (k % 2 == 1) ? (tl += (k == 1 ? msL : msR)) : (tl += msL);
+                tap (t, a, k % 2 == 1);
+            }
+            else
+            {
+                tl += msL; tr += mode == 1 ? msR : msL;
+                tap (tl, a, true); tap (tr, a, false);
+            }
+            if (a < 0.03f) break;
+        }
+    }
 }
 } // namespace detec::ui

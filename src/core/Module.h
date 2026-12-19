@@ -48,6 +48,7 @@ public:
     virtual void reset() {}
     virtual void process (juce::AudioBuffer<float>&, const TimeInfo&) = 0;
     virtual int latency() const { return 0; }
+    virtual int uiHeight() const { return 252; }   // height of the module's front panel in the rack
 
     // simple meter the UI can read (output peak, 0..1+)
     std::atomic<float> meter { 0.f };

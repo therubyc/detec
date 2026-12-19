@@ -28,9 +28,11 @@ Danach in Ableton: Einstellungen → Plug-ins → "VST3 Custom Folder" auf
   B FOLLOW = 1 gleich, −1 gegenläufig. 16 Presets.
 - **Pan**: Auto-Panner. AUTO läuft im Takt (1/1 – 1/8T, Sinus, Dreieck, Rechteck, Rampe, Zufall),
   TRIGGER springt bei jedem Treffer über der Threshold auf die andere Seite. Depth, Center, Phase, Smooth, Mix.
-- **Echo**: Zeit synchron (1/16 – 1/2), Feedback bis 110 % (der Loop sättigt), Tone im Loop,
-  Engine Tape (Wow, Flutter, Drift, Sättigung) oder Digital, Mono oder Ping, Wobble, Duck, Freeze, Mix.
-
+- **Echo**: TIME synchron (1/32 – 1/1 inkl. Triolen/punktiert) oder frei 1 ms – 2,5 s (SYNC aus).
+  10 Stile mit eigener Klangfarbe, Wow/Flutter, Rauschen und Sättigung: Studio, Loop, Tube, Bucket, Pedal, Oil, Cassette, Digi, Lofi, Clean.
+  Modi Single, Dual (eigene Zeit rechts via SPREAD), Ping und Rhythm (8 Tap-Muster wie Gallop, Clave, Bounce, Shuffle, Stutter).
+  Feedback bis 115 %, Saturation, Wobble, Diffuse (Richtung Hall), Groove (Shuffle), Feel (rush/drag), Low/High Cut im Loop,
+  Duck, Freeze, Mix. 22 Presets. Im Rack hat das Echo eine höhere Frontplatte mit Tap-Display.
 ## Presets
 Jedes Modul hat Presets (◀ ▶ im Display oben): Drive 14, Gate 16, Echo 12, Pan 12 – von dezent bis kaputt.
 Dazu 10 Rack-Presets, die alle vier Slots auf einmal setzen (Trance Chop, Dub Station, Lofi Bounce, Broken Radio …).

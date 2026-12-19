@@ -701,20 +701,61 @@ std::vector<Preset> DualFilterModule::presets() const
 }
 
 // =================================================================== ECHO
-static const double echoBeats[] = { 0.25, 1.0 / 3.0, 0.5, 0.75, 1.0, 1.5, 2.0 };
+// Ten echo styles (own names), each a set of loop colour, wobble, noise and saturation choices.
+// sat: 0 none, 1 tape, 2 tube (asymmetric), 3 bucket-brigade (soft + companded), 4 hard digital clip
+const EchoModule::Style EchoModule::styles[] = {
+    { "Studio",   "BIG TWO-TRACK TAPE, WARM AND WIDE",          14000.f, 30.f,  .25f, .30f, .0002f, 1, 0, 1, 0 },
+    { "Loop",     "TAPE LOOP UNIT, DARK HEADS, LOTS OF WOW",     5500.f, 120.f, .70f, .60f, .0006f, 1, 0, 1, 0 },
+    { "Tube",     "TUBE-DRIVEN TAPE ECHO, GRITTY AND MID-HEAVY", 7500.f, 90.f,  .45f, .35f, .0004f, 2, 0, 1, 0 },
+    { "Bucket",   "ANALOG CHIP ECHO, DARK WITH CHORUS SHIMMER",  3600.f, 60.f,  .15f, .05f, .0005f, 3, 0, 1, 0 },
+    { "Pedal",    "SMALL STOMPBOX CHIP ECHO, MURKY AND SHORT",   2600.f, 80.f,  .10f, .05f, .0007f, 3, 0, 1, 0 },
+    { "Oil",      "SPINNING OIL-DRUM ECHO, SMEARED AND SWIRLY",  4200.f, 150.f, 1.0f, .20f, .0003f, 2, 0, 1, .45f },
+    { "Cassette", "WORN CASSETTE DECK, FLUTTER AND HISS",        7000.f, 60.f,  .50f, 1.0f, .0012f, 1, 0, 1, 0 },
+    { "Digi",     "CLEAN DIGITAL LINE, FULL RANGE",             18000.f, 20.f,  0.f,  0.f,  0.f,    0, 0, 1, 0 },
+    { "Lofi",     "EARLY SAMPLER, 10 BIT AND ALIASING",          6000.f, 60.f,  0.f,  .05f, .0004f, 4, 10, 4, 0 },
+    { "Clean",    "NO COLOUR AT ALL, JUST REPEATS",             20000.f, 20.f,  0.f,  0.f,  0.f,    0, 0, 1, 0 },
+};
+const int EchoModule::numStyles = (int) (sizeof (styles) / sizeof (styles[0]));
+
+// rhythm mode: tap positions as fractions of TIME (the last tap feeds back), and their levels
+const EchoModule::Pattern EchoModule::patterns[] = {
+    { "Gallop",  6, { .25f, .375f, .5f, .75f, .875f, 1 },          { 1, .7f, 1, .9f, .6f, .8f } },
+    { "Dotted",  4, { .1875f, .375f, .5625f, .75f },                { 1, .85f, .7f, .6f } },
+    { "Triplet", 5, { 1 / 6.f, 1 / 3.f, .5f, 2 / 3.f, 1 },          { .8f, 1, .6f, .9f, .7f } },
+    { "Clave",   5, { .1875f, .375f, .625f, .75f, 1 },              { 1, .8f, .9f, .7f, .8f } },
+    { "Cascade", 6, { .125f, .3f, .5f, .68f, .85f, 1 },             { 1, .8f, .65f, .5f, .4f, .3f } },
+    { "Bounce",  7, { .5f, .75f, .875f, .9375f, .97f, .985f, 1 },   { 1, .8f, .65f, .5f, .4f, .3f, .2f } },
+    { "Shuffle", 8, { 2 / 12.f, 3 / 12.f, 5 / 12.f, 6 / 12.f, 8 / 12.f, 9 / 12.f, 11 / 12.f, 1 }, { .9f, .6f, .9f, .6f, .9f, .6f, .9f, .8f } },
+    { "Stutter", 5, { .0625f, .125f, .1875f, .25f, 1 },             { 1, .9f, .8f, .7f, .9f } },
+};
+
+static const double echoDivBeats[] = { .125, 1 / 6.0, .25, 1 / 3.0, .375, .5, 2 / 3.0, .75, 1, 1.5, 2, 4 };
+static const char* echoDivNames[] = { "1/32", "1/16T", "1/16", "1/8T", "1/16D", "1/8", "1/4T", "1/8D", "1/4", "1/4D", "1/2", "1/1" };
+juce::String EchoModule::divName (int i) { return i >= 0 && i < 12 ? echoDivNames[i] : ""; }
 
 std::vector<ParamSpec> EchoModule::specs() const
 {
+    juce::StringArray st, pt;
+    for (int i = 0; i < numStyles; ++i) st.add (styles[i].name);
+    for (auto& p : patterns) pt.add (p.name);
     return {
-        ch ("time", "Time", { "1/16", "1/8T", "1/8", "1/8D", "1/4", "1/4D", "1/2" }, 3, "TIME - SYNCED TO THE DAW TEMPO"),
-        fl ("feedback", "Feedback", 0.f, 1.1f, 0.45f, "", -1, "FEEDBACK - ABOVE 1.0 IT RUNS AWAY, THE LOOP SATURATES IT"),
-        fl ("tone", "Tone", 500.f, 16000.f, 4500.f, "Hz", 3000.f, "TONE - FILTER INSIDE THE FEEDBACK LOOP"),
-        ch ("engine", "Engine", { "Tape", "Digital" }, 0, "ENGINE - TAPE DRIFTS AND SATURATES, DIGITAL STAYS CLEAN"),
-        ch ("style", "Style", { "Mono", "Ping" }, 1, "STYLE - MONO ECHO OR BOUNCING LEFT/RIGHT"),
-        fl ("wobble", "Wobble", 0.f, 1.f, 0.25f, "", -1, "WOBBLE - PITCH DRIFT OF THE DELAY LINE"),
-        fl ("duck", "Duck", 0.f, 1.f, 0.f, "", -1, "DUCK - ECHOES DIP WHILE YOU PLAY"),
+        fl ("time", "Time", 0.f, 1.f, 7.f / 11.f, "", -1, "TIME - NOTE VALUE WHEN SYNCED, 1 MS TO 2.5 S WHEN FREE"),
+        ch ("mode", "Mode", { "Single", "Dual", "Ping", "Rhythm" }, 2, "MODE - ONE ECHO, TWO TIMES L/R, PING-PONG, OR A RHYTHM OF TAPS"),
+        ch ("style", "Style", st, 0, "STYLE - THE MACHINE: TAPE, TUBE, CHIP, OIL DRUM, CASSETTE, DIGITAL ..."),
+        ch ("pattern", "Pattern", pt, 0, "PATTERN - TAP RHYTHM FOR RHYTHM MODE"),
+        bo ("sync", "Sync", true, "SYNC - LOCK TIME TO THE DAW TEMPO, OFF = MILLISECONDS"),
         bo ("freeze", "Freeze", false, "FREEZE - LOOPS WHAT IS IN THE LINE"),
-        fl ("mix", "Mix", 0.f, 1.f, 0.35f, "", -1, "MIX - DRY AGAINST ECHOES"),
+        fl ("feedback", "Feedback", 0.f, 1.15f, 0.4f, "", -1, "FEEDBACK - REPEATS, ABOVE 1.0 IT RUNS AWAY AND THE STYLE SATURATES IT"),
+        fl ("saturation", "Saturation", 0.f, 1.f, .3f, "", -1, "SATURATION - HOW HARD THE ECHOES HIT THE MACHINE"),
+        fl ("wobble", "Wobble", 0.f, 1.f, .5f, "", -1, "WOBBLE - WOW AND FLUTTER OF THE STYLE, 0.5 = AS THE MACHINE"),
+        fl ("diffuse", "Diffuse", 0.f, 1.f, 0.f, "", -1, "DIFFUSE - SMEARS ECHOES TOWARDS A REVERB"),
+        fl ("groove", "Groove", 0.f, 1.f, 0.f, "", -1, "GROOVE - SHUFFLE: PUSHES EVERY OTHER REPEAT LATE"),
+        fl ("feel", "Feel", -1.f, 1.f, 0.f, "", -1, "FEEL - ECHOES RUSH (LEFT) OR DRAG (RIGHT) AGAINST THE BEAT"),
+        fl ("spread", "Spread", -1.f, 1.f, .3f, "", -1, "SPREAD - DUAL: RIGHT TIME VS LEFT. OTHER MODES: STEREO WIDTH"),
+        fl ("lowcut", "Low Cut", 20.f, 1000.f, 60.f, "Hz", 150.f, "LOW CUT - THINS THE REPEATS"),
+        fl ("highcut", "High Cut", 800.f, 20000.f, 20000.f, "Hz", 5000.f, "HIGH CUT - DARKENS THE REPEATS, ON TOP OF THE STYLE"),
+        fl ("duck", "Duck", 0.f, 1.f, 0.f, "", -1, "DUCK - ECHOES DIP WHILE YOU PLAY, SWELL IN THE GAPS"),
+        fl ("mix", "Mix", 0.f, 1.f, 0.3f, "", -1, "MIX - DRY AGAINST ECHOES"),
     };
 }
 
@@ -723,74 +764,208 @@ void EchoModule::prepare (const juce::dsp::ProcessSpec& spec)
     sr = spec.sampleRate;
     juce::dsp::ProcessSpec s2 = spec; s2.numChannels = 2;
     line.prepare (s2);
-    line.setMaximumDelayInSamples ((int) (sr * 4.5));
-    loopTone.prepare (s2);   loopTone.setType (juce::dsp::FirstOrderTPTFilterType::lowpass);
-    loopLowCut.prepare (s2); loopLowCut.setType (juce::dsp::FirstOrderTPTFilterType::highpass);
-    loopLowCut.setCutoffFrequency (90.f);
-    delaySamples.reset (sr, 0.25);   // tape-like glide when the time changes
-    mix.reset (sr, 0.02);
-    fb.reset (sr, 0.05);
+    line.setMaximumDelayInSamples ((int) (sr * 5.0));
+    loopLp.prepare (s2); loopLp.setType (juce::dsp::StateVariableTPTFilterType::lowpass); loopLp.setResonance (0.6f);
+    loopHp.prepare (s2); loopHp.setType (juce::dsp::StateVariableTPTFilterType::highpass); loopHp.setResonance (0.6f);
+    const int apLen[2] = { (int) (0.0113 * sr), (int) (0.0337 * sr) };
+    for (auto& ch : ap) for (int k = 0; k < 2; ++k) ch[k].assign ((size_t) apLen[k] + 1, 0.f);
+    timeL.reset (sr, 0.2); timeR.reset (sr, 0.2);   // tape-like glide when the time changes
+    mix.reset (sr, 0.02); fb.reset (sr, 0.05);
     reset();
 }
 
 void EchoModule::reset()
 {
-    line.reset(); loopTone.reset(); loopLowCut.reset();
-    fbState[0] = fbState[1] = 0.f; duckEnv = 0.f;
+    line.reset(); loopLp.reset(); loopHp.reset();
+    for (auto& ch : ap) for (auto& v : ch) std::fill (v.begin(), v.end(), 0.f);
+    duckEnv = 0.f; held[0] = held[1] = 0.f; holdCount = 0.f;
+}
+
+float EchoModule::timeBeatsOrMs (float t, bool sync, double bpm, int& div) const
+{
+    if (sync) { div = juce::jlimit (0, 11, juce::roundToInt (t * 11.f)); return (float) (echoDivBeats[div] * 60000.0 / juce::jmax (20.0, bpm)); }
+    div = -1;
+    return std::pow (2500.f, t);   // 1 ms .. 2.5 s
+}
+
+float EchoModule::allpass (float x, int c, int k, float g)
+{
+    auto& buf = ap[c][(size_t) k];
+    int& p = apPos[c][k];
+    const float d = buf[(size_t) p];
+    const float y = -g * x + d;
+    buf[(size_t) p] = x + g * y;
+    p = (p + 1) % (int) buf.size();
+    return y;
+}
+
+float EchoModule::loopProcess (float x, int c, const Style& st, float satGain)
+{
+    x = loopHp.processSample (c, x);
+    x = loopLp.processSample (c, x);
+    float y = x * satGain;
+    switch (st.sat)
+    {
+        case 1: y = std::tanh (y); break;                                           // tape
+        case 2: y = std::tanh (y + 0.15f * y * y) - 0.15f * std::tanh (y) * 0.f; break; // tube, asymmetric
+        case 3: y = y / (1.f + std::abs (y) * 0.7f); break;                         // chip, soft
+        case 4: y = juce::jlimit (-1.f, 1.f, y); break;                             // digital clip
+        default: break;
+    }
+    y /= juce::jmax (1.f, satGain * 0.8f);
+    if (st.bits > 0)
+    {   // sample-and-hold rate reduction + bit crush
+        if (c == 0) holdCount += 1.f;
+        if (holdCount >= st.srDiv) { held[c] = std::round (y * std::exp2 (st.bits - 1)) / std::exp2 (st.bits - 1); if (c == 1) holdCount = 0.f; }
+        y = held[c];
+    }
+    return y;
 }
 
 void EchoModule::process (juce::AudioBuffer<float>& buffer, const TimeInfo& t)
 {
     const int n = buffer.getNumSamples(), chans = buffer.getNumChannels();
-    const double beats = echoBeats[juce::jlimit (0, 6, (int) p ("time"))];
-    delaySamples.setTargetValue ((float) juce::jmin (sr * 4.0, beats * 60.0 / juce::jmax (20.0, t.bpm) * sr));
-    const bool tape = (int) p ("engine") == 0, ping = (int) p ("style") == 1 && chans > 1;
-    const bool freeze = p ("freeze") > 0.5f;
+    const int mode = (int) p ("mode"), styleIdx = juce::jlimit (0, numStyles - 1, (int) p ("style"));
+    const int patIdx = juce::jlimit (0, 7, (int) p ("pattern"));
+    const auto& st = styles[styleIdx];
+    const auto& pat = patterns[patIdx];
+    const bool sync = p ("sync") > 0.5f, freeze = p ("freeze") > 0.5f, stereo = chans > 1;
+    const float groove = p ("groove"), feel = p ("feel"), spread = p ("spread");
+    int div = -1;
+    float ms = timeBeatsOrMs (p ("time"), sync, t.bpm, div);
+    ms *= 1.f + feel * 0.06f;   // rush / drag
+    float msR = ms;
+    if (mode == 1) msR = ms * (1.f + spread * 0.5f);                   // dual: own right time
+    if (mode == 2) msR = ms * (1.f + groove * 0.5f);                    // ping: groove = shuffle between sides
+    const float maxMs = 4900.f;
+    timeL.setTargetValue (juce::jlimit (1.f, maxMs, ms) * 0.001f * (float) sr);
+    timeR.setTargetValue (juce::jlimit (1.f, maxMs, msR) * 0.001f * (float) sr);
     fb.setTargetValue (freeze ? 1.f : p ("feedback"));
     mix.setTargetValue (p ("mix"));
-    loopTone.setCutoffFrequency (p ("tone"));
-    const float wob = p ("wobble"), duck = p ("duck");
+    loopLp.setCutoffFrequency (freeze ? 20000.f : juce::jmin (st.lp, p ("highcut"), (float) sr * 0.45f));
+    loopHp.setCutoffFrequency (freeze ? 10.f : juce::jmax (st.hp, p ("lowcut")));
+    const float satGain = 1.f + p ("saturation") * 5.f;
+    const float wobAmt = p ("wobble") * 2.f;
+    const float dg = .7f * p ("diffuse") + st.smear * .5f;
+    const float duck = p ("duck");
     const float duckA = std::exp (-1.f / (0.005f * (float) sr)), duckR = std::exp (-1.f / (0.25f * (float) sr));
-    const double wowInc = juce::MathConstants<double>::twoPi * (tape ? 0.6 : 0.25) / sr;
-    const double flutInc = juce::MathConstants<double>::twoPi * 6.5 / sr;
+    const double wowInc = juce::MathConstants<double>::twoPi * (styleIdx == 5 ? 2.8 : 0.55) / sr;
+    const double flutInc = juce::MathConstants<double>::twoPi * 7.0 / sr;
+    const float width = mode == 1 ? 1.f : juce::jlimit (0.f, 1.f, 0.5f + spread * 0.5f);
 
     for (int i = 0; i < n; ++i)
     {
-        // modulation of the read position: wow + flutter + slow random drift
         wowPhase += wowInc; flutterPhase += flutInc;
         if (wowPhase > juce::MathConstants<double>::twoPi) { wowPhase -= juce::MathConstants<double>::twoPi; driftTarget = rng.nextFloat() * 2.f - 1.f; }
         drift += (driftTarget - drift) * 0.00002f;
-        const float mod = tape ? (float) (std::sin (wowPhase) * 0.004 + std::sin (flutterPhase) * 0.0004 + drift * 0.002)
-                               : (float) (std::sin (wowPhase) * 0.0015);
-        const float d = juce::jmax (4.f, delaySamples.getNextValue() + mod * wob * (float) sr);
+        const float mod = (float) (std::sin (wowPhase) * 0.0035 * st.wow + std::sin (flutterPhase) * 0.0004 * st.flutter + drift * 0.0015 * st.wow) * wobAmt;
+        const float dL = juce::jmax (4.f, timeL.getNextValue() * (1.f + mod));
+        const float dR = juce::jmax (4.f, timeR.getNextValue() * (1.f - mod * 0.7f));
         const float f = fb.getNextValue(), m = mix.getNextValue();
 
-        float in[2], wet[2];
+        float in[2];
         for (int c = 0; c < 2; ++c) in[c] = buffer.getSample (juce::jmin (c, chans - 1), i);
+        const float mono = 0.5f * (in[0] + in[1]);
         const float level = juce::jmax (std::abs (in[0]), std::abs (in[1]));
         duckEnv = level > duckEnv ? level + duckA * (duckEnv - level) : level + duckR * (duckEnv - level);
         const float duckGain = 1.f - duck * juce::jmin (1.f, duckEnv * 4.f);
 
-        for (int c = 0; c < 2; ++c)
-        {
-            float y = line.popSample (c, d, true);
-            if (! freeze) { y = loopTone.processSample (c, y); y = loopLowCut.processSample (c, y); }
-            wet[c] = y;
+        float wet[2] = { 0, 0 }, fbSig[2] = { 0, 0 };
+        if (mode == 3)
+        {   // rhythm: several read heads inside TIME, the last one feeds back
+            for (int c = 0; c < 2; ++c)
+            {
+                float sum = 0.f, last = 0.f;
+                for (int k = 0; k < pat.n; ++k)
+                {
+                    float pos = pat.pos[k];
+                    if (k % 2 == 1) pos = juce::jmin (1.f, pos + groove * 0.06f);
+                    const float d = juce::jmax (4.f, dL * pos * (c == 1 ? 1.f + (1.f - width) * 0.f : 1.f));
+                    const float y = line.popSample (c, d, k == pat.n - 1);
+                    // pan taps alternately for width
+                    const float pan = (k % 2 == 0) == (c == 0) ? 1.f : 1.f - width * 0.6f;
+                    sum += y * pat.lvl[k] * pan;
+                    if (k == pat.n - 1) last = y;
+                }
+                wet[c] = sum * 0.6f;
+                fbSig[c] = last;
+            }
         }
-        float feed[2];
-        if (ping) { feed[0] = (freeze ? 0.f : 0.5f * (in[0] + in[1])) + f * wet[1]; feed[1] = f * wet[0]; }
-        else      { for (int c = 0; c < 2; ++c) feed[c] = (freeze ? 0.f : in[c]) + f * wet[c]; }
+        else
+        {
+            wet[0] = line.popSample (0, dL, true);
+            wet[1] = line.popSample (1, mode == 0 ? dL : dR, true);
+            fbSig[0] = wet[0]; fbSig[1] = wet[1];
+        }
+        // diffusion smears the loop
+        if (dg > 0.001f)
+            for (int c = 0; c < 2; ++c) fbSig[c] = allpass (allpass (fbSig[c], c, 0, dg), c, 1, dg * 0.8f);
+        // colour of the machine
         for (int c = 0; c < 2; ++c)
         {
-            float x = feed[c];
-            if (tape) x = std::tanh (x * 1.2f) / 1.2f * 1.05f;
-            else if (f > 0.98f) x = std::tanh (x);
+            if (! freeze) fbSig[c] = loopProcess (fbSig[c], c, st, satGain);
+            fbSig[c] += (rng.nextFloat() - 0.5f) * st.noise;
+        }
+        float write[2];
+        const float input = freeze ? 0.f : 1.f;
+        switch (mode)
+        {
+            case 0: case 3: write[0] = write[1] = input * mono + f * 0.5f * (fbSig[0] + fbSig[1]); break;
+            case 1: write[0] = input * in[0] + f * fbSig[0]; write[1] = input * in[1] + f * fbSig[1]; break;
+            default: write[0] = input * mono + f * fbSig[1]; write[1] = f * fbSig[0]; break;   // ping-pong
+        }
+        for (int c = 0; c < 2; ++c)
+        {
+            float x = write[c];
+            if (f > 0.98f) x = std::tanh (x);
             line.pushSample (c, x);
         }
+        // width for single mode: blend towards mono
+        if (mode == 0) { const float mid = 0.5f * (wet[0] + wet[1]); wet[0] = mid; wet[1] = mid; }
+        if (dg > 0.001f) { wet[0] = 0.6f * wet[0] + 0.4f * fbSig[0]; wet[1] = 0.6f * wet[1] + 0.4f * fbSig[1]; }
         for (int c = 0; c < chans; ++c)
             buffer.setSample (c, i, in[c] * (1.f - m) + wet[juce::jmin (c, 1)] * m * duckGain);
+        (void) stereo;
     }
+    int d2 = -1;
+    shownMsL.store (timeL.getCurrentValue() * 1000.f / (float) sr);
+    shownMsR.store (timeR.getCurrentValue() * 1000.f / (float) sr);
+    shownFb.store (p ("feedback")); shownMode.store (mode); shownPattern.store (patIdx); shownStyle.store (styleIdx);
+    timeBeatsOrMs (p ("time"), sync, t.bpm, d2); shownDiv.store (d2);
     updateMeter (buffer);
+}
+
+// time: synced index/11 (0 1/32 .. 5 1/8, 7 1/8D, 8 1/4, 9 1/4D, 10 1/2, 11 1/1); free: ms = 2500^time
+static float msToTime (float ms) { return std::log (ms) / std::log (2500.f); }
+static float divToTime (int i) { return (float) i / 11.f; }
+
+// style: 0 Studio 1 Loop 2 Tube 3 Bucket 4 Pedal 5 Oil 6 Cassette 7 Digi 8 Lofi 9 Clean   mode: 0 Single 1 Dual 2 Ping 3 Rhythm
+std::vector<Preset> EchoModule::presets() const
+{
+    return {
+        { "SLAPBACK",       { { "sync", 0.f }, { "time", msToTime (110.f) }, { "mode", 0.f }, { "style", 0.f }, { "feedback", .1f }, { "saturation", .35f }, { "mix", .3f } } },
+        { "DOUBLER",        { { "sync", 0.f }, { "time", msToTime (24.f) }, { "mode", 1.f }, { "spread", .5f }, { "style", 7.f }, { "feedback", 0.f }, { "wobble", .6f }, { "mix", .35f } } },
+        { "ROCKABILLY",     { { "sync", 0.f }, { "time", msToTime (95.f) }, { "mode", 0.f }, { "style", 2.f }, { "feedback", .22f }, { "saturation", .55f }, { "mix", .3f } } },
+        { "STUDIO 8THS",    { { "time", divToTime (5) }, { "mode", 0.f }, { "style", 0.f }, { "feedback", .35f }, { "mix", .25f } } },
+        { "PING 8THS",      { { "time", divToTime (5) }, { "mode", 2.f }, { "style", 7.f }, { "feedback", .45f }, { "mix", .3f } } },
+        { "DOTTED LEAD",    { { "time", divToTime (7) }, { "mode", 2.f }, { "style", 1.f }, { "feedback", .5f }, { "wobble", .4f }, { "mix", .32f } } },
+        { "SWING PING",     { { "time", divToTime (5) }, { "mode", 2.f }, { "style", 0.f }, { "groove", .6f }, { "feedback", .45f }, { "mix", .3f } } },
+        { "DUCKED VOCAL",   { { "time", divToTime (8) }, { "mode", 2.f }, { "style", 0.f }, { "feedback", .45f }, { "duck", .85f }, { "highcut", 7000.f }, { "mix", .45f } } },
+        { "DUB SPACE",      { { "time", divToTime (9) }, { "mode", 2.f }, { "style", 1.f }, { "feedback", .75f }, { "saturation", .5f }, { "wobble", .65f }, { "lowcut", 150.f }, { "highcut", 3000.f }, { "mix", .4f } } },
+        { "BUCKET ECHO",    { { "time", divToTime (8) }, { "mode", 0.f }, { "style", 3.f }, { "feedback", .45f }, { "wobble", .8f }, { "mix", .3f } } },
+        { "DARK HALLWAY",   { { "time", divToTime (10) }, { "mode", 2.f }, { "style", 4.f }, { "feedback", .7f }, { "diffuse", .5f }, { "highcut", 1500.f }, { "mix", .35f } } },
+        { "OIL CAN SWIRL",  { { "sync", 0.f }, { "time", msToTime (240.f) }, { "mode", 1.f }, { "spread", .2f }, { "style", 5.f }, { "feedback", .5f }, { "diffuse", .3f }, { "wobble", .7f }, { "mix", .35f } } },
+        { "WARBLE TAPE",    { { "time", divToTime (8) }, { "mode", 0.f }, { "style", 6.f }, { "feedback", .5f }, { "wobble", .8f }, { "highcut", 6000.f }, { "mix", .35f } } },
+        { "TRIPLET BOUNCE", { { "time", divToTime (3) }, { "mode", 2.f }, { "style", 8.f }, { "feedback", .5f }, { "mix", .3f } } },
+        { "SHORT ROOM",     { { "sync", 0.f }, { "time", msToTime (70.f) }, { "mode", 1.f }, { "spread", .4f }, { "style", 0.f }, { "feedback", .55f }, { "diffuse", .55f }, { "mix", .22f } } },
+        { "DIFFUSE SPACE",  { { "sync", 0.f }, { "time", msToTime (420.f) }, { "mode", 1.f }, { "spread", .3f }, { "style", 0.f }, { "feedback", .7f }, { "diffuse", .9f }, { "mix", .35f } } },
+        { "GALLOP RHYTHM",  { { "time", divToTime (10) }, { "mode", 3.f }, { "pattern", 0.f }, { "style", 0.f }, { "feedback", .3f }, { "mix", .35f } } },
+        { "CLAVE TAPE",     { { "time", divToTime (11) }, { "mode", 3.f }, { "pattern", 3.f }, { "style", 1.f }, { "feedback", .2f }, { "groove", .3f }, { "mix", .35f } } },
+        { "BOUNCING BALL",  { { "time", divToTime (10) }, { "mode", 3.f }, { "pattern", 5.f }, { "style", 7.f }, { "feedback", 0.f }, { "mix", .4f } } },
+        { "STUTTER TAPS",   { { "time", divToTime (10) }, { "mode", 3.f }, { "pattern", 7.f }, { "style", 8.f }, { "feedback", .35f }, { "mix", .4f } } },
+        { "BROKEN MACHINE", { { "time", divToTime (5) }, { "mode", 0.f }, { "style", 6.f }, { "feedback", .8f }, { "saturation", .8f }, { "wobble", 1.f }, { "highcut", 2500.f }, { "duck", .3f }, { "mix", .5f } } },
+        { "RUNAWAY",        { { "time", divToTime (7) }, { "mode", 2.f }, { "style", 1.f }, { "feedback", 1.08f }, { "saturation", .7f }, { "wobble", .6f }, { "mix", .4f } } },
+    };
 }
 
 // =================================================================== PRESETS (Soundtoys-style: from subtle to wild)
@@ -813,25 +988,6 @@ std::vector<Preset> DriveModule::presets() const
         { "rAdIo", { { "drive", 4.f }, { "character", 7.f }, { "algoa", .45f }, { "algob", .35f }, { "lowcut", 320.f }, { "highcut", 4000.f }, { "output", 2.f } } },
         { "dEnSE", { { "drive", 4.f }, { "character", 3.f }, { "algoa", .75f }, { "algob", .1f }, { "link", 1.f } } },
         { "dELtA", { { "drive", 6.f }, { "character", 3.f }, { "algoa", .6f }, { "anti", 1.f }, { "output", 6.f } } },
-    };
-}
-
-// Echo time: 0 1/16 1 1/8T 2 1/8 3 1/8D 4 1/4 5 1/4D 6 1/2   engine: 0 Tape 1 Digital   style: 0 Mono 1 Ping
-std::vector<Preset> EchoModule::presets() const
-{
-    return {
-        { "SLAPBACK",       { { "time", 0.f }, { "feedback", .1f }, { "tone", 5000.f }, { "engine", 0.f }, { "style", 0.f }, { "wobble", .15f }, { "mix", .3f } } },
-        { "SHORT ROOM",     { { "time", 0.f }, { "feedback", .55f }, { "tone", 3500.f }, { "engine", 0.f }, { "style", 1.f }, { "wobble", .1f }, { "mix", .22f } } },
-        { "PING 8THS",      { { "time", 2.f }, { "feedback", .45f }, { "tone", 8000.f }, { "engine", 1.f }, { "style", 1.f }, { "wobble", 0.f }, { "mix", .3f } } },
-        { "DOTTED LEAD",    { { "time", 3.f }, { "feedback", .5f }, { "tone", 5000.f }, { "engine", 0.f }, { "style", 1.f }, { "wobble", .2f }, { "mix", .32f } } },
-        { "TRIPLET BOUNCE", { { "time", 1.f }, { "feedback", .5f }, { "tone", 7000.f }, { "engine", 1.f }, { "style", 1.f }, { "mix", .3f } } },
-        { "CLEAN QUARTER",  { { "time", 4.f }, { "feedback", .35f }, { "tone", 12000.f }, { "engine", 1.f }, { "style", 0.f }, { "mix", .3f } } },
-        { "DUCKED VOCAL",   { { "time", 4.f }, { "feedback", .45f }, { "tone", 4500.f }, { "engine", 0.f }, { "style", 1.f }, { "duck", .85f }, { "mix", .45f } } },
-        { "DUB SPACE",      { { "time", 5.f }, { "feedback", .75f }, { "tone", 1800.f }, { "engine", 0.f }, { "style", 1.f }, { "wobble", .4f }, { "mix", .4f } } },
-        { "WARBLE TAPE",    { { "time", 4.f }, { "feedback", .55f }, { "tone", 2500.f }, { "engine", 0.f }, { "style", 0.f }, { "wobble", .95f }, { "mix", .38f } } },
-        { "DARK HALLWAY",   { { "time", 6.f }, { "feedback", .7f }, { "tone", 900.f }, { "engine", 0.f }, { "style", 1.f }, { "wobble", .3f }, { "mix", .35f } } },
-        { "RUNAWAY",        { { "time", 3.f }, { "feedback", 1.06f }, { "tone", 3000.f }, { "engine", 0.f }, { "style", 1.f }, { "wobble", .35f }, { "mix", .4f } } },
-        { "BROKEN MACHINE", { { "time", 2.f }, { "feedback", .8f }, { "tone", 1400.f }, { "engine", 0.f }, { "style", 0.f }, { "wobble", 1.f }, { "duck", .4f }, { "mix", .5f } } },
     };
 }
 

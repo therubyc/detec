@@ -198,6 +198,7 @@ public:
         for (int s = 0; s < RackProcessor::numSlots; ++s)
             content.addAndMakeVisible (views.add (new SlotView (p.state, s, p.slots[(size_t) s],
                                        [this] (int a, int b) { proc.swapSlots (a, b); })));
+        for (auto* v : views) v->onHeightChange = [this] { if (getWidth() > 0) resized(); };
         viewport.setViewedComponent (&content, false);
         viewport.setScrollBarsShown (true, false);
         addAndMakeVisible (viewport);
@@ -207,7 +208,7 @@ public:
         next.onClick = [this] { proc.applyRackPreset (proc.currentRackPreset + 1); showPreset(); };
         for (auto* c : std::initializer_list<Component*> { &prev, &next, &seg }) addAndMakeVisible (c);
         showPreset();
-        setSize (1320, 860);
+        setSize (1440, 880);
     }
     ~RackEditor() override { setLookAndFeel (nullptr); }
 
@@ -240,9 +241,9 @@ public:
         seg.setBounds (pb.reduced (6, 0));
         viewport.setBounds (r.reduced (12, 4));
         const int w = viewport.getWidth() - viewport.getScrollBarThickness();
-        content.setSize (w, RackProcessor::numSlots * (SlotView::height + 10));
-        for (int i = 0; i < views.size(); ++i)
-            views[i]->setBounds (0, i * (SlotView::height + 10), w, SlotView::height);
+        int y = 0;
+        for (auto* v : views) { v->setBounds (0, y, w, v->preferredHeight()); y += v->preferredHeight() + 10; }
+        content.setSize (w, y);
     }
 
 private:
