@@ -27,7 +27,12 @@ void Module::bind (juce::AudioProcessorValueTreeState& st, const juce::String& p
 {
     prefix = pre;
     for (auto& s : specs())
+    {
         raw[s.key] = st.getRawParameterValue (pre + s.key);
+        keys.push_back (s.key);
+        mod[s.key] = 0.f;
+        if (auto* prm = st.getParameter (pre + s.key)) ranges[s.key] = prm->getNormalisableRange();
+    }
 }
 
 void Module::applyPreset (juce::AudioProcessorValueTreeState& st, const juce::String& pre, int index) const
@@ -48,7 +53,11 @@ float Module::p (const juce::String& key) const
 {
     auto it = raw.find (key);
     jassert (it != raw.end() && it->second != nullptr);
-    return it->second->load();
+    const float v = it->second->load();
+    auto m = mod.find (key);
+    if (m == mod.end() || m->second == 0.f) return v;
+    const auto& r = ranges.at (key);   // modulate in the knob's own (skewed) travel, like turning it
+    return r.convertFrom0to1 (juce::jlimit (0.f, 1.f, r.convertTo0to1 (juce::jlimit (r.start, r.end, v)) + m->second));
 }
 
 void Module::updateMeter (const juce::AudioBuffer<float>& b)

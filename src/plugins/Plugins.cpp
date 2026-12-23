@@ -1,4 +1,5 @@
 #include "Plugins.h"
+#include "Patch.h"
 
 namespace detec
 {
@@ -236,15 +237,15 @@ const std::vector<RackProcessor::RackPreset>& RackProcessor::rackPresets()
         { "LOFI BOUNCE",    { { { "drive", "rAdIo" }, { "gate", "SWING HOUSE" }, { "echo", "WARBLE TAPE" }, { "pan", "RANDOM DOTS" } } } },
         { "STUTTER SPACE",  { { { "gate", "STUTTER" }, { "echo", "TRIPLET BOUNCE" }, { "pan", "HIT PONG" }, { "", "" } } } },
         { "WIDE LEAD",      { { { "drive", "SoFt" }, { "echo", "DOTTED LEAD" }, { "pan", "QUARTER SWING" }, { "", "" } } } },
-        { "DIRTY DRUMS",    { { { "drive", "SMASH" }, { "echolab", "SHORT ROOM" }, { "pan", "HIT DRIFT" }, { "", "" } } } },
-        { "BROKEN RADIO",   { { { "drive", "SCrAP" }, { "gate", "BROKEN BEAT" }, { "echolab", "BROKEN MACHINE" }, { "pan", "DRUNK" } } } },
-        { "WOBBLE MACHINE", { { { "drive", "bASS" }, { "filter", "WOBBLE 8THS" }, { "echolab", "SHORT ROOM" }, { "", "" } } } },
+        { "DIRTY DRUMS",    { { { "drive", "SMASH" }, { "echo", "SHORT ROOM" }, { "pan", "HIT DRIFT" }, { "", "" } } } },
+        { "BROKEN RADIO",   { { { "drive", "SCrAP" }, { "gate", "BROKEN BEAT" }, { "echo", "BROKEN MACHINE" }, { "pan", "DRUNK" } } } },
+        { "WOBBLE MACHINE", { { { "drive", "bASS" }, { "filter", "WOBBLE 8THS" }, { "echo", "SHORT ROOM" }, { "", "" } } } },
         { "ACID LINE",      { { { "filter", "ACID SQUELCH" }, { "drive", "FUZZ" }, { "echo", "DOTTED LEAD" }, { "", "" } } } },
         { "VOWEL DUB",      { { { "filter2", "VOWELS" }, { "echo", "DUB SPACE" }, { "pan", "SLOW SWAY" }, { "", "" } } } },
         { "SINGING RACK",   { { { "filter", "SINGING STEPS" }, { "echo", "PING 8THS" }, { "pan", "8TH BOUNCE" }, { "", "" } } } },
-        { "SPLIT DELAYS",   { { { "drive", "tAPE" }, { "echo", "DOTTED LEAD" }, { "echolab", "GALLOP RHYTHM" }, { "pan", "SLOW SWAY" } } }, { { false, false, true, false } } },
-        { "FILTER | PUMP",  { { { "drive", "bASS" }, { "filter", "WOBBLE 8THS" }, { "gate", "OFFBEAT PUMP" }, { "echolab", "SHORT ROOM" } } }, { { false, false, true, false } } },
-        { "TREMOLO DREAM",  { { { "gate", "SOFT TREM" }, { "echolab", "DARK HALLWAY" }, { "pan", "SLOW SWAY" }, { "", "" } } } },
+        { "SPLIT DELAYS",   { { { "drive", "tAPE" }, { "echo", "DOTTED LEAD" }, { "echo", "GALLOP RHYTHM" }, { "pan", "SLOW SWAY" } } }, { { false, false, true, false } } },
+        { "FILTER | PUMP",  { { { "drive", "bASS" }, { "filter", "WOBBLE 8THS" }, { "gate", "OFFBEAT PUMP" }, { "echo", "SHORT ROOM" } } }, { { false, false, true, false } } },
+        { "TREMOLO DREAM",  { { { "gate", "SOFT TREM" }, { "echo", "DARK HALLWAY" }, { "pan", "SLOW SWAY" }, { "", "" } } } },
     };
     return p;
 }
@@ -294,7 +295,9 @@ void RackProcessor::swapSlots (int a, int c)
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 {
-#if DETEC_RACK
+#if DETEC_PLUGIN == 2
+    return new detec::PatchProcessor();
+#elif DETEC_PLUGIN == 1
     return new detec::RackProcessor();
 #else
     return new detec::DriveProcessor();

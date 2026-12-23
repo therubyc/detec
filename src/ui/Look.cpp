@@ -207,6 +207,7 @@ Knob::Knob (AudioProcessorValueTreeState& st, const String& id, const String& lb
     slider.setRotaryParameters (MathConstants<float>::pi * 1.25f, MathConstants<float>::pi * 2.75f, true);
     slider.getProperties().set ("style", (int) style);
     slider.getProperties().set ("legend", (int64) legendFor (p).getARGB());
+    slider.getProperties().set ("pid", id);   // lets mod cables find their target
     slider.setPopupDisplayEnabled (true, true, nullptr);
     slider.setDoubleClickReturnValue (true, (double) st.getParameter (id)->convertFrom0to1 (st.getParameter (id)->getDefaultValue()));
     slider.addMouseListener (this, false);

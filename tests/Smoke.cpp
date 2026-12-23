@@ -1,4 +1,5 @@
 #include "../src/plugins/Plugins.h"
+#include "../src/plugins/Patch.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 using namespace juce;
 
@@ -23,6 +24,7 @@ static void run (AudioProcessor& p, const char* name)
         for (auto* ch : c->getChildren()) dump (ch, d + 1); };
     dump (ed, 0);
     if (String (name) == "rack") ed->setSize (1440, 1300);
+    if (String (name).startsWith ("patch")) ed->resized();
     auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f);
     File f (File::getCurrentWorkingDirectory().getChildFile (String (name) + ".png"));
     f.deleteFile(); FileOutputStream os (f); PNGImageFormat().writeImageToStream (img, os);
@@ -43,5 +45,10 @@ int main()
       r.slots[1][5]->applyPreset (r.state, "s2_filter2_", 3);
       r.applyRackPreset (14);
       run (r, "rack"); }
+    for (int i = 0; i < (int) detec::PatchProcessor::patchPresets().size(); ++i)
+    {
+        detec::PatchProcessor pp; pp.applyPatchPreset (i);
+        run (pp, (i == 3 ? "patch" : ("patchtest" + String (i)).toRawUTF8()));
+    }
     return 0;
 }

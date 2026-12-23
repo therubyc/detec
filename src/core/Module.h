@@ -53,11 +53,19 @@ public:
     // simple meter the UI can read (output peak, 0..1+)
     std::atomic<float> meter { 0.f };
 
+    // modulation (audio thread only): offsets in units of the parameter's full range
+    const std::vector<juce::String>& paramKeys() const { return keys; }
+    void clearMod() { for (auto& [k, v] : mod) v = 0.f; }
+    void addMod (int keyIndex, float amount) { if (keyIndex >= 0 && keyIndex < (int) keys.size()) mod[keys[(size_t) keyIndex]] += amount; }
+
 protected:
     float p (const juce::String& key) const;
     void updateMeter (const juce::AudioBuffer<float>& b);
     juce::String prefix;
     std::map<juce::String, std::atomic<float>*> raw;
+    std::vector<juce::String> keys;
+    std::map<juce::String, float> mod;
+    std::map<juce::String, juce::NormalisableRange<float>> ranges;
 };
 
 using ModuleFactory = std::function<std::unique_ptr<Module>()>;

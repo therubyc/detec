@@ -8,11 +8,10 @@ const std::vector<ModuleType>& moduleTypes()
     static const std::vector<ModuleType> t {
         { "drive", "Drive", [] { return std::make_unique<DriveModule>(); } },
         { "gate",  "Gate",  [] { return std::make_unique<GateModule>(); } },
-        { "echo",  "Echo",  [] { return std::make_unique<EchoModule> (true); } },
+        { "echo",  "Echo",  [] { return std::make_unique<EchoModule> (false); } },
         { "pan",   "Pan",   [] { return std::make_unique<PanModule>(); } },
         { "filter", "Filter",  [] { return std::make_unique<FilterModule>(); } },
         { "filter2", "Dual", [] { return std::make_unique<DualFilterModule>(); } },
-        { "echolab", "Echo Lab", [] { return std::make_unique<EchoModule> (false); } },
     };
     return t;
 }

@@ -1,6 +1,7 @@
 // Renders every preset of every module (and every rack preset) through the real DSP.
 // Usage: DetecRender <sourceDir> <outDir>   -> writes WAVs + manifest.json
 #include "../src/plugins/Plugins.h"
+#include "../src/plugins/Patch.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 using namespace juce;
 
@@ -21,7 +22,7 @@ static void save (const AudioBuffer<float>& b, const File& f)
     w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
 }
 
-static AudioBuffer<float> run (detec::RackProcessor& rack, const AudioBuffer<float>& src)
+static AudioBuffer<float> run (AudioProcessor& rack, const AudioBuffer<float>& src)
 {
     AudioBuffer<float> out (src);
     rack.setPlayConfigDetails (2, 2, 44100, 512);
@@ -80,7 +81,7 @@ int main (int argc, char** argv)
     }
     const File src (argv[1]), dst (argv[2]);
     dst.createDirectory();
-    const std::map<String, String> sourceFor { { "drive", "drums_bass.wav" }, { "gate", "pad.wav" }, { "echo", "pluck.wav" }, { "pan", "mix.wav" }, { "filter", "mix.wav" }, { "filter2", "mix.wav" }, { "echolab", "pluck.wav" }, { "rack", "mix.wav" } };
+    const std::map<String, String> sourceFor { { "drive", "drums_bass.wav" }, { "gate", "pad.wav" }, { "echo", "pluck.wav" }, { "pan", "mix.wav" }, { "filter", "mix.wav" }, { "filter2", "mix.wav" }, { "rack", "mix.wav" } };
     String json = "{\n";
 
     for (size_t t = 0; t < detec::moduleTypes().size(); ++t)
@@ -115,6 +116,15 @@ int main (int argc, char** argv)
         for (auto& sl : detec::RackProcessor::rackPresets()[i].slots)
             if (String (sl.first).isNotEmpty()) desc << (desc.isEmpty() ? "" : " > ") << String (sl.first).toUpperCase() << " " << String (sl.second).toUpperCase();
         json << (i ? ", " : "") << "[\"" << detec::RackProcessor::rackPresets()[i].name << "\", \"" << file.upToFirstOccurrenceOf (".", false, false) << "\", \"" << desc << "\"]";
+    }
+    json << "]},\n  \"patch\": {\"source\": \"mix\", \"presets\": [";
+    for (size_t i = 0; i < detec::PatchProcessor::patchPresets().size(); ++i)
+    {
+        detec::PatchProcessor pp;
+        pp.applyPatchPreset ((int) i);
+        const auto file = "patch_" + String ((int) i + 1).paddedLeft ('0', 2) + ".wav";
+        save (run (pp, mix), dst.getChildFile (file));
+        json << (i ? ", " : "") << "[\"" << detec::PatchProcessor::patchPresets()[i].name << "\", \"" << file.upToFirstOccurrenceOf (".", false, false) << "\"]";
     }
     json << "]}\n}\n";
     dst.getChildFile ("manifest.json").replaceWithText (json);

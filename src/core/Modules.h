@@ -148,7 +148,7 @@ public:
     struct Pattern { const char* name; int n; float pos[maxTaps], lvl[maxTaps]; };
     static const Pattern patterns[];
 
-    explicit EchoModule (bool classicEcho = true) : classic (classicEcho) {}
+    explicit EchoModule (bool classicEcho = false) : classic (classicEcho) {}
     std::vector<Preset> presets() const override;
     juce::String typeName() const override { return classic ? "Echo" : "Echo Lab"; }
     int uiHeight() const override { return classic ? 290 : 340; }

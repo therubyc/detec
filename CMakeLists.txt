@@ -26,7 +26,9 @@ set(DETEC_SOURCES
     src/ui/Views.cpp
     src/ui/DriveParts.cpp
     src/plugins/Plugins.cpp
-    src/plugins/Editors.cpp)
+    src/plugins/Editors.cpp
+    src/plugins/Patch.cpp
+    src/plugins/PatchEditor.cpp)
 
 function(detec_plugin target product code rack)
     juce_add_plugin(${target}
@@ -40,7 +42,7 @@ function(detec_plugin target product code rack)
         COPY_PLUGIN_AFTER_BUILD FALSE)
     target_sources(${target} PRIVATE ${DETEC_SOURCES})
     target_compile_definitions(${target} PUBLIC
-        DETEC_RACK=${rack}
+        DETEC_PLUGIN=${rack}
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
         JUCE_VST3_CAN_REPLACE_VST2=0)
@@ -51,16 +53,17 @@ endfunction()
 
 detec_plugin(DetecDrive "Detec Drive" DtDr 0)
 detec_plugin(DetecRack  "Detec Rack"  DtRk 1)
+detec_plugin(DetecPatch "Detec Patch" DtPt 2)
 
 if(DETEC_TESTS)
     juce_add_console_app(DetecSmoke)
     target_sources(DetecSmoke PRIVATE tests/Smoke.cpp ${DETEC_SOURCES})
-    target_compile_definitions(DetecSmoke PRIVATE DETEC_RACK=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Build_Standalone=0)
+    target_compile_definitions(DetecSmoke PRIVATE DETEC_PLUGIN=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Build_Standalone=0)
     target_link_libraries(DetecSmoke PRIVATE DetecAssets juce::juce_audio_utils juce::juce_dsp)
 endif()
 if(DETEC_TESTS)
     juce_add_console_app(DetecRender)
     target_sources(DetecRender PRIVATE tests/Render.cpp ${DETEC_SOURCES})
-    target_compile_definitions(DetecRender PRIVATE DETEC_RACK=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Build_Standalone=0)
+    target_compile_definitions(DetecRender PRIVATE DETEC_PLUGIN=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Build_Standalone=0)
     target_link_libraries(DetecRender PRIVATE DetecAssets juce::juce_audio_utils juce::juce_dsp)
 endif()
