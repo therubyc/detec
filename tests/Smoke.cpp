@@ -41,7 +41,7 @@ int main()
       r.state.getParameter ("s2_type")->setValueNotifyingHost (r.state.getParameter ("s2_type")->convertTo0to1 (6.f));
       r.slots[0][4]->applyPreset (r.state, "s1_filter_", 4);
       r.slots[1][5]->applyPreset (r.state, "s2_filter2_", 3);
-      r.slots[2][2]->applyPreset (r.state, "s3_echo_", 16);
+      r.applyRackPreset (14);
       run (r, "rack"); }
     return 0;
 }

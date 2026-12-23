@@ -39,12 +39,19 @@ private:
 };
 
 // One rack slot: ears, header with module picker, bypass and move buttons, then the module panel.
-class SlotView : public juce::Component
+class SlotView : public juce::Component, public juce::DragAndDropTarget, private juce::Timer
 {
 public:
     SlotView (juce::AudioProcessorValueTreeState&, int slotIndex, std::vector<std::unique_ptr<Module>>& modules,
               std::function<void (int, int)> onSwap);
+    std::function<void (int, int)> onMove;   // drag a slot by its SLOT label onto another slot
+    void mouseDrag (const juce::MouseEvent&) override;
+    bool isInterestedInDragSource (const SourceDetails&) override;
+    void itemDragEnter (const SourceDetails&) override { dragHover = true; repaint(); }
+    void itemDragExit (const SourceDetails&) override { dragHover = false; repaint(); }
+    void itemDropped (const SourceDetails&) override;
     void paint (juce::Graphics&) override;
+    void paintOverChildren (juce::Graphics&) override;
     void resized() override;
     static constexpr int height = 252;
     int preferredHeight() const { return view ? jmaxHeight : height; }
@@ -58,7 +65,10 @@ private:
     juce::ComboBox picker;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> pickerAtt;
     std::unique_ptr<LitKey> power;
+    std::unique_ptr<ChoiceChips> route;
     juce::TextButton up { "UP" }, down { "DN" };
+    void timerCallback() override;
+    bool dragHover = false, parallel = false;
     std::unique_ptr<ModuleView> view;
     juce::ParameterAttachment typeWatch;
     int currentType = -1, jmaxHeight = 252;

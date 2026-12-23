@@ -54,8 +54,10 @@ public:
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     juce::AudioProcessorEditor* createEditor() override;
     void swapSlots (int a, int b);   // message thread: swaps every parameter of two slots
+    void moveSlot (int from, int to);   // message thread: moves a slot, the others shift
+    juce::String chainText() const;     // e.g. "1 DRIVE > ( 2 GATE | 3 ECHO ) > 4 PAN"
 
-    struct RackPreset { const char* name; std::array<std::pair<const char*, const char*>, numSlots> slots; };   // {module id, preset name}
+    struct RackPreset { const char* name; std::array<std::pair<const char*, const char*>, numSlots> slots; std::array<bool, numSlots> parallel {}; };   // {module id, preset name}, PAR flags
     static const std::vector<RackPreset>& rackPresets();
     void applyRackPreset (int index);
     int currentRackPreset = -1;
@@ -66,5 +68,7 @@ private:
     juce::SmoothedValue<float> outGain;
     int lastLatency = -1;
     std::atomic<int> pendingReset { 0 };   // bit per slot, cleared on the audio thread
+    juce::AudioBuffer<float> groupIn, branch[numSlots];
+    std::array<juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::None>, numSlots> comp;
 };
 } // namespace detec

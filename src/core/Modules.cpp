@@ -8,10 +8,11 @@ const std::vector<ModuleType>& moduleTypes()
     static const std::vector<ModuleType> t {
         { "drive", "Drive", [] { return std::make_unique<DriveModule>(); } },
         { "gate",  "Gate",  [] { return std::make_unique<GateModule>(); } },
-        { "echo",  "Echo",  [] { return std::make_unique<EchoModule>(); } },
+        { "echo",  "Echo",  [] { return std::make_unique<EchoModule> (true); } },
         { "pan",   "Pan",   [] { return std::make_unique<PanModule>(); } },
         { "filter", "Filter",  [] { return std::make_unique<FilterModule>(); } },
         { "filter2", "Dual", [] { return std::make_unique<DualFilterModule>(); } },
+        { "echolab", "Echo Lab", [] { return std::make_unique<EchoModule> (false); } },
     };
     return t;
 }
@@ -738,6 +739,19 @@ std::vector<ParamSpec> EchoModule::specs() const
     juce::StringArray st, pt;
     for (int i = 0; i < numStyles; ++i) st.add (styles[i].name);
     for (auto& p : patterns) pt.add (p.name);
+    if (classic)   // the classic echo: the controls you reach for on a hardware echo, nothing more
+        return {
+            fl ("time", "Time", 0.f, 1.f, 7.f / 11.f, "", -1, "TIME - NOTE VALUE WHEN SYNCED, 1 MS TO 2.5 S WHEN FREE"),
+            ch ("mode", "Mode", { "Single", "Dual", "Ping" }, 2, "MODE - ONE ECHO, TWO TIMES L/R, OR PING-PONG"),
+            ch ("style", "Style", st, 0, "STYLE - THE MACHINE: TAPE, TUBE, CHIP, OIL DRUM, CASSETTE, DIGITAL ..."),
+            bo ("sync", "Sync", true, "SYNC - LOCK TIME TO THE DAW TEMPO, OFF = MILLISECONDS"),
+            fl ("feedback", "Feedback", 0.f, 1.15f, 0.4f, "", -1, "FEEDBACK - REPEATS, ABOVE 1.0 IT RUNS AWAY"),
+            fl ("saturation", "Saturation", 0.f, 1.f, .3f, "", -1, "SATURATION - HOW HARD THE ECHOES HIT THE MACHINE"),
+            fl ("wobble", "Wobble", 0.f, 1.f, .5f, "", -1, "WOBBLE - WOW AND FLUTTER, 0.5 = AS THE MACHINE"),
+            fl ("lowcut", "Low Cut", 20.f, 1000.f, 60.f, "Hz", 150.f, "LOW CUT - THINS THE REPEATS"),
+            fl ("highcut", "High Cut", 800.f, 20000.f, 20000.f, "Hz", 5000.f, "HIGH CUT - DARKENS THE REPEATS"),
+            fl ("mix", "Mix", 0.f, 1.f, 0.3f, "", -1, "MIX - DRY AGAINST ECHOES"),
+        };
     return {
         fl ("time", "Time", 0.f, 1.f, 7.f / 11.f, "", -1, "TIME - NOTE VALUE WHEN SYNCED, 1 MS TO 2.5 S WHEN FREE"),
         ch ("mode", "Mode", { "Single", "Dual", "Ping", "Rhythm" }, 2, "MODE - ONE ECHO, TWO TIMES L/R, PING-PONG, OR A RHYTHM OF TAPS"),
@@ -826,11 +840,11 @@ void EchoModule::process (juce::AudioBuffer<float>& buffer, const TimeInfo& t)
 {
     const int n = buffer.getNumSamples(), chans = buffer.getNumChannels();
     const int mode = (int) p ("mode"), styleIdx = juce::jlimit (0, numStyles - 1, (int) p ("style"));
-    const int patIdx = juce::jlimit (0, 7, (int) p ("pattern"));
+    const int patIdx = juce::jlimit (0, 7, (int) q ("pattern", 0.f));
     const auto& st = styles[styleIdx];
     const auto& pat = patterns[patIdx];
-    const bool sync = p ("sync") > 0.5f, freeze = p ("freeze") > 0.5f, stereo = chans > 1;
-    const float groove = p ("groove"), feel = p ("feel"), spread = p ("spread");
+    const bool sync = p ("sync") > 0.5f, freeze = q ("freeze", 0.f) > 0.5f, stereo = chans > 1;
+    const float groove = q ("groove", 0.f), feel = q ("feel", 0.f), spread = q ("spread", .3f);
     int div = -1;
     float ms = timeBeatsOrMs (p ("time"), sync, t.bpm, div);
     ms *= 1.f + feel * 0.06f;   // rush / drag
@@ -846,8 +860,8 @@ void EchoModule::process (juce::AudioBuffer<float>& buffer, const TimeInfo& t)
     loopHp.setCutoffFrequency (freeze ? 10.f : juce::jmax (st.hp, p ("lowcut")));
     const float satGain = 1.f + p ("saturation") * 5.f;
     const float wobAmt = p ("wobble") * 2.f;
-    const float dg = .7f * p ("diffuse") + st.smear * .5f;
-    const float duck = p ("duck");
+    const float dg = .7f * q ("diffuse", 0.f) + st.smear * .5f;
+    const float duck = q ("duck", 0.f);
     const float duckA = std::exp (-1.f / (0.005f * (float) sr)), duckR = std::exp (-1.f / (0.25f * (float) sr));
     const double wowInc = juce::MathConstants<double>::twoPi * (styleIdx == 5 ? 2.8 : 0.55) / sr;
     const double flutInc = juce::MathConstants<double>::twoPi * 7.0 / sr;
@@ -942,7 +956,7 @@ static float divToTime (int i) { return (float) i / 11.f; }
 // style: 0 Studio 1 Loop 2 Tube 3 Bucket 4 Pedal 5 Oil 6 Cassette 7 Digi 8 Lofi 9 Clean   mode: 0 Single 1 Dual 2 Ping 3 Rhythm
 std::vector<Preset> EchoModule::presets() const
 {
-    return {
+    auto all = std::vector<Preset> {
         { "SLAPBACK",       { { "sync", 0.f }, { "time", msToTime (110.f) }, { "mode", 0.f }, { "style", 0.f }, { "feedback", .1f }, { "saturation", .35f }, { "mix", .3f } } },
         { "DOUBLER",        { { "sync", 0.f }, { "time", msToTime (24.f) }, { "mode", 1.f }, { "spread", .5f }, { "style", 7.f }, { "feedback", 0.f }, { "wobble", .6f }, { "mix", .35f } } },
         { "ROCKABILLY",     { { "sync", 0.f }, { "time", msToTime (95.f) }, { "mode", 0.f }, { "style", 2.f }, { "feedback", .22f }, { "saturation", .55f }, { "mix", .3f } } },
@@ -964,8 +978,24 @@ std::vector<Preset> EchoModule::presets() const
         { "BOUNCING BALL",  { { "time", divToTime (10) }, { "mode", 3.f }, { "pattern", 5.f }, { "style", 7.f }, { "feedback", 0.f }, { "mix", .4f } } },
         { "STUTTER TAPS",   { { "time", divToTime (10) }, { "mode", 3.f }, { "pattern", 7.f }, { "style", 8.f }, { "feedback", .35f }, { "mix", .4f } } },
         { "BROKEN MACHINE", { { "time", divToTime (5) }, { "mode", 0.f }, { "style", 6.f }, { "feedback", .8f }, { "saturation", .8f }, { "wobble", 1.f }, { "highcut", 2500.f }, { "duck", .3f }, { "mix", .5f } } },
+        { "CLEAN QUARTER",  { { "time", divToTime (8) }, { "mode", 0.f }, { "style", 9.f }, { "feedback", .35f }, { "mix", .28f } } },
+        { "TAPE QUARTER",   { { "time", divToTime (8) }, { "mode", 0.f }, { "style", 0.f }, { "feedback", .4f }, { "saturation", .45f }, { "mix", .3f } } },
+        { "DARK PEDAL",     { { "time", divToTime (7) }, { "mode", 0.f }, { "style", 4.f }, { "feedback", .55f }, { "mix", .3f } } },
+        { "OIL CAN",        { { "sync", 0.f }, { "time", msToTime (300.f) }, { "mode", 0.f }, { "style", 5.f }, { "feedback", .45f }, { "wobble", .6f }, { "mix", .32f } } },
+        { "CASSETTE PING",  { { "time", divToTime (5) }, { "mode", 2.f }, { "style", 6.f }, { "feedback", .45f }, { "wobble", .6f }, { "mix", .3f } } },
+        { "TUBE DUAL",      { { "time", divToTime (5) }, { "mode", 1.f }, { "spread", .5f }, { "style", 2.f }, { "feedback", .4f }, { "saturation", .5f }, { "mix", .3f } } },
         { "RUNAWAY",        { { "time", divToTime (7) }, { "mode", 2.f }, { "style", 1.f }, { "feedback", 1.08f }, { "saturation", .7f }, { "wobble", .6f }, { "mix", .4f } } },
     };
+    if (! classic) return all;
+    std::vector<Preset> out;
+    for (auto& p : all)
+    {
+        bool labOnly = false;   // presets that need Echo Lab controls stay there
+        for (auto& [k, v] : p.values)
+            if ((k == "mode" && v > 2.5f) || k == "diffuse" || k == "groove" || k == "feel" || k == "duck" || k == "pattern") labOnly = true;
+        if (! labOnly) out.push_back (p);
+    }
+    return out;
 }
 
 // =================================================================== PRESETS (Soundtoys-style: from subtle to wild)

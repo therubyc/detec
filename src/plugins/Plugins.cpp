@@ -83,6 +83,7 @@ static AudioProcessorValueTreeState::ParameterLayout rackLayout()
         const auto pre = "s" + String (s + 1) + "_";
         l.add (std::make_unique<AudioParameterChoice> (ParameterID { pre + "type", 1 }, "Slot " + String (s + 1) + " Module", typeNames, defaults[s]));
         l.add (std::make_unique<AudioParameterBool> (ParameterID { pre + "on", 1 }, "Slot " + String (s + 1) + " On", true));
+        l.add (std::make_unique<AudioParameterChoice> (ParameterID { pre + "route", 1 }, "Slot " + String (s + 1) + " Routing", StringArray { "Serial", "Parallel" }, 0));
         for (auto& t : moduleTypes())
             t.make()->addParams (l, pre + t.id + "_");
     }
@@ -108,34 +109,121 @@ void RackProcessor::prepareToPlay (double sr, int block)
         for (auto& m : slot) m->prepare (specFor (sr, block, getTotalNumOutputChannels()));
     outGain.reset (sr, 0.02);
     lastLatency = -1;
+    const int ch = jmax (2, getTotalNumOutputChannels());
+    groupIn.setSize (ch, block);
+    for (auto& br : branch) br.setSize (ch, block);
+    for (auto& d : comp) { d.prepare ({ sr, (uint32) block, (uint32) ch }); d.setMaximumDelayInSamples (2048); d.reset(); }
 }
 
 void RackProcessor::processBlock (AudioBuffer<float>& b, MidiBuffer&)
 {
     ScopedNoDenormals nd;
     const auto t = readTime (getPlayHead());
-    int latency = 0;
+    const int n = b.getNumSamples(), chans = jmin (b.getNumChannels(), groupIn.getNumChannels());
+    if (n > groupIn.getNumSamples()) return;   // host broke its block-size promise
     if (const int r = pendingReset.exchange (0))
         for (int s = 0; s < numSlots; ++s)
             if (r & (1 << s)) for (auto& m : slots[(size_t) s]) m->reset();
+
+    // Slots run top to bottom. A slot set to PARALLEL runs side by side with the slot(s) above it:
+    // all get the same input, their outputs are averaged. Shorter branches are delayed to line up.
+    int latency = 0;
+    std::array<std::pair<int, int>, numSlots> group {};   // (slot, latency)
+    int groupSize = 0;
+    auto finishGroup = [&]
+    {
+        if (groupSize == 0) return;
+        int lmax = 0;
+        for (int k = 0; k < groupSize; ++k) lmax = jmax (lmax, group[(size_t) k].second);
+        b.clear();
+        for (int k = 0; k < groupSize; ++k)
+        {
+            const auto [s, lat] = group[(size_t) k];
+            auto& br = branch[s];
+            if (groupSize > 1 && lmax > lat)
+            {
+                comp[(size_t) s].setDelay ((float) (lmax - lat));
+                for (int c = 0; c < chans; ++c)
+                {
+                    auto* d = br.getWritePointer (c);
+                    for (int i = 0; i < n; ++i) { comp[(size_t) s].pushSample (c, d[i]); d[i] = comp[(size_t) s].popSample (c); }
+                }
+            }
+            for (int c = 0; c < chans; ++c) b.addFrom (c, 0, br, c, 0, n, 1.f / (float) groupSize);
+        }
+        latency += lmax;
+        groupSize = 0;
+    };
+
     for (int s = 0; s < numSlots; ++s)
     {
         const auto pre = "s" + String (s + 1) + "_";
         const int type = (int) state.getRawParameterValue (pre + "type")->load();
         const bool on = state.getRawParameterValue (pre + "on")->load() > 0.5f;
+        const bool parallel = state.getRawParameterValue (pre + "route")->load() > 0.5f;
         if (type <= 0 || ! on) continue;
+        if (! parallel || groupSize == 0)
+        {
+            finishGroup();
+            for (int c = 0; c < chans; ++c) groupIn.copyFrom (c, 0, b, c, 0, n);
+        }
+        auto& br = branch[s];
+        for (int c = 0; c < chans; ++c) br.copyFrom (c, 0, groupIn, c, 0, n);
+        AudioBuffer<float> view (br.getArrayOfWritePointers(), chans, n);
         auto& m = *slots[(size_t) s][(size_t) type - 1];
-        m.process (b, t);
-        latency += m.latency();
+        m.process (view, t);
+        group[(size_t) groupSize++] = { s, m.latency() };
     }
+    if (groupSize > 0) finishGroup();
     if (latency != lastLatency) { lastLatency = latency; setLatencySamples (latency); }
 
     outGain.setTargetValue (Decibels::decibelsToGain (state.getRawParameterValue ("rack_out")->load()));
-    for (int i = 0; i < b.getNumSamples(); ++i)
+    for (int i = 0; i < n; ++i)
     {
         const float g = outGain.getNextValue();
         for (int c = 0; c < b.getNumChannels(); ++c) b.getWritePointer (c)[i] *= g;
     }
+}
+
+void RackProcessor::moveSlot (int from, int to)
+{
+    if (from == to || from < 0 || to < 0 || from >= numSlots || to >= numSlots) return;
+    const int dir = to > from ? 1 : -1;
+    for (int s = from; s != to; s += dir) swapSlots (s, s + dir);
+}
+
+String RackProcessor::chainText() const
+{
+    String out;
+    bool open = false;
+    int count = 0;
+    for (int s = 0; s < numSlots; ++s)
+    {
+        const auto pre = "s" + String (s + 1) + "_";
+        const int type = (int) state.getRawParameterValue (pre + "type")->load();
+        const bool on = state.getRawParameterValue (pre + "on")->load() > 0.5f;
+        const bool parallel = state.getRawParameterValue (pre + "route")->load() > 0.5f;
+        if (type <= 0 || ! on) continue;
+        const String name = String (s + 1) + " " + moduleTypes()[(size_t) type - 1].name.toUpperCase();
+        if (parallel && count > 0)
+        {
+            if (! open)
+            {   // wrap the previous item into a group
+                const int lastArrow = out.lastIndexOf (" > ");
+                out = (lastArrow < 0 ? String() : out.substring (0, lastArrow + 3)) + "( " + (lastArrow < 0 ? out : out.substring (lastArrow + 3));
+                open = true;
+            }
+            out << " | " << name;
+        }
+        else
+        {
+            if (open) { out << " )"; open = false; }
+            out << (count ? " > " : "") << name;
+        }
+        ++count;
+    }
+    if (open) out << " )";
+    return count ? "IN > " + out + " > OUT" : "IN > OUT";
 }
 
 const std::vector<RackProcessor::RackPreset>& RackProcessor::rackPresets()
@@ -148,13 +236,15 @@ const std::vector<RackProcessor::RackPreset>& RackProcessor::rackPresets()
         { "LOFI BOUNCE",    { { { "drive", "rAdIo" }, { "gate", "SWING HOUSE" }, { "echo", "WARBLE TAPE" }, { "pan", "RANDOM DOTS" } } } },
         { "STUTTER SPACE",  { { { "gate", "STUTTER" }, { "echo", "TRIPLET BOUNCE" }, { "pan", "HIT PONG" }, { "", "" } } } },
         { "WIDE LEAD",      { { { "drive", "SoFt" }, { "echo", "DOTTED LEAD" }, { "pan", "QUARTER SWING" }, { "", "" } } } },
-        { "DIRTY DRUMS",    { { { "drive", "SMASH" }, { "echo", "SHORT ROOM" }, { "pan", "HIT DRIFT" }, { "", "" } } } },
-        { "BROKEN RADIO",   { { { "drive", "SCrAP" }, { "gate", "BROKEN BEAT" }, { "echo", "BROKEN MACHINE" }, { "pan", "DRUNK" } } } },
-        { "WOBBLE MACHINE", { { { "drive", "bASS" }, { "filter", "WOBBLE 8THS" }, { "echo", "SHORT ROOM" }, { "", "" } } } },
+        { "DIRTY DRUMS",    { { { "drive", "SMASH" }, { "echolab", "SHORT ROOM" }, { "pan", "HIT DRIFT" }, { "", "" } } } },
+        { "BROKEN RADIO",   { { { "drive", "SCrAP" }, { "gate", "BROKEN BEAT" }, { "echolab", "BROKEN MACHINE" }, { "pan", "DRUNK" } } } },
+        { "WOBBLE MACHINE", { { { "drive", "bASS" }, { "filter", "WOBBLE 8THS" }, { "echolab", "SHORT ROOM" }, { "", "" } } } },
         { "ACID LINE",      { { { "filter", "ACID SQUELCH" }, { "drive", "FUZZ" }, { "echo", "DOTTED LEAD" }, { "", "" } } } },
         { "VOWEL DUB",      { { { "filter2", "VOWELS" }, { "echo", "DUB SPACE" }, { "pan", "SLOW SWAY" }, { "", "" } } } },
         { "SINGING RACK",   { { { "filter", "SINGING STEPS" }, { "echo", "PING 8THS" }, { "pan", "8TH BOUNCE" }, { "", "" } } } },
-        { "TREMOLO DREAM",  { { { "gate", "SOFT TREM" }, { "echo", "DARK HALLWAY" }, { "pan", "SLOW SWAY" }, { "", "" } } } },
+        { "SPLIT DELAYS",   { { { "drive", "tAPE" }, { "echo", "DOTTED LEAD" }, { "echolab", "GALLOP RHYTHM" }, { "pan", "SLOW SWAY" } } }, { { false, false, true, false } } },
+        { "FILTER | PUMP",  { { { "drive", "bASS" }, { "filter", "WOBBLE 8THS" }, { "gate", "OFFBEAT PUMP" }, { "echolab", "SHORT ROOM" } } }, { { false, false, true, false } } },
+        { "TREMOLO DREAM",  { { { "gate", "SOFT TREM" }, { "echolab", "DARK HALLWAY" }, { "pan", "SLOW SWAY" }, { "", "" } } } },
     };
     return p;
 }
@@ -173,6 +263,7 @@ void RackProcessor::applyRackPreset (int i)
         auto set = [this] (const String& id, float v) { if (auto* prm = state.getParameter (id)) { prm->beginChangeGesture(); prm->setValueNotifyingHost (prm->convertTo0to1 (v)); prm->endChangeGesture(); } };
         set (pre + "type", (float) type);
         set (pre + "on", 1.f);
+        set (pre + "route", rp.parallel[(size_t) s] ? 1.f : 0.f);
         if (type > 0)
         {
             auto& m = *slots[(size_t) s][(size_t) type - 1];

@@ -153,7 +153,7 @@ void ModuleView::resized()
         for (int i = 0; i < chips.size(); i += cols)
         {
             int lines = 1;
-            for (int k = i; k < jmin (chips.size(), i + cols); ++k) lines = jmax (lines, chips[k]->lineCount());
+            for (int k = i; k < jmin (chips.size(), i + cols); ++k) lines = jmax (lines, chips[k]->lineCount ((float) mid.getWidth() / (float) cols - 8.f));
             for (int k = i; k < jmin (chips.size(), i + cols); ++k)
             {
                 auto row = mid.withHeight (rowH * lines + (lines - 1) * 3).translated (0, y);
@@ -199,6 +199,9 @@ SlotView::SlotView (AudioProcessorValueTreeState& st, int idx, std::vector<std::
     pickerAtt = std::make_unique<AudioProcessorValueTreeState::ComboBoxAttachment> (st, pre + "type", picker);
     power = std::make_unique<LitKey> (st, pre + "on", "ON", Panel::Black, nullptr, String());
     addAndMakeVisible (*power);
+    route = std::make_unique<ChoiceChips> (st, pre + "route", nullptr, String());
+    addAndMakeVisible (*route);
+    startTimerHz (8);
     up.onClick = [onSwap, idx] { if (idx > 0) onSwap (idx, idx - 1); };
     down.onClick = [onSwap, idx] { onSwap (idx, idx + 1); };
     addAndMakeVisible (up); addAndMakeVisible (down);
@@ -231,13 +234,53 @@ void SlotView::paint (Graphics& g)
     paintPanel (g, side, Panel::Black);
     g.setColour (col::cream.withAlpha (0.6f));
     g.setFont (jost (11.f, true).withExtraKerningFactor (0.3f));
-    g.drawText ("SLOT " + String (index + 1), side.removeFromTop (34.f), Justification::centred, false);
+    auto label = side.removeFromTop (34.f);
+    g.drawText ("SLOT " + String (index + 1), label, Justification::centred, false);
+    g.setColour (col::cream.withAlpha (0.3f));   // grip: drag here to move the slot
+    for (int k = 0; k < 3; ++k) g.fillRect (label.getX() + 8.f, label.getCentreY() - 4.f + k * 4.f, 8.f, 1.5f);
+    if (parallel)
+    {   // teal link to the slot above
+        g.setColour (col::teal);
+        g.fillRect (r.getX() + 34.f, r.getY() - 10.f, 4.f, 40.f);
+        glowText (g, "PAR", Rectangle<float> (r.getX() + 2.f, r.getY() + 34.f, 32.f, 16.f), vt (16.f), col::teal, Justification::centred);
+    }
     if (! view)
     {
         auto e = r.reduced (36.f, 0.f).withTrimmedLeft (96.f);
         paintPanel (g, e, Panel::Black);
         glowText (g, "EMPTY  -  PICK A MODULE ON THE LEFT", e.reduced (40.f, 90.f), vt (24.f), col::teal.withAlpha (0.6f), Justification::centred);
     }
+}
+
+void SlotView::paintOverChildren (Graphics& g)
+{
+    if (dragHover) { g.setColour (col::teal); g.drawRect (getLocalBounds().reduced (36, 0), 3); }
+}
+
+void SlotView::timerCallback()
+{
+    const bool p = state.getRawParameterValue ("s" + String (index + 1) + "_route")->load() > 0.5f && index > 0;
+    if (p != parallel) { parallel = p; repaint(); }
+}
+
+void SlotView::mouseDrag (const MouseEvent& e)
+{
+    // drag starts on the SLOT label at the top of the side panel
+    if (e.mouseDownPosition.y < 34 && e.mouseDownPosition.x > 36 && e.mouseDownPosition.x < 132)
+        if (auto* c = DragAndDropContainer::findParentDragContainerFor (this))
+            if (! c->isDragAndDropActive())
+                c->startDragging ("detec-slot:" + String (index), this);
+}
+
+bool SlotView::isInterestedInDragSource (const SourceDetails& d)
+{
+    return d.description.toString().startsWith ("detec-slot:") && d.description.toString().fromFirstOccurrenceOf (":", false, false).getIntValue() != index;
+}
+
+void SlotView::itemDropped (const SourceDetails& d)
+{
+    dragHover = false; repaint();
+    if (onMove) onMove (d.description.toString().fromFirstOccurrenceOf (":", false, false).getIntValue(), index);
 }
 
 void SlotView::resized()
@@ -252,6 +295,9 @@ void SlotView::resized()
     auto mv = side.removeFromTop (24);
     up.setBounds (mv.removeFromLeft (mv.getWidth() / 2 - 2));
     down.setBounds (mv.removeFromRight (mv.getWidth() - 4));
+    side.removeFromTop (8);
+    route->setBounds (side.removeFromTop (22));
+    route->setVisible (index > 0);
     if (view) view->setBounds (r);
 }
 

@@ -189,7 +189,7 @@ private:
 AudioProcessorEditor* DriveProcessor::createEditor() { return new DriveEditor (*this); }
 
 // =================================================================== Detec Rack
-class RackEditor : public AudioProcessorEditor
+class RackEditor : public AudioProcessorEditor, public DragAndDropContainer, private Timer
 {
 public:
     explicit RackEditor (RackProcessor& p) : AudioProcessorEditor (p), proc (p)
@@ -198,7 +198,12 @@ public:
         for (int s = 0; s < RackProcessor::numSlots; ++s)
             content.addAndMakeVisible (views.add (new SlotView (p.state, s, p.slots[(size_t) s],
                                        [this] (int a, int b) { proc.swapSlots (a, b); })));
-        for (auto* v : views) v->onHeightChange = [this] { if (getWidth() > 0) resized(); };
+        for (auto* v : views)
+        {
+            v->onHeightChange = [this] { if (getWidth() > 0) resized(); };
+            v->onMove = [this] (int from, int to) { proc.moveSlot (from, to); };
+        }
+        startTimerHz (8);
         viewport.setViewedComponent (&content, false);
         viewport.setScrollBarsShown (true, false);
         addAndMakeVisible (viewport);
@@ -208,21 +213,32 @@ public:
         next.onClick = [this] { proc.applyRackPreset (proc.currentRackPreset + 1); showPreset(); };
         for (auto* c : std::initializer_list<Component*> { &prev, &next, &seg }) addAndMakeVisible (c);
         showPreset();
-        setSize (1440, 880);
+        timerCallback();
+        startTimerHz (8);
+        setSize (1440, 900);
     }
     ~RackEditor() override { setLookAndFeel (nullptr); }
 
     void paint (Graphics& g) override
     {
         g.fillAll (col::rack);
-        auto head = getLocalBounds().removeFromTop (100).toFloat().reduced (12, 8);
+        auto head = getLocalBounds().removeFromTop (132).toFloat().reduced (12, 8);
         paintPanel (g, head, Panel::Black);
         g.setFont (jost (13.f, true).withExtraKerningFactor (0.3f));
-        g.setColour (col::cream); g.drawText ("DETEC RACK", head.reduced (24, 0), Justification::centredLeft, false);
+        g.setColour (col::cream); g.drawText ("DETEC RACK", head.reduced (24, 0).withHeight (40.f), Justification::centredLeft, false);
         g.setColour (Colour (0xffff8a70)); g.setFont (jost (11.f, true).withExtraKerningFactor (0.3f));
-        g.drawText ("4 SLOTS  -  SERIAL  -  TOP TO BOTTOM", head.reduced (24, 0).withTrimmedLeft (150), Justification::centredLeft, false);
+        g.drawText ("DRAG A SLOT NAME TO MOVE IT  -  PAR = PARALLEL", head.reduced (24, 0).withTrimmedLeft (150).withHeight (40.f), Justification::centredLeft, false);
+        auto strip = head.reduced (24, 0).withTrimmedTop (head.getHeight() - 40.f).withTrimmedBottom (8.f).withTrimmedRight (90.f);
+        paintVfd (g, strip);
+        glowText (g, "SIGNAL  " + chain, strip.reduced (12.f, 0.f), vt (20.f), col::teal, Justification::centredLeft);
         g.setColour (col::cream.withAlpha (0.7f)); g.setFont (jost (9.f, true).withExtraKerningFactor (0.3f));
         g.drawText ("RACK PRESET", seg.getBounds().toFloat().translated (0, -13).withHeight (12), Justification::centred, false);
+    }
+
+    void timerCallback() override
+    {
+        const auto c = proc.chainText();
+        if (c != chain) { chain = c; repaint (0, 0, getWidth(), 100); }
     }
 
     void showPreset()
@@ -233,9 +249,9 @@ public:
     void resized() override
     {
         auto r = getLocalBounds();
-        auto head = r.removeFromTop (100).reduced (12, 8);
-        out->setBounds (head.removeFromRight (90).withTrimmedTop (0));
-        auto pb = head.withSizeKeepingCentre (440, 34).translated (120, 8);
+        auto head = r.removeFromTop (132).reduced (12, 8);
+        out->setBounds (head.removeFromRight (90).withHeight (80));
+        auto pb = head.withHeight (60).withSizeKeepingCentre (440, 34).translated (200, 4);
         prev.setBounds (pb.removeFromLeft (34));
         next.setBounds (pb.removeFromRight (34));
         seg.setBounds (pb.reduced (6, 0));
@@ -255,6 +271,7 @@ private:
     std::unique_ptr<Knob> out;
     RubberKey prev { false }, next { true };
     VfdLine seg;
+    String chain;
 };
 
 AudioProcessorEditor* RackProcessor::createEditor() { return new RackEditor (*this); }

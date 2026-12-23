@@ -267,8 +267,9 @@ void ChoiceChips::paint (Graphics& g)
     {
         auto r = cell (i);
         const bool on = i == current;
-        if (on) { g.setColour (col::teal); g.fillRoundedRectangle (r, 2.f); g.setFont (vt (fh)); g.setColour (Colour (0xff021210)); g.drawText (names[i].toUpperCase(), r, Justification::centred, false); }
-        else { g.setColour (col::teal.withAlpha (0.35f)); g.drawRoundedRectangle (r, 2.f, 1.f); glowText (g, names[i].toUpperCase(), r, vt (fh), col::teal, Justification::centred); }
+        const String label = r.getWidth() < 44.f ? names[i].substring (0, 3) : names[i];
+        if (on) { g.setColour (col::teal); g.fillRoundedRectangle (r, 2.f); g.setFont (vt (fh)); g.setColour (Colour (0xff021210)); g.drawText (label.toUpperCase(), r, Justification::centred, false); }
+        else { g.setColour (col::teal.withAlpha (0.35f)); g.drawRoundedRectangle (r, 2.f, 1.f); glowText (g, label.toUpperCase(), r, vt (fh), col::teal, Justification::centred); }
     }
 }
 

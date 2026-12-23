@@ -28,17 +28,20 @@ Danach in Ableton: Einstellungen → Plug-ins → "VST3 Custom Folder" auf
   B FOLLOW = 1 gleich, −1 gegenläufig. 16 Presets.
 - **Pan**: Auto-Panner. AUTO läuft im Takt (1/1 – 1/8T, Sinus, Dreieck, Rechteck, Rampe, Zufall),
   TRIGGER springt bei jedem Treffer über der Threshold auf die andere Seite. Depth, Center, Phase, Smooth, Mix.
-- **Echo**: TIME synchron (1/32 – 1/1 inkl. Triolen/punktiert) oder frei 1 ms – 2,5 s (SYNC aus).
+- **Echo** (klassisch): TIME, Sync, Single/Dual/Ping, 10 Stile, Feedback, Saturation, Wobble, Low/High Cut, Mix. 17 Presets.
+- **Echo Lab**: das volle Echo – TIME synchron (1/32 – 1/1 inkl. Triolen/punktiert) oder frei 1 ms – 2,5 s (SYNC aus).
   10 Stile mit eigener Klangfarbe, Wow/Flutter, Rauschen und Sättigung: Studio, Loop, Tube, Bucket, Pedal, Oil, Cassette, Digi, Lofi, Clean.
   Modi Single, Dual (eigene Zeit rechts via SPREAD), Ping und Rhythm (8 Tap-Muster wie Gallop, Clave, Bounce, Shuffle, Stutter).
   Feedback bis 115 %, Saturation, Wobble, Diffuse (Richtung Hall), Groove (Shuffle), Feel (rush/drag), Low/High Cut im Loop,
-  Duck, Freeze, Mix. 22 Presets. Im Rack hat das Echo eine höhere Frontplatte mit Tap-Display.
+  Duck, Freeze, Mix. 28 Presets. Höhere Frontplatte mit Tap-Display.
 ## Presets
 Jedes Modul hat Presets (◀ ▶ im Display oben): Drive 14, Gate 16, Echo 12, Pan 12 – von dezent bis kaputt.
 Dazu 10 Rack-Presets, die alle vier Slots auf einmal setzen (Trance Chop, Dub Station, Lofi Bounce, Broken Radio …).
 `tests/Render.cpp` + `tests/make_sources.py` rendern jedes Preset als Hörbeispiel.
 
 ## Rack
+- Pro Slot SER/PAR: PAR läuft parallel zum Slot darüber (gleicher Eingang, Ausgänge gemittelt, Laufzeiten ausgeglichen).
+- Slot am Namen (SLOT n) greifen und auf einen anderen Slot ziehen = verschieben. Oben zeigt das Display die Signalkette.
 - Modul pro Slot im Dropdown links wählen, ON schaltet den Slot stumm/aktiv, UP/DN tauscht mit dem Nachbarslot
   (alle Einstellungen wandern mit).
 - Jeder Parameter jedes Slots ist ein normaler Automations-Parameter in Ableton – damit auch per Ableton-LFO,

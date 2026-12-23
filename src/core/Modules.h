@@ -96,6 +96,7 @@ class FilterModule : public Module
 public:
     std::vector<Preset> presets() const override;
     juce::String typeName() const override { return "Filter"; }
+    int uiHeight() const override { return 300; }
     std::vector<ParamSpec> specs() const override;
     void prepare (const juce::dsp::ProcessSpec&) override;
     void reset() override { filter.reset(); mod = {}; mod.sr = sr; logCut = 10.f; }
@@ -118,6 +119,7 @@ class DualFilterModule : public Module
 public:
     std::vector<Preset> presets() const override;
     juce::String typeName() const override { return "Dual Filter"; }
+    int uiHeight() const override { return 300; }
     std::vector<ParamSpec> specs() const override;
     void prepare (const juce::dsp::ProcessSpec&) override;
     void reset() override { a.reset(); b.reset(); mod = {}; mod.sr = sr; logA = logB = 10.f; }
@@ -146,9 +148,10 @@ public:
     struct Pattern { const char* name; int n; float pos[maxTaps], lvl[maxTaps]; };
     static const Pattern patterns[];
 
+    explicit EchoModule (bool classicEcho = true) : classic (classicEcho) {}
     std::vector<Preset> presets() const override;
-    juce::String typeName() const override { return "Echo"; }
-    int uiHeight() const override { return 340; }
+    juce::String typeName() const override { return classic ? "Echo" : "Echo Lab"; }
+    int uiHeight() const override { return classic ? 290 : 340; }
     std::vector<ParamSpec> specs() const override;
     void prepare (const juce::dsp::ProcessSpec&) override;
     void reset() override;
@@ -161,6 +164,8 @@ public:
 
 private:
     float timeBeatsOrMs (float t, bool sync, double bpm, int& divIndex) const;
+    float q (const juce::String& key, float fallback) const { auto it = raw.find (key); return it == raw.end() ? fallback : it->second->load(); }
+    bool classic;
     float loopProcess (float x, int c, const Style& st, float satGain);
     float allpass (float x, int c, int k, float g);
 
