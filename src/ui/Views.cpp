@@ -12,6 +12,8 @@ Panel panelFor (const String& t)
     if (t == "Pan")   return Panel::Black;
     if (t == "Filter" || t == "Dual Filter") return Panel::Grey;
     if (t == "Capacitor" || t == "Pressure" || t == "Point" || t == "Galactic" || t == "ToTape") return Panel::Petrol;
+    if (t == "Console Ch" || t == "Console Buss" || t == "Channel9" || t == "Buss Colors") return Panel::Grey;   // consoles: desk cream
+    if (t == "Ensemble" || t == "Vibrato" || t == "Melt" || t == "MatrixVerb" || t == "TapeDelay" || t == "Air") return Panel::Navy;   // fx
     return Panel::Black;
 }
 

@@ -50,10 +50,45 @@ einen Hilfetext im Display (Maus drüber).
 - **ToTape**: ganze Bandmaschine. INPUT = wie heiß aufs Band, SOFTEN = Höhen runden, HEAD B = Bass-Buckel des Tonkopfs,
   FLUTTER = Leiern, OUTPUT, DRY/WET. Presets: Clean Tape, Hot Tape, Worn Machine, Bass Bump.
 
+### Konsolen
+- **Console Ch / Console Buss** (Console7): ein Paar. So benutzt du es in Ableton:
+  1. Auf **jede** Spur ein Detec Rack mit *Console Ch* (am besten als letztes Gerät der Spur).
+  2. Den Ableton-Spurfader auf 0 dB lassen und stattdessen mit **FADER** im Console Ch mischen (0.772 = keine Pegeländerung).
+  3. Auf den **Master** genau ein Detec Rack mit *Console Buss* (als erstes Gerät auf dem Master).
+  Channel „kodiert“ jede Spur, Buss „dekodiert“ die Summe: die Spuren addieren sich wie auf einem analogen Pult
+  (mehr Tiefe, besserer Zusammenhalt). Eine Spur allein klingt fast unverändert, das ist Absicht.
+  Gruppen: Console Ch auf die Spuren in der Gruppe, Console Buss auf die Gruppe, und die Gruppe selbst bekommt wieder ein Console Ch.
+  Nicht mischen mit anderen Konsolen-Paaren auf denselben Spuren.
+- **Channel9**: Klang eines einzelnen Pult-Kanals, ohne Paar. CONSOLE wählt Neve (warm), API (punchy), SSL (straff),
+  Teac (lofi), Mackie (hell); DRIVE = wie stark. Auf einzelne Spuren oder Gruppen.
+- **Buss Colors**: Farbe eines Summen-Busses (Dark, Rock, Lush, Vibe, Holo, Punch, Steel, Tube). Für Gruppen und Master;
+  INPUT TRIM hoch = mehr Farbe, OUTPUT TRIM gleicht aus. Preset-Rack *CONSOLE STRIP* = Channel9 > Buss Colors > Air.
+
+### Distortion
+- **Tube2**: Röhrenstufe. TUBE = wie viel Röhre, INPUT = wie hart hinein.
+- **Mackity**: übersteuerter günstiger Mischpult-Kanal. IN TRIM = wie hart, OUT PAD = Pegel danach.
+- **Distortion**: fünf Clipper (Density fett, Drive klassisch, Spiral weich, Mojo laut/rund, Dyno spitz). INPUT ist der Drive-Knopf,
+  DRY/WET für Parallel-Verzerrung.
+- **Cabs**: Gitarren-/Bassboxen, gehört **hinter** eine Verzerrung. CAB TYPE, INTENSE, ROOM LOUD (Lautsprecher bricht auf),
+  CAB SIZE, OFF AXIS (Mikro von der Seite = dunkler). Preset-Rack *AMP IN A BOX* = Distortion > Cabs > MatrixVerb,
+  dort steuert die Lautstärke (FOLLOW) den Drive.
+
+### FX
+- **Ensemble**: mehrere Chorus-Stimmen wie eine String-Machine. RANGE = Breite, SPEED = Tempo.
+- **Vibrato**: Tonhöhen-Wobble. Mit DEPTH anfangen; FM DEPTH/FM SPEED machen es unregelmäßig (tape-artig);
+  INV/WET unter 1 mischt trocken dazu = Chorus/Flanger.
+- **Melt**: verschmierte, schmelzende Delay-Wolke. DEPTH = wie stark, RANGE = wie lang.
+- **MatrixVerb**: Digital-Hall. ROOM SIZE, FILTER, DAMPING, SPEED + VIBRATO (Schimmern), FLAVOR (glatt bis metallisch), DRY/WET.
+- **TapeDelay**: Band-Echo, Zeit frei (nicht synchron). REGEN = Wiederholungen, FREQ + RESO = Farbe und Singen der Echos, FLUTTER.
+- **Air**: Höhen-EQ bei 22k/15k/11k, Mitte = neutral. Q = Bandbreite.
+
+Wählbare Modi (Konsole, Farbe, Box, Mode) sind Tasten statt Knöpfe. Lange Erklärungen laufen im Display durch.
+
 ## Modulation (Rack und Patch)
 - 4 Quellen oben: **LFO** (Welle, synchron), **FOLLOW** (folgt der Lautstärke des Eingangs), **RANDOM** (neuer Wert pro Schritt),
   **STEPS** (8-Step-Muster). RATE = Tempo zur DAW, SHAPE = Wellenform, SMOOTH = gleitet zwischen Werten, UNI = nur nach oben statt um den Knopf herum.
 - Amber Buchse auf **jeden** Knopf ziehen = Mod-Kabel. Der Knopf bekommt einen amber Ring, der live zeigt, wohin die Mod ihn gerade schiebt.
+- Rack-Presets speichern Mod-Quellen und Mod-Kabel mit. Verschiebst du einen Slot, wandern seine Kabel mit.
 - Rechts unter MOD CABLES: Stärke (links der Mitte = umgekehrt) und X zum Löschen. Bis zu 16 Kabel, gespeichert mit dem Projekt.
 - Moduliert wird im Regelweg des Knopfs, also klingt ein halber Ausschlag auch bei Cutoff/Zeit nach „halb“.
 
@@ -69,8 +104,8 @@ So einfach wie möglich, ohne Kabelsalat:
 - 9 Presets: Chain, Split Bands, Parallel Echoes, Mod Storm, Feedback Garden, Tape Space, Punch and Glue, Glitch Loop, Singing Network.
 
 ## Presets
-Drive 14, Gate 16, Echo 28, Pan 12, Filter 22, Dual 16, Capacitor 5, Pressure 5, Point 4, Galactic 5, ToTape 4,
-dazu 16 Rack- und 9 Patch-Presets. `tests/Render.cpp` + `tests/make_sources.py` rendern jedes Preset als Hörbeispiel.
+Drive 14, Gate 16, Echo 28, Pan 12, Filter 22, Dual 16, dazu 3–6 Presets pro Airwindows-Modul (19 Module),
+23 Rack-Presets (ab Nr. 17 mit Airwindows und teils Mod-Kabeln) und 9 Patch-Presets. `tests/Render.cpp` + `tests/make_sources.py` rendern jedes Preset als Hörbeispiel.
 
 ## Rack
 - Pro Slot SER/PAR: PAR läuft parallel zum Slot darüber (gleicher Eingang, Ausgänge gemittelt, Laufzeiten ausgeglichen).

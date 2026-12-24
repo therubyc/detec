@@ -61,7 +61,17 @@ public:
     void moveSlot (int from, int to);   // message thread: moves a slot, the others shift
     juce::String chainText() const;     // e.g. "1 DRIVE > ( 2 GATE | 3 ECHO ) > 4 PAN"
 
-    struct RackPreset { const char* name; std::array<std::pair<const char*, const char*>, numSlots> slots; std::array<bool, numSlots> parallel {}; };   // {module id, preset name}, PAR flags
+    struct ModRoute { int src; const char* param; float amount; };   // mod source 0-3 > parameter id ("s2_filter_cutoff")
+    // mods per source: {type 0 LFO 1 Follow 2 Random 3 Steps, rate index (0 4/1 .. 4 1/4, 5 1/8, 6 1/16), shape}
+    using ModSetup = std::array<std::array<int, 3>, 4>;
+    struct RackPreset
+    {
+        const char* name;
+        std::array<std::pair<const char*, const char*>, numSlots> slots;   // {module id, preset name}
+        std::array<bool, numSlots> parallel {};
+        std::vector<ModRoute> routes {};
+        ModSetup mods { { { 0, 4, 0 }, { 1, 4, 0 }, { 2, 6, 0 }, { 3, 5, 0 } } };
+    };
     static const std::vector<RackPreset>& rackPresets();
     void applyRackPreset (int index);
     int currentRackPreset = -1;

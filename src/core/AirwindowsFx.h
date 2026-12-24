@@ -1339,4 +1339,4889 @@ struct AwToTape6
     }
 };
 
+// ---------------------------------------------------------------- Console7Channel
+struct AwConsole7Channel
+{
+    // parameters A: 0..1, declared below as in the original
+    double gainchase;
+    double chasespeed;
+    double biquadA[15];
+    uint32_t fpdL;
+    uint32_t fpdR;
+    float A;
+    void reset()
+    {
+        A = 0.772;
+        gainchase = -1.0;
+        chasespeed = 64.0;
+        for (int x = 0; x < 15; x++) {biquadA[x] = 0.0;}
+        fpdL = 1.0; while (fpdL < 16386) fpdL = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+        fpdR = 1.0; while (fpdR < 16386) fpdR = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+    }
+    void process (float* L, float* R, int sampleFrames, double sr)
+    {
+        (void) sr;
+
+    float* in1 = L;
+    float* in2 = R;
+    float* out1 = L;
+    float* out2 = R;
+
+	double inputgain = A*1.272019649514069;
+	//which is, in fact, the square root of 1.618033988749894848204586...
+	//this happens to give us a boost factor where the track continues to get louder even
+	//as it saturates and loses a bit of peak energy. Console7Channel channels go to 12! (.272,etc)
+	//Neutral gain through the whole system with a full scale sine ia 0.772 on the gain knob
+	if (gainchase != inputgain) chasespeed *= 2.0;
+	if (chasespeed > sampleFrames) chasespeed = sampleFrames;
+	if (gainchase < 0.0) gainchase = inputgain;
+	
+	biquadA[0] = 20000.0 / sr;
+    biquadA[1] = 1.618033988749894848204586;
+	
+	double K = tan(M_PI * biquadA[0]); //lowpass
+	double norm = 1.0 / (1.0 + K / biquadA[1] + K * K);
+	biquadA[2] = K * K * norm;
+	biquadA[3] = 2.0 * biquadA[2];
+	biquadA[4] = biquadA[2];
+	biquadA[5] = 2.0 * (K * K - 1.0) * norm;
+	biquadA[6] = (1.0 - K / biquadA[1] + K * K) * norm;
+		
+    while (--sampleFrames >= 0)
+    {
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
+		if (fabs(inputSampleL)<1.18e-23) inputSampleL = fpdL * 1.18e-17;
+		if (fabs(inputSampleR)<1.18e-23) inputSampleR = fpdR * 1.18e-17;
+		
+		double outSampleL = biquadA[2]*inputSampleL+biquadA[3]*biquadA[7]+biquadA[4]*biquadA[8]-biquadA[5]*biquadA[9]-biquadA[6]*biquadA[10];
+		biquadA[8] = biquadA[7]; biquadA[7] = inputSampleL; inputSampleL = outSampleL; biquadA[10] = biquadA[9]; biquadA[9] = inputSampleL; //DF1 left
+				
+		double outSampleR = biquadA[2]*inputSampleR+biquadA[3]*biquadA[11]+biquadA[4]*biquadA[12]-biquadA[5]*biquadA[13]-biquadA[6]*biquadA[14];
+		biquadA[12] = biquadA[11]; biquadA[11] = inputSampleR; inputSampleR = outSampleR; biquadA[14] = biquadA[13]; biquadA[13] = inputSampleR; //DF1 right
+				
+		chasespeed *= 0.9999; chasespeed -= 0.01; if (chasespeed < 64.0) chasespeed = 64.0;
+		//we have our chase speed compensated for recent fader activity
+		gainchase = (((gainchase*chasespeed)+inputgain)/(chasespeed+1.0));
+		//gainchase is chasing the target, as a simple multiply gain factor
+		if (1.0 != gainchase) {inputSampleL *= pow(gainchase,3); inputSampleR *= pow(gainchase,3);}
+		//this trim control cuts back extra hard because we will amplify after the distortion
+		//that will shift the distortion/antidistortion curve, in order to make faded settings
+		//slightly 'expanded' and fall back in the soundstage, subtly
+		
+		if (inputSampleL > 1.097) inputSampleL = 1.097;
+		if (inputSampleL < -1.097) inputSampleL = -1.097;
+		inputSampleL = ((sin(inputSampleL*fabs(inputSampleL))/((fabs(inputSampleL) == 0.0) ?1:fabs(inputSampleL)))*0.8)+(sin(inputSampleL)*0.2);
+		if (inputSampleR > 1.097) inputSampleR = 1.097;
+		if (inputSampleR < -1.097) inputSampleR = -1.097;
+		inputSampleR = ((sin(inputSampleR*fabs(inputSampleR))/((fabs(inputSampleR) == 0.0) ?1:fabs(inputSampleR)))*0.8)+(sin(inputSampleR)*0.2);
+		//this is a version of Spiral blended 80/20 with regular Density ConsoleChannel.
+		//It's blending between two different harmonics in the overtones of the algorithm
+				
+		if (1.0 != gainchase && 0.0 != gainchase) {inputSampleL /= gainchase; inputSampleR /= gainchase;}
+		//we re-amplify after the distortion relative to how much we cut back previously.
+		
+		
+		
+		*out1 = inputSampleL;
+		*out2 = inputSampleR;
+
+		*in1++;
+		*in2++;
+		*out1++;
+		*out2++;
+    }
+
+    }
+};
+
+// ---------------------------------------------------------------- Console7Buss
+struct AwConsole7Buss
+{
+    // parameters A: 0..1, declared below as in the original
+    double gainchase;
+    double chasespeed;
+    double biquadA[15];
+    double biquadB[15];
+    uint32_t fpdL;
+    uint32_t fpdR;
+    float A;
+    void reset()
+    {
+        A = 1.0;
+        gainchase = -1.0;
+        chasespeed = 64.0;
+        for (int x = 0; x < 15; x++) {biquadA[x] = 0.0; biquadB[x] = 0.0;}
+        fpdL = 1.0; while (fpdL < 16386) fpdL = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+        fpdR = 1.0; while (fpdR < 16386) fpdR = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+    }
+    void process (float* L, float* R, int sampleFrames, double sr)
+    {
+        (void) sr;
+
+    float* in1 = L;
+    float* in2 = R;
+    float* out1 = L;
+    float* out2 = R;
+
+	double inputgain = A * 1.03;
+	
+	if (gainchase != inputgain) chasespeed *= 2.0;
+	if (chasespeed > sampleFrames) chasespeed = sampleFrames;
+	if (gainchase < 0.0) gainchase = inputgain;
+	
+	biquadB[0] = biquadA[0] = 20000.0 / sr;
+    biquadA[1] = 0.618033988749894848204586;
+	biquadB[1] = 0.5;
+	
+	double K = tan(M_PI * biquadA[0]); //lowpass
+	double norm = 1.0 / (1.0 + K / biquadA[1] + K * K);
+	biquadA[2] = K * K * norm;
+	biquadA[3] = 2.0 * biquadA[2];
+	biquadA[4] = biquadA[2];
+	biquadA[5] = 2.0 * (K * K - 1.0) * norm;
+	biquadA[6] = (1.0 - K / biquadA[1] + K * K) * norm;
+	
+	K = tan(M_PI * biquadA[0]);
+	norm = 1.0 / (1.0 + K / biquadB[1] + K * K);
+	biquadB[2] = K * K * norm;
+	biquadB[3] = 2.0 * biquadB[2];
+	biquadB[4] = biquadB[2];
+	biquadB[5] = 2.0 * (K * K - 1.0) * norm;
+	biquadB[6] = (1.0 - K / biquadB[1] + K * K) * norm;	
+	
+    while (--sampleFrames >= 0)
+    {
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
+		if (fabs(inputSampleL)<1.18e-23) inputSampleL = fpdL * 1.18e-17;
+		if (fabs(inputSampleR)<1.18e-23) inputSampleR = fpdR * 1.18e-17;
+		
+		double outSampleL = biquadA[2]*inputSampleL+biquadA[3]*biquadA[7]+biquadA[4]*biquadA[8]-biquadA[5]*biquadA[9]-biquadA[6]*biquadA[10];
+		biquadA[8] = biquadA[7]; biquadA[7] = inputSampleL; inputSampleL = outSampleL; biquadA[10] = biquadA[9]; biquadA[9] = inputSampleL; //DF1 left
+		
+		double outSampleR = biquadA[2]*inputSampleR+biquadA[3]*biquadA[11]+biquadA[4]*biquadA[12]-biquadA[5]*biquadA[13]-biquadA[6]*biquadA[14];
+		biquadA[12] = biquadA[11]; biquadA[11] = inputSampleR; inputSampleR = outSampleR; biquadA[14] = biquadA[13]; biquadA[13] = inputSampleR; //DF1 right
+		
+		chasespeed *= 0.9999; chasespeed -= 0.01; if (chasespeed < 64.0) chasespeed = 64.0;
+		//we have our chase speed compensated for recent fader activity
+		gainchase = (((gainchase*chasespeed)+inputgain)/(chasespeed+1.0));
+		//gainchase is chasing the target, as a simple multiply gain factor
+		if (1.0 != gainchase) {inputSampleL *= sqrt(gainchase); inputSampleR *= sqrt(gainchase);}
+		//done with trim control
+		
+		if (inputSampleL > 1.0) inputSampleL = 1.0;
+		if (inputSampleL < -1.0) inputSampleL = -1.0;
+		inputSampleL = ((asin(inputSampleL*fabs(inputSampleL))/((fabs(inputSampleL) == 0.0) ?1:fabs(inputSampleL)))*0.618033988749894848204586)+(asin(inputSampleL)*0.381966011250105);
+		if (inputSampleR > 1.0) inputSampleR = 1.0;
+		if (inputSampleR < -1.0) inputSampleR = -1.0;
+		inputSampleR = ((asin(inputSampleR*fabs(inputSampleR))/((fabs(inputSampleR) == 0.0) ?1:fabs(inputSampleR)))*0.618033988749894848204586)+(asin(inputSampleR)*0.381966011250105);
+		//this is an asin version of Spiral blended with regular asin ConsoleBuss.
+		//It's blending between two different harmonics in the overtones of the algorithm
+		
+		outSampleL = biquadB[2]*inputSampleL+biquadB[3]*biquadB[7]+biquadB[4]*biquadB[8]-biquadB[5]*biquadB[9]-biquadB[6]*biquadB[10];
+		biquadB[8] = biquadB[7]; biquadB[7] = inputSampleL; inputSampleL = outSampleL; biquadB[10] = biquadB[9]; biquadB[9] = inputSampleL; //DF1 left
+		
+		outSampleR = biquadB[2]*inputSampleR+biquadB[3]*biquadB[11]+biquadB[4]*biquadB[12]-biquadB[5]*biquadB[13]-biquadB[6]*biquadB[14];
+		biquadB[12] = biquadB[11]; biquadB[11] = inputSampleR; inputSampleR = outSampleR; biquadB[14] = biquadB[13]; biquadB[13] = inputSampleR; //DF1 right
+				
+		if (1.0 != gainchase) {inputSampleL *= sqrt(gainchase); inputSampleR *= sqrt(gainchase);}
+		//we re-amplify after the distortion relative to how much we cut back previously.
+		
+		
+		
+		*out1 = inputSampleL;
+		*out2 = inputSampleR;
+
+		*in1++;
+		*in2++;
+		*out1++;
+		*out2++;
+    }
+
+    }
+};
+
+// ---------------------------------------------------------------- Channel9
+struct AwChannel9
+{
+    // parameters A, B, C: 0..1, declared below as in the original
+    uint32_t fpdL;
+    uint32_t fpdR;
+    double iirSampleLA;
+    double iirSampleRA;
+    double iirSampleLB;
+    double iirSampleRB;
+    double lastSampleAL;
+    double lastSampleBL;
+    double lastSampleCL;
+    double lastSampleAR;
+    double lastSampleBR;
+    double lastSampleCR;
+    double biquadA[15];
+    double biquadB[15];
+    double iirAmount;
+    double threshold;
+    double cutoff;
+    bool flip;
+    float A;
+    float B;
+    float C;
+    void reset()
+    {
+        A = 0.0;
+        B = 0.0;
+        C = 1.0;
+        for (int x = 0; x < 15; x++) {biquadA[x] = 0.0; biquadB[x] = 0.0;}
+        iirSampleLA = 0.0;
+        iirSampleRA = 0.0;
+        iirSampleLB = 0.0;
+        iirSampleRB = 0.0;
+        lastSampleAL = lastSampleBL = lastSampleCL = 0.0;
+        lastSampleAR = lastSampleBR = lastSampleCR = 0.0;
+        flip = false;
+        iirAmount = 0.005832;
+        threshold = 0.33362176;
+        cutoff = 28811.0;
+        fpdL = 1.0; while (fpdL < 16386) fpdL = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+        fpdR = 1.0; while (fpdR < 16386) fpdR = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+    }
+    void process (float* L, float* R, int sampleFrames, double sr)
+    {
+        (void) sr;
+
+    float* in1 = L;
+    float* in2 = R;
+    float* out1 = L;
+    float* out2 = R;
+
+	double overallscale = 1.0;
+	overallscale /= 44100.0;
+	overallscale *= sr;	
+	double localiirAmount = iirAmount / overallscale;
+	double localthreshold = threshold; //we've learned not to try and adjust threshold for sample rate
+	double density = B*2.0; //0-2
+	double phattity = density - 1.0;
+	if (density > 1.0) density = 1.0; //max out at full wet for Spiral aspect
+	if (phattity < 0.0) phattity = 0.0; //
+	double nonLin = 5.0-density; //number is smaller for more intense, larger for more subtle
+	biquadB[0] = biquadA[0] = cutoff / sr;
+    biquadA[1] = 1.618033988749894848204586;
+	biquadB[1] = 0.618033988749894848204586;
+	
+	double K = tan(M_PI * biquadA[0]); //lowpass
+	double norm = 1.0 / (1.0 + K / biquadA[1] + K * K);
+	biquadA[2] = K * K * norm;
+	biquadA[3] = 2.0 * biquadA[2];
+	biquadA[4] = biquadA[2];
+	biquadA[5] = 2.0 * (K * K - 1.0) * norm;
+	biquadA[6] = (1.0 - K / biquadA[1] + K * K) * norm;
+	
+	K = tan(M_PI * biquadA[0]);
+	norm = 1.0 / (1.0 + K / biquadB[1] + K * K);
+	biquadB[2] = K * K * norm;
+	biquadB[3] = 2.0 * biquadB[2];
+	biquadB[4] = biquadB[2];
+	biquadB[5] = 2.0 * (K * K - 1.0) * norm;
+	biquadB[6] = (1.0 - K / biquadB[1] + K * K) * norm;
+		
+    while (--sampleFrames >= 0)
+    {
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
+		if (fabs(inputSampleL)<1.18e-23) inputSampleL = fpdL * 1.18e-17;
+		if (fabs(inputSampleR)<1.18e-23) inputSampleR = fpdR * 1.18e-17;
+		double tempSample;
+		
+		if (biquadA[0] < 0.49999) {
+			tempSample = biquadA[2]*inputSampleL+biquadA[3]*biquadA[7]+biquadA[4]*biquadA[8]-biquadA[5]*biquadA[9]-biquadA[6]*biquadA[10];
+			biquadA[8] = biquadA[7]; biquadA[7] = inputSampleL; if (fabs(tempSample)<1.18e-37) tempSample = 0.0; inputSampleL = tempSample;
+			biquadA[10] = biquadA[9]; biquadA[9] = inputSampleL; //DF1 left
+			tempSample = biquadA[2]*inputSampleR+biquadA[3]*biquadA[11]+biquadA[4]*biquadA[12]-biquadA[5]*biquadA[13]-biquadA[6]*biquadA[14];
+			biquadA[12] = biquadA[11]; biquadA[11] = inputSampleR; if (fabs(tempSample)<1.18e-37) tempSample = 0.0; inputSampleR = tempSample;
+			biquadA[14] = biquadA[13]; biquadA[13] = inputSampleR; //DF1 right
+		}		
+		
+		double dielectricScaleL = fabs(2.0-((inputSampleL+nonLin)/nonLin));
+		double dielectricScaleR = fabs(2.0-((inputSampleR+nonLin)/nonLin));
+		
+		if (flip)
+		{
+			if (fabs(iirSampleLA)<1.18e-37) iirSampleLA = 0.0; 
+			iirSampleLA = (iirSampleLA * (1.0 - (localiirAmount * dielectricScaleL))) + (inputSampleL * localiirAmount * dielectricScaleL);
+			inputSampleL = inputSampleL - iirSampleLA;
+			if (fabs(iirSampleRA)<1.18e-37) iirSampleRA = 0.0; 
+			iirSampleRA = (iirSampleRA * (1.0 - (localiirAmount * dielectricScaleR))) + (inputSampleR * localiirAmount * dielectricScaleR);
+			inputSampleR = inputSampleR - iirSampleRA;
+		}
+		else
+		{
+			if (fabs(iirSampleLB)<1.18e-37) iirSampleLB = 0.0; 
+			iirSampleLB = (iirSampleLB * (1.0 - (localiirAmount * dielectricScaleL))) + (inputSampleL * localiirAmount * dielectricScaleL);
+			inputSampleL = inputSampleL - iirSampleLB;
+			if (fabs(iirSampleRB)<1.18e-37) iirSampleRB = 0.0; 
+			iirSampleRB = (iirSampleRB * (1.0 - (localiirAmount * dielectricScaleR))) + (inputSampleR * localiirAmount * dielectricScaleR);
+			inputSampleR = inputSampleR - iirSampleRB;
+		}
+		//highpass section
+		double drySampleL = inputSampleL;
+		double drySampleR = inputSampleR;
+		
+		if (inputSampleL > 1.0) inputSampleL = 1.0;
+		if (inputSampleL < -1.0) inputSampleL = -1.0;
+		double phatSampleL = sin(inputSampleL * 1.57079633);
+		inputSampleL *= 1.2533141373155;
+		//clip to 1.2533141373155 to reach maximum output, or 1.57079633 for pure sine 'phat' version
+		
+		double distSampleL = sin(inputSampleL * fabs(inputSampleL)) / ((fabs(inputSampleL) == 0.0) ?1:fabs(inputSampleL));
+		
+		inputSampleL = distSampleL; //purest form is full Spiral
+		if (density < 1.0) inputSampleL = (drySampleL*(1-density))+(distSampleL*density); //fade Spiral aspect
+		if (phattity > 0.0) inputSampleL = (inputSampleL*(1-phattity))+(phatSampleL*phattity); //apply original Density on top
+		
+		if (inputSampleR > 1.0) inputSampleR = 1.0;
+		if (inputSampleR < -1.0) inputSampleR = -1.0;
+		double phatSampleR = sin(inputSampleR * 1.57079633);
+		inputSampleR *= 1.2533141373155;
+		//clip to 1.2533141373155 to reach maximum output, or 1.57079633 for pure sine 'phat' version
+		
+		double distSampleR = sin(inputSampleR * fabs(inputSampleR)) / ((fabs(inputSampleR) == 0.0) ?1:fabs(inputSampleR));
+		
+		inputSampleR = distSampleR; //purest form is full Spiral
+		if (density < 1.0) inputSampleR = (drySampleR*(1-density))+(distSampleR*density); //fade Spiral aspect
+		if (phattity > 0.0) inputSampleR = (inputSampleR*(1-phattity))+(phatSampleR*phattity); //apply original Density on top
+		
+		//begin L
+		double clamp = (lastSampleBL - lastSampleCL) * 0.381966011250105;
+		clamp -= (lastSampleAL - lastSampleBL) * 0.6180339887498948482045;
+		clamp += inputSampleL - lastSampleAL; //regular slew clamping added
+		
+		lastSampleCL = lastSampleBL;
+		lastSampleBL = lastSampleAL;
+		lastSampleAL = inputSampleL; //now our output relates off lastSampleB
+		
+		if (clamp > localthreshold)
+			inputSampleL = lastSampleBL + localthreshold;
+		if (-clamp > localthreshold)
+			inputSampleL = lastSampleBL - localthreshold;
+		
+		lastSampleAL = (lastSampleAL*0.381966011250105)+(inputSampleL*0.6180339887498948482045); //split the difference between raw and smoothed for buffer
+		//end L
+		
+		//begin R
+		clamp = (lastSampleBR - lastSampleCR) * 0.381966011250105;
+		clamp -= (lastSampleAR - lastSampleBR) * 0.6180339887498948482045;
+		clamp += inputSampleR - lastSampleAR; //regular slew clamping added
+		
+		lastSampleCR = lastSampleBR;
+		lastSampleBR = lastSampleAR;
+		lastSampleAR = inputSampleR; //now our output relates off lastSampleB
+		
+		if (clamp > localthreshold)
+			inputSampleR = lastSampleBR + localthreshold;
+		if (-clamp > localthreshold)
+			inputSampleR = lastSampleBR - localthreshold;
+		
+		lastSampleAR = (lastSampleAR*0.381966011250105)+(inputSampleR*0.6180339887498948482045); //split the difference between raw and smoothed for buffer
+		//end R
+		
+		flip = !flip;
+		
+		if (C < 1.0) {
+			inputSampleL *= C;
+			inputSampleR *= C;
+		}
+		
+		if (biquadB[0] < 0.49999) {
+			tempSample = biquadB[2]*inputSampleL+biquadB[3]*biquadB[7]+biquadB[4]*biquadB[8]-biquadB[5]*biquadB[9]-biquadB[6]*biquadB[10];
+			biquadB[8] = biquadB[7]; biquadB[7] = inputSampleL; if (fabs(tempSample)<1.18e-37) tempSample = 0.0; inputSampleL = tempSample;
+			biquadB[10] = biquadB[9]; biquadB[9] = inputSampleL; //DF1 left
+			tempSample = biquadB[2]*inputSampleR+biquadB[3]*biquadB[11]+biquadB[4]*biquadB[12]-biquadB[5]*biquadB[13]-biquadB[6]*biquadB[14];
+			biquadB[12] = biquadB[11]; biquadB[11] = inputSampleR; if (fabs(tempSample)<1.18e-37) tempSample = 0.0; inputSampleR = tempSample;
+			biquadB[14] = biquadB[13]; biquadB[13] = inputSampleR; //DF1 right
+		}		
+		
+		
+		
+		*out1 = inputSampleL;
+		*out2 = inputSampleR;
+
+		*in1++;
+		*in2++;
+		*out1++;
+		*out2++;
+    }
+
+    }
+};
+
+// ---------------------------------------------------------------- BussColors4
+struct AwBussColors4
+{
+    // parameters A, B, C, D: 0..1, declared below as in the original
+    double bL[175];
+    double bR[175];
+    double dL[100];
+    double dR[100];
+    int c[35];
+    double g[9];
+    double outg[9];
+    double controlL;
+    double controlR;
+    double slowdynL;
+    double slowdynR;
+    int gcount;
+    uint32_t fpdL;
+    uint32_t fpdR;
+    float A;
+    float B;
+    float C;
+    float D;
+    void reset()
+    {
+        A = 0.0;
+        B = 0.5;
+        C = 0.5;
+        D = 1.0;
+        for (int count = 0; count < 174; count++) {bL[count] = 0; bR[count] = 0;}
+        for (int count = 0; count < 99; count++) {dL[count] = 0; dR[count] = 0;}
+        for (int count = 0; count < 34; count++) c[count] = count;
+        g[1] = pow(10.0, -5.2 / 14.0);
+        g[2] = pow(10.0, -6.2 / 14.0);
+        g[3] = pow(10.0, -2.9 / 14.0);
+        g[4] = pow(10.0, -1.1 / 14.0);
+        g[5] = pow(10.0, -5.1 / 14.0);
+        g[6] = pow(10.0, -3.6 / 14.0);
+        g[7] = pow(10.0, -2.3 / 14.0);
+        g[8] = pow(10.0, -2.9 / 14.0);
+        outg[1] = pow(10.0, -0.3 / 14.0);
+        outg[2] = pow(10.0, 0.5 / 14.0);
+        outg[3] = pow(10.0, -0.7 / 14.0);
+        outg[4] = pow(10.0, -0.6 / 14.0);
+        outg[5] = pow(10.0, -0.2 / 14.0);
+        outg[6] = pow(10.0, 0.3 / 14.0);
+        outg[7] = pow(10.0, 0.1 / 14.0);
+        outg[8] = pow(10.0, 0.9 / 14.0);
+        controlL = 0;
+        controlR = 0;
+        slowdynL = 0;
+        slowdynR = 0;
+        gcount = 0;
+        fpdL = 1.0; while (fpdL < 16386) fpdL = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+        fpdR = 1.0; while (fpdR < 16386) fpdR = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+    }
+    void process (float* L, float* R, int sampleFrames, double sr)
+    {
+        (void) sr;
+
+    float* in1 = L;
+    float* in2 = R;
+    float* out1 = L;
+    float* out2 = R;
+
+	double overallscale = 1.0;
+	overallscale /= 44100.0;
+	overallscale *= sr;
+	if (overallscale < 1.0) overallscale = 1.0;
+	if (overallscale > 4.5) overallscale = 4.5;
+	const int maxConvolutionBufferSize = (int)(34.0 * overallscale); //we won't use more of the buffer than we have to
+	for (int count = 0; count < 34; count++) c[count] = (int)(count * overallscale); //assign conv taps
+	double drySampleL;
+	double drySampleR;
+	double applyconvL;
+	double applyconvR;
+	int offsetA = 3;
+	double dynamicconvL = 3.0;
+	double dynamicconvR = 3.0;
+	double gain = 0.436;
+	double outgain = 1.0;
+	double bridgerectifier;	
+
+	double inputSampleL;
+	double inputSampleR;
+	
+	int console = (int)( A * 7.999 )+1; //the AU used a 1-8 index, will just keep it
+	switch (console)
+	{
+		case 1: offsetA = 4; gain = g[1]; outgain = outg[1]; break; //Dark (Focusrite)
+		case 2: offsetA = 3; gain = g[2]; outgain = outg[2]; break; //Rock (SSL)
+		case 3: offsetA = 5; gain = g[3]; outgain = outg[3]; break; //Lush (Neve)
+		case 4: offsetA = 8; gain = g[4]; outgain = outg[4]; break; //Vibe (Elation)
+		case 5: offsetA = 5; gain = g[5]; outgain = outg[5]; break; //Holo (Precision 8)
+		case 6: offsetA = 7; gain = g[6]; outgain = outg[6]; break; //Punch (API)
+		case 7: offsetA = 7; gain = g[7]; outgain = outg[7]; break; //Steel (Calibre)
+		case 8: offsetA = 6; gain = g[8]; outgain = outg[8]; break; //Tube (Manley)
+	}
+	offsetA = (int)(offsetA * overallscale); //we extend the sag buffer too, at high sample rates
+	if (offsetA < 3) offsetA = 3; //are we getting divides by zero?
+	gain *= pow(10.0,((B * 36.0)-18.0)/14.0); //add adjustment factor
+	outgain *= pow(10.0,(((C * 36.0)-18.0)+3.3)/14.0); //add adjustment factor
+	double wet = D;
+	//removed extra dry variable
+	
+    while (--sampleFrames >= 0)
+    {
+		inputSampleL = *in1;
+		inputSampleR = *in2;
+		if (fabs(inputSampleL)<1.18e-23) inputSampleL = fpdL * 1.18e-17;
+		if (fabs(inputSampleR)<1.18e-23) inputSampleR = fpdR * 1.18e-17;
+		drySampleL = inputSampleL;
+		drySampleR = inputSampleR;
+
+		if (gain != 1.0) {
+			inputSampleL *= gain;
+			inputSampleR *= gain;
+		}
+		
+		
+		bridgerectifier = fabs(inputSampleL);
+		slowdynL *= 0.999;
+		slowdynL += bridgerectifier;
+		if (slowdynL > 1.5) {slowdynL = 1.5;}
+		//before the iron bar- fry console for crazy behavior
+		dynamicconvL = 2.5 + slowdynL;
+		
+		if (bridgerectifier > 1.57079633) bridgerectifier = 1.0;
+		else bridgerectifier = sin(bridgerectifier);
+		if (inputSampleL > 0) inputSampleL = bridgerectifier;
+		else inputSampleL = -bridgerectifier;
+		//end pre saturation stage L
+
+		bridgerectifier = fabs(inputSampleR);
+		slowdynR *= 0.999;
+		slowdynR += bridgerectifier;
+		if (slowdynR > 1.5) {slowdynR = 1.5;}
+		//before the iron bar- fry console for crazy behavior
+		dynamicconvR = 2.5 + slowdynR;
+		
+		if (bridgerectifier > 1.57079633) bridgerectifier = 1.0;
+		else bridgerectifier = sin(bridgerectifier);
+		if (inputSampleR > 0) inputSampleR = bridgerectifier;
+		else inputSampleR = -bridgerectifier;
+		//end pre saturation stage R
+		
+		if (gcount < 0 || gcount > 44) gcount = 44;
+		
+		dL[gcount+44] = dL[gcount] = fabs(inputSampleL);
+		controlL += (dL[gcount] / offsetA);
+		controlL -= (dL[gcount+offsetA] / offsetA);
+		controlL -= 0.000001;				
+		if (controlL < 0) controlL = 0;
+		if (controlL > 100) controlL = 100;
+		applyconvL = (controlL / offsetA) * dynamicconvL;
+		//now we have a 'sag' style average to apply to the conv, L
+
+		dR[gcount+44] = dR[gcount] = fabs(inputSampleR);
+		controlR += (dR[gcount] / offsetA);
+		controlR -= (dR[gcount+offsetA] / offsetA);
+		controlR -= 0.000001;				
+		if (controlR < 0) controlR = 0;
+		if (controlR > 100) controlR = 100;
+		applyconvR = (controlR / offsetA) * dynamicconvR;
+		//now we have a 'sag' style average to apply to the conv, R
+		
+		gcount--;
+		
+		//now the convolution
+		for (int count = maxConvolutionBufferSize; count > 0; --count) {bL[count] = bL[count-1];} //was 173
+		//we're only doing assigns, and it saves us an add inside the convolution calculation
+		//therefore, we'll just assign everything one step along and have our buffer that way.
+		bL[0] = inputSampleL;
+		
+		for (int count = maxConvolutionBufferSize; count > 0; --count) {bR[count] = bR[count-1];} //was 173
+		//we're only doing assigns, and it saves us an add inside the convolution calculation
+		//therefore, we'll just assign everything one step along and have our buffer that way.
+		bR[0] = inputSampleR;
+		//The reason these are separate is, since it's just a big assign-fest, it's possible compilers can
+		//come up with a clever way to do it. Interleaving the samples might make it enough more complicated
+		//that the compiler wouldn't know to do 'em in batches or whatever. Just a thought, profiling would
+		//be the correct way to find out this (or indeed, whether doing another add insode the convolutions would
+		//be the best bet,
+		
+		//The convolutions!
+		
+		switch (console)
+		{
+			case 1:
+				//begin Cider (Focusrite) MCI
+				inputSampleL += (bL[c[1]] * (0.61283288942201319  + (0.00024011410669522*applyconvL)));
+				inputSampleL -= (bL[c[2]] * (0.24036380659761222  - (0.00020789518206241*applyconvL)));
+				inputSampleL += (bL[c[3]] * (0.09104669761717916  + (0.00012829642741548*applyconvL)));
+				inputSampleL -= (bL[c[4]] * (0.02378290768554025  - (0.00017673646470440*applyconvL)));
+				inputSampleL -= (bL[c[5]] * (0.02832818490275965  - (0.00013536187747384*applyconvL)));
+				inputSampleL += (bL[c[6]] * (0.03268797679215937  + (0.00015035126653359*applyconvL)));
+				inputSampleL -= (bL[c[7]] * (0.04024464202655586  - (0.00015034923056735*applyconvL)));
+				inputSampleL += (bL[c[8]] * (0.01864890074318696  + (0.00014513281680642*applyconvL)));
+				inputSampleL -= (bL[c[9]] * (0.01632731954100322  - (0.00015509089075614*applyconvL)));
+				inputSampleL -= (bL[c[10]] * (0.00318907090555589  - (0.00014784812076550*applyconvL)));
+				inputSampleL -= (bL[c[11]] * (0.00208573465221869  - (0.00015350520779465*applyconvL)));
+				inputSampleL -= (bL[c[12]] * (0.00907033901519614  - (0.00015442964157250*applyconvL)));
+				inputSampleL -= (bL[c[13]] * (0.00199458794148013  - (0.00015595640046297*applyconvL)));
+				inputSampleL -= (bL[c[14]] * (0.00705979153201755  - (0.00015730069418051*applyconvL)));
+				inputSampleL -= (bL[c[15]] * (0.00429488975412722  - (0.00015743697943505*applyconvL)));
+				inputSampleL -= (bL[c[16]] * (0.00497724878704936  - (0.00016014760011861*applyconvL)));
+				inputSampleL -= (bL[c[17]] * (0.00506059305562353  - (0.00016194824072466*applyconvL)));
+				inputSampleL -= (bL[c[18]] * (0.00483432223285621  - (0.00016329050124225*applyconvL)));
+				inputSampleL -= (bL[c[19]] * (0.00495100420886005  - (0.00016297509798749*applyconvL)));
+				inputSampleL -= (bL[c[20]] * (0.00489319520555115  - (0.00016472839684661*applyconvL)));
+				inputSampleL -= (bL[c[21]] * (0.00489177657970308  - (0.00016791875866630*applyconvL)));
+				inputSampleL -= (bL[c[22]] * (0.00487900894707044  - (0.00016755993898534*applyconvL)));
+				inputSampleL -= (bL[c[23]] * (0.00486234009335561  - (0.00016968157345446*applyconvL)));
+				inputSampleL -= (bL[c[24]] * (0.00485737490288736  - (0.00017180713324431*applyconvL)));
+				inputSampleL -= (bL[c[25]] * (0.00484106070563455  - (0.00017251073661092*applyconvL)));
+				inputSampleL -= (bL[c[26]] * (0.00483219429408410  - (0.00017321683790891*applyconvL)));
+				inputSampleL -= (bL[c[27]] * (0.00482013597437550  - (0.00017392186866488*applyconvL)));
+				inputSampleL -= (bL[c[28]] * (0.00480949628051497  - (0.00017569098775602*applyconvL)));
+				inputSampleL -= (bL[c[29]] * (0.00479992055604049  - (0.00017746046369449*applyconvL)));
+				inputSampleL -= (bL[c[30]] * (0.00478750757986987  - (0.00017745630047554*applyconvL)));
+				inputSampleL -= (bL[c[31]] * (0.00477828651185740  - (0.00017958043287604*applyconvL)));
+				inputSampleL -= (bL[c[32]] * (0.00476906544384494  - (0.00018170456527653*applyconvL)));
+				inputSampleL -= (bL[c[33]] * (0.00475700712413634  - (0.00018099144598088*applyconvL)));
+				//end Cider (Focusrite) MCI
+				break;
+			case 2:
+				//begin Rock (SSL) conv
+				inputSampleL += (bL[c[1]] * (0.67887916185274055  + (0.00068787552301086*applyconvL)));
+				inputSampleL -= (bL[c[2]] * (0.25671050678827934  + (0.00017691749454490*applyconvL)));
+				inputSampleL += (bL[c[3]] * (0.15135839896615280  + (0.00007481480365043*applyconvL)));
+				inputSampleL -= (bL[c[4]] * (0.11813512969090802  + (0.00005191138121359*applyconvL)));
+				inputSampleL += (bL[c[5]] * (0.08329104347166429  + (0.00001871054659794*applyconvL)));
+				inputSampleL -= (bL[c[6]] * (0.07663817456103936  + (0.00002751359071705*applyconvL)));
+				inputSampleL += (bL[c[7]] * (0.05477586152148759  + (0.00000744843212679*applyconvL)));
+				inputSampleL -= (bL[c[8]] * (0.05547314737187786  + (0.00001025289931145*applyconvL)));
+				inputSampleL += (bL[c[9]] * (0.03822948356540711  - (0.00000249791561457*applyconvL)));
+				inputSampleL -= (bL[c[10]] * (0.04199383340841713  - (0.00000067328840674*applyconvL)));
+				inputSampleL += (bL[c[11]] * (0.02695796542339694  - (0.00000796704606548*applyconvL)));
+				inputSampleL -= (bL[c[12]] * (0.03228715059431878  - (0.00000579711816722*applyconvL)));
+				inputSampleL += (bL[c[13]] * (0.01846929689819187  - (0.00000984017804950*applyconvL)));
+				inputSampleL -= (bL[c[14]] * (0.02528050435045951  - (0.00000701189792484*applyconvL)));
+				inputSampleL += (bL[c[15]] * (0.01207844846859765  - (0.00001522630289356*applyconvL)));
+				inputSampleL -= (bL[c[16]] * (0.01894464378378515  - (0.00001205456372080*applyconvL)));
+				inputSampleL += (bL[c[17]] * (0.00667804407593324  - (0.00001343604283817*applyconvL)));
+				inputSampleL -= (bL[c[18]] * (0.01408418045473130  - (0.00001246443581504*applyconvL)));
+				inputSampleL += (bL[c[19]] * (0.00228696509481569  - (0.00001506764046927*applyconvL)));
+				inputSampleL -= (bL[c[20]] * (0.01006277891348454  - (0.00000970723079112*applyconvL)));
+				inputSampleL -= (bL[c[21]] * (0.00132368373546377  + (0.00001188847238761*applyconvL)));
+				inputSampleL -= (bL[c[22]] * (0.00676615715578373  - (0.00001209129844861*applyconvL)));
+				inputSampleL -= (bL[c[23]] * (0.00426288438418556  + (0.00001286836943559*applyconvL)));
+				inputSampleL -= (bL[c[24]] * (0.00408897698639688  - (0.00001102542567911*applyconvL)));
+				inputSampleL -= (bL[c[25]] * (0.00662040619382751  + (0.00001206328529063*applyconvL)));
+				inputSampleL -= (bL[c[26]] * (0.00196101294183599  - (0.00000950703614981*applyconvL)));
+				inputSampleL -= (bL[c[27]] * (0.00845620581010342  + (0.00001279970295678*applyconvL)));
+				inputSampleL -= (bL[c[28]] * (0.00032595215043616  - (0.00000920518241371*applyconvL)));
+				inputSampleL -= (bL[c[29]] * (0.00982957737435458  + (0.00001177745362317*applyconvL)));
+				inputSampleL += (bL[c[30]] * (0.00086920573760513  + (0.00000913758382404*applyconvL)));
+				inputSampleL -= (bL[c[31]] * (0.01079020871452061  + (0.00000900750153697*applyconvL)));
+				inputSampleL += (bL[c[32]] * (0.00167613606334460  + (0.00000732769151038*applyconvL)));
+				inputSampleL -= (bL[c[33]] * (0.01138050011044332  + (0.00000946908207442*applyconvL)));
+				//end Rock (SSL) conv
+				break;
+			case 3:
+				//begin Lush (Neve) conv
+				inputSampleL += (bL[c[1]] * (0.20641602693167951  - (0.00078952185394898*applyconvL)));
+				inputSampleL -= (bL[c[2]] * (0.07601816702459827  + (0.00022786334179951*applyconvL)));
+				inputSampleL += (bL[c[3]] * (0.03929765560019285  - (0.00054517993246352*applyconvL)));
+				inputSampleL += (bL[c[4]] * (0.00298333157711103  - (0.00033083756545638*applyconvL)));
+				inputSampleL -= (bL[c[5]] * (0.00724006282304610  + (0.00045483683460812*applyconvL)));
+				inputSampleL += (bL[c[6]] * (0.03073108963506036  - (0.00038190060537423*applyconvL)));
+				inputSampleL -= (bL[c[7]] * (0.02332434692533051  + (0.00040347288688932*applyconvL)));
+				inputSampleL += (bL[c[8]] * (0.03792606869061214  - (0.00039673687335892*applyconvL)));
+				inputSampleL -= (bL[c[9]] * (0.02437059376675688  + (0.00037221210539535*applyconvL)));
+				inputSampleL += (bL[c[10]] * (0.03416764311979521  - (0.00040314850796953*applyconvL)));
+				inputSampleL -= (bL[c[11]] * (0.01761669868102127  + (0.00035989484330131*applyconvL)));
+				inputSampleL += (bL[c[12]] * (0.02538237753523052  - (0.00040149119125394*applyconvL)));
+				inputSampleL -= (bL[c[13]] * (0.00770737340728377  + (0.00035462118723555*applyconvL)));
+				inputSampleL += (bL[c[14]] * (0.01580706228482803  - (0.00037563141307594*applyconvL)));
+				inputSampleL += (bL[c[15]] * (0.00055119240005586  - (0.00035409299268971*applyconvL)));
+				inputSampleL += (bL[c[16]] * (0.00818552143438768  - (0.00036507661042180*applyconvL)));
+				inputSampleL += (bL[c[17]] * (0.00661842703548304  - (0.00034550528559056*applyconvL)));
+				inputSampleL += (bL[c[18]] * (0.00362447476272098  - (0.00035553012761240*applyconvL)));
+				inputSampleL += (bL[c[19]] * (0.00957098027225745  - (0.00034091691045338*applyconvL)));
+				inputSampleL += (bL[c[20]] * (0.00193621774016660  - (0.00034554529131668*applyconvL)));
+				inputSampleL += (bL[c[21]] * (0.01005433027357935  - (0.00033878223153845*applyconvL)));
+				inputSampleL += (bL[c[22]] * (0.00221712428802004  - (0.00033481410137711*applyconvL)));
+				inputSampleL += (bL[c[23]] * (0.00911255639207995  - (0.00033263425232666*applyconvL)));
+				inputSampleL += (bL[c[24]] * (0.00339667169034909  - (0.00032634428038430*applyconvL)));
+				inputSampleL += (bL[c[25]] * (0.00774096948249924  - (0.00032599868802996*applyconvL)));
+				inputSampleL += (bL[c[26]] * (0.00463907626773794  - (0.00032131993173361*applyconvL)));
+				inputSampleL += (bL[c[27]] * (0.00658222997260378  - (0.00032014977430211*applyconvL)));
+				inputSampleL += (bL[c[28]] * (0.00550347079924993  - (0.00031557153256653*applyconvL)));
+				inputSampleL += (bL[c[29]] * (0.00588754981375325  - (0.00032041307242303*applyconvL)));
+				inputSampleL += (bL[c[30]] * (0.00590293898419892  - (0.00030457857428714*applyconvL)));
+				inputSampleL += (bL[c[31]] * (0.00558952010441800  - (0.00030448053548086*applyconvL)));
+				inputSampleL += (bL[c[32]] * (0.00598183557634295  - (0.00030715064323181*applyconvL)));
+				inputSampleL += (bL[c[33]] * (0.00555223929714115  - (0.00030319367948553*applyconvL)));
+				//end Lush (Neve) conv
+				break;
+			case 4:
+				//begin Elation (LA2A) vibe
+				inputSampleL -= (bL[c[1]] * (0.25867935358656502  - (0.00045755657070112*applyconvL)));
+				inputSampleL += (bL[c[2]] * (0.11509367290253694  - (0.00017494270657228*applyconvL)));
+				inputSampleL -= (bL[c[3]] * (0.06709853575891785  - (0.00058913102597723*applyconvL)));
+				inputSampleL += (bL[c[4]] * (0.01871006356851681  - (0.00003387358004645*applyconvL)));
+				inputSampleL -= (bL[c[5]] * (0.00794797957360465  - (0.00044224784691203*applyconvL)));
+				inputSampleL -= (bL[c[6]] * (0.01956921817394220  - (0.00006718936750076*applyconvL)));
+				inputSampleL += (bL[c[7]] * (0.01682120257195205  + (0.00032857446292230*applyconvL)));
+				inputSampleL -= (bL[c[8]] * (0.03401069039824205  - (0.00013634182872897*applyconvL)));
+				inputSampleL += (bL[c[9]] * (0.02369950268232634  + (0.00023112685751657*applyconvL)));
+				inputSampleL -= (bL[c[10]] * (0.03477071178117132  - (0.00018029792231600*applyconvL)));
+				inputSampleL += (bL[c[11]] * (0.02024369717958201  + (0.00017337813374202*applyconvL)));
+				inputSampleL -= (bL[c[12]] * (0.02819087729102172  - (0.00021438538665420*applyconvL)));
+				inputSampleL += (bL[c[13]] * (0.01147946743141303  + (0.00014424066034649*applyconvL)));
+				inputSampleL -= (bL[c[14]] * (0.01894777011468867  - (0.00021549146262408*applyconvL)));
+				inputSampleL += (bL[c[15]] * (0.00301370330346873  + (0.00013527460148394*applyconvL)));
+				inputSampleL -= (bL[c[16]] * (0.01067147835815486  - (0.00020960689910868*applyconvL)));
+				inputSampleL -= (bL[c[17]] * (0.00402715397506384  - (0.00014421582712470*applyconvL)));
+				inputSampleL -= (bL[c[18]] * (0.00502221703392005  - (0.00019805767015024*applyconvL)));
+				inputSampleL -= (bL[c[19]] * (0.00808788533308497  - (0.00016095444141931*applyconvL)));
+				inputSampleL -= (bL[c[20]] * (0.00232696588842683  - (0.00018384470981829*applyconvL)));
+				inputSampleL -= (bL[c[21]] * (0.00943950821324531  - (0.00017098987347593*applyconvL)));
+				inputSampleL -= (bL[c[22]] * (0.00193709517200834  - (0.00018151995939591*applyconvL)));
+				inputSampleL -= (bL[c[23]] * (0.00899713952612659  - (0.00017385835059948*applyconvL)));
+				inputSampleL -= (bL[c[24]] * (0.00280584331659089  - (0.00017742164162470*applyconvL)));
+				inputSampleL -= (bL[c[25]] * (0.00780381001954970  - (0.00018002500755708*applyconvL)));
+				inputSampleL -= (bL[c[26]] * (0.00400370310490333  - (0.00017471691087957*applyconvL)));
+				inputSampleL -= (bL[c[27]] * (0.00661527728186928  - (0.00018137323370347*applyconvL)));
+				inputSampleL -= (bL[c[28]] * (0.00496545526864518  - (0.00017681872601767*applyconvL)));
+				inputSampleL -= (bL[c[29]] * (0.00580728820997532  - (0.00018186220389790*applyconvL)));
+				inputSampleL -= (bL[c[30]] * (0.00549309984725666  - (0.00017722985399075*applyconvL)));
+				inputSampleL -= (bL[c[31]] * (0.00542194777529239  - (0.00018486900185338*applyconvL)));
+				inputSampleL -= (bL[c[32]] * (0.00565992080998939  - (0.00018005824393118*applyconvL)));
+				inputSampleL -= (bL[c[33]] * (0.00532121562846656  - (0.00018643189636216*applyconvL)));
+				//end Elation (LA2A)
+				break;
+			case 5:
+				//begin Precious (Precision 8) Holo
+				inputSampleL += (bL[c[1]] * (0.59188440274551890  - (0.00008361469668405*applyconvL)));
+				inputSampleL -= (bL[c[2]] * (0.24439750948076133  + (0.00002651678396848*applyconvL)));
+				inputSampleL += (bL[c[3]] * (0.14109876103205621  - (0.00000840487181372*applyconvL)));
+				inputSampleL -= (bL[c[4]] * (0.10053507128157971  + (0.00001768100964598*applyconvL)));
+				inputSampleL += (bL[c[5]] * (0.05859287880626238  - (0.00000361398065989*applyconvL)));
+				inputSampleL -= (bL[c[6]] * (0.04337406889823660  + (0.00000735941182117*applyconvL)));
+				inputSampleL += (bL[c[7]] * (0.01589900680531097  + (0.00000207347387987*applyconvL)));
+				inputSampleL -= (bL[c[8]] * (0.01087234854973281  + (0.00000732123412029*applyconvL)));
+				inputSampleL -= (bL[c[9]] * (0.00845782429679176  - (0.00000133058605071*applyconvL)));
+				inputSampleL += (bL[c[10]] * (0.00662278586618295  - (0.00000424594730611*applyconvL)));
+				inputSampleL -= (bL[c[11]] * (0.02000592193760155  + (0.00000632896879068*applyconvL)));
+				inputSampleL += (bL[c[12]] * (0.01321157777167565  - (0.00001421171592570*applyconvL)));
+				inputSampleL -= (bL[c[13]] * (0.02249955362988238  + (0.00000163937127317*applyconvL)));
+				inputSampleL += (bL[c[14]] * (0.01196492077581504  - (0.00000535385220676*applyconvL)));
+				inputSampleL -= (bL[c[15]] * (0.01905917427000097  + (0.00000121672882030*applyconvL)));
+				inputSampleL += (bL[c[16]] * (0.00761909482108073  - (0.00000326242895115*applyconvL)));
+				inputSampleL -= (bL[c[17]] * (0.01362744780256239  + (0.00000359274216003*applyconvL)));
+				inputSampleL += (bL[c[18]] * (0.00200183122683721  - (0.00000089207452791*applyconvL)));
+				inputSampleL -= (bL[c[19]] * (0.00833042637239315  + (0.00000946767677294*applyconvL)));
+				inputSampleL -= (bL[c[20]] * (0.00258481175207224  - (0.00000087429351464*applyconvL)));
+				inputSampleL -= (bL[c[21]] * (0.00459744479712244  - (0.00000049519758701*applyconvL)));
+				inputSampleL -= (bL[c[22]] * (0.00534277030993820  + (0.00000397547847155*applyconvL)));
+				inputSampleL -= (bL[c[23]] * (0.00272332919605675  + (0.00000040077229097*applyconvL)));
+				inputSampleL -= (bL[c[24]] * (0.00637243782359372  - (0.00000139419072176*applyconvL)));
+				inputSampleL -= (bL[c[25]] * (0.00233001590327504  + (0.00000420129915747*applyconvL)));
+				inputSampleL -= (bL[c[26]] * (0.00623296727793041  + (0.00000019010664856*applyconvL)));
+				inputSampleL -= (bL[c[27]] * (0.00276177096376805  + (0.00000580301901385*applyconvL)));
+				inputSampleL -= (bL[c[28]] * (0.00559184754866264  + (0.00000080597287792*applyconvL)));
+				inputSampleL -= (bL[c[29]] * (0.00343180144395919  - (0.00000243701142085*applyconvL)));
+				inputSampleL -= (bL[c[30]] * (0.00493325428861701  + (0.00000300985740900*applyconvL)));
+				inputSampleL -= (bL[c[31]] * (0.00396140827680823  - (0.00000051459681789*applyconvL)));
+				inputSampleL -= (bL[c[32]] * (0.00448497879902493  + (0.00000744412841743*applyconvL)));
+				inputSampleL -= (bL[c[33]] * (0.00425146888772076  - (0.00000082346016542*applyconvL)));
+				//end Precious (Precision 8) Holo
+				break;
+			case 6:
+				//begin Punch (API) conv
+				inputSampleL += (bL[c[1]] * (0.09299870608542582  - (0.00009582362368873*applyconvL)));
+				inputSampleL -= (bL[c[2]] * (0.11947847710741009  - (0.00004500891602770*applyconvL)));
+				inputSampleL += (bL[c[3]] * (0.09071606264761795  + (0.00005639498984741*applyconvL)));
+				inputSampleL -= (bL[c[4]] * (0.08561982770836980  - (0.00004964855606916*applyconvL)));
+				inputSampleL += (bL[c[5]] * (0.06440549220820363  + (0.00002428052139507*applyconvL)));
+				inputSampleL -= (bL[c[6]] * (0.05987991812840746  + (0.00000101867082290*applyconvL)));
+				inputSampleL += (bL[c[7]] * (0.03980233135839382  + (0.00003312430049041*applyconvL)));
+				inputSampleL -= (bL[c[8]] * (0.03648402630896925  - (0.00002116186381142*applyconvL)));
+				inputSampleL += (bL[c[9]] * (0.01826860869525248  + (0.00003115110025396*applyconvL)));
+				inputSampleL -= (bL[c[10]] * (0.01723968622495364  - (0.00002450634121718*applyconvL)));
+				inputSampleL += (bL[c[11]] * (0.00187588812316724  + (0.00002838206198968*applyconvL)));
+				inputSampleL -= (bL[c[12]] * (0.00381796423957237  - (0.00003155815499462*applyconvL)));
+				inputSampleL -= (bL[c[13]] * (0.00852092214496733  - (0.00001702651162392*applyconvL)));
+				inputSampleL += (bL[c[14]] * (0.00315560292270588  + (0.00002547861676047*applyconvL)));
+				inputSampleL -= (bL[c[15]] * (0.01258630914496868  - (0.00004555319243213*applyconvL)));
+				inputSampleL += (bL[c[16]] * (0.00536435648963575  + (0.00001812393657101*applyconvL)));
+				inputSampleL -= (bL[c[17]] * (0.01272975658159178  - (0.00004103775306121*applyconvL)));
+				inputSampleL += (bL[c[18]] * (0.00403818975172755  + (0.00003764615492871*applyconvL)));
+				inputSampleL -= (bL[c[19]] * (0.01042617366897483  - (0.00003605210426041*applyconvL)));
+				inputSampleL += (bL[c[20]] * (0.00126599583390057  + (0.00004305458668852*applyconvL)));
+				inputSampleL -= (bL[c[21]] * (0.00747876207688339  - (0.00003731207018977*applyconvL)));
+				inputSampleL -= (bL[c[22]] * (0.00149873689175324  - (0.00005086601800791*applyconvL)));
+				inputSampleL -= (bL[c[23]] * (0.00503221309488033  - (0.00003636086782783*applyconvL)));
+				inputSampleL -= (bL[c[24]] * (0.00342998224655821  - (0.00004103091180506*applyconvL)));
+				inputSampleL -= (bL[c[25]] * (0.00355585977903117  - (0.00003698982145400*applyconvL)));
+				inputSampleL -= (bL[c[26]] * (0.00437201792934817  - (0.00002720235666939*applyconvL)));
+				inputSampleL -= (bL[c[27]] * (0.00299217874451556  - (0.00004446954727956*applyconvL)));
+				inputSampleL -= (bL[c[28]] * (0.00457924652487249  - (0.00003859065778860*applyconvL)));
+				inputSampleL -= (bL[c[29]] * (0.00298182934892027  - (0.00002064710931733*applyconvL)));
+				inputSampleL -= (bL[c[30]] * (0.00438838441540584  - (0.00005223008424866*applyconvL)));
+				inputSampleL -= (bL[c[31]] * (0.00323984218794705  - (0.00003397987535887*applyconvL)));
+				inputSampleL -= (bL[c[32]] * (0.00407693981307314  - (0.00003935772436894*applyconvL)));
+				inputSampleL -= (bL[c[33]] * (0.00350435348467321  - (0.00005525463935338*applyconvL)));
+				//end Punch (API) conv
+				break;
+			case 7:
+				//begin Calibre (?) steel
+				inputSampleL -= (bL[c[1]] * (0.23505923670562212  - (0.00028312859289245*applyconvL)));
+				inputSampleL += (bL[c[2]] * (0.08188436704577637  - (0.00008817721351341*applyconvL)));
+				inputSampleL -= (bL[c[3]] * (0.05075798481700617  - (0.00018817166632483*applyconvL)));
+				inputSampleL -= (bL[c[4]] * (0.00455811821873093  + (0.00001922902995296*applyconvL)));
+				inputSampleL -= (bL[c[5]] * (0.00027610521433660  - (0.00013252525469291*applyconvL)));
+				inputSampleL -= (bL[c[6]] * (0.03529246280346626  - (0.00002772989223299*applyconvL)));
+				inputSampleL += (bL[c[7]] * (0.01784111585586136  + (0.00010230276997291*applyconvL)));
+				inputSampleL -= (bL[c[8]] * (0.04394950700298298  - (0.00005910607126944*applyconvL)));
+				inputSampleL += (bL[c[9]] * (0.01990770780547606  + (0.00007640328340556*applyconvL)));
+				inputSampleL -= (bL[c[10]] * (0.04073629569741782  - (0.00007712327117090*applyconvL)));
+				inputSampleL += (bL[c[11]] * (0.01349648572795252  + (0.00005959130575917*applyconvL)));
+				inputSampleL -= (bL[c[12]] * (0.03191590248003717  - (0.00008418000575151*applyconvL)));
+				inputSampleL += (bL[c[13]] * (0.00348795527924766  + (0.00005489156318238*applyconvL)));
+				inputSampleL -= (bL[c[14]] * (0.02198496281481767  - (0.00008471601187581*applyconvL)));
+				inputSampleL -= (bL[c[15]] * (0.00504771152505089  - (0.00005525060587917*applyconvL)));
+				inputSampleL -= (bL[c[16]] * (0.01391075698598491  - (0.00007929630732607*applyconvL)));
+				inputSampleL -= (bL[c[17]] * (0.01142762504081717  - (0.00005967036737742*applyconvL)));
+				inputSampleL -= (bL[c[18]] * (0.00893541815021255  - (0.00007535697758141*applyconvL)));
+				inputSampleL -= (bL[c[19]] * (0.01459704973464936  - (0.00005969199602841*applyconvL)));
+				inputSampleL -= (bL[c[20]] * (0.00694755135226282  - (0.00006930127097865*applyconvL)));
+				inputSampleL -= (bL[c[21]] * (0.01516695630808575  - (0.00006365800069826*applyconvL)));
+				inputSampleL -= (bL[c[22]] * (0.00705917318113651  - (0.00006497209096539*applyconvL)));
+				inputSampleL -= (bL[c[23]] * (0.01420501209177591  - (0.00006555654576113*applyconvL)));
+				inputSampleL -= (bL[c[24]] * (0.00815905656808701  - (0.00006105622534761*applyconvL)));
+				inputSampleL -= (bL[c[25]] * (0.01274326525552961  - (0.00006542652857017*applyconvL)));
+				inputSampleL -= (bL[c[26]] * (0.00937146927845488  - (0.00006051267868722*applyconvL)));
+				inputSampleL -= (bL[c[27]] * (0.01146573981165209  - (0.00006381511607749*applyconvL)));
+				inputSampleL -= (bL[c[28]] * (0.01021294359409007  - (0.00005930397856398*applyconvL)));
+				inputSampleL -= (bL[c[29]] * (0.01065217095323532  - (0.00006371505438319*applyconvL)));
+				inputSampleL -= (bL[c[30]] * (0.01058751196699751  - (0.00006042857480233*applyconvL)));
+				inputSampleL -= (bL[c[31]] * (0.01026557827762401  - (0.00006007776163871*applyconvL)));
+				inputSampleL -= (bL[c[32]] * (0.01060929183604604  - (0.00006114703012726*applyconvL)));
+				inputSampleL -= (bL[c[33]] * (0.01014533525058528  - (0.00005963567932887*applyconvL)));
+				//end Calibre (?)
+				break;
+			case 8:
+				//begin Tube (Manley) conv
+				inputSampleL -= (bL[c[1]] * (0.20641602693167951  - (0.00078952185394898*applyconvL)));
+				inputSampleL += (bL[c[2]] * (0.07601816702459827  + (0.00022786334179951*applyconvL)));
+				inputSampleL -= (bL[c[3]] * (0.03929765560019285  - (0.00054517993246352*applyconvL)));
+				inputSampleL -= (bL[c[4]] * (0.00298333157711103  - (0.00033083756545638*applyconvL)));
+				inputSampleL += (bL[c[5]] * (0.00724006282304610  + (0.00045483683460812*applyconvL)));
+				inputSampleL -= (bL[c[6]] * (0.03073108963506036  - (0.00038190060537423*applyconvL)));
+				inputSampleL += (bL[c[7]] * (0.02332434692533051  + (0.00040347288688932*applyconvL)));
+				inputSampleL -= (bL[c[8]] * (0.03792606869061214  - (0.00039673687335892*applyconvL)));
+				inputSampleL += (bL[c[9]] * (0.02437059376675688  + (0.00037221210539535*applyconvL)));
+				inputSampleL -= (bL[c[10]] * (0.03416764311979521  - (0.00040314850796953*applyconvL)));
+				inputSampleL += (bL[c[11]] * (0.01761669868102127  + (0.00035989484330131*applyconvL)));
+				inputSampleL -= (bL[c[12]] * (0.02538237753523052  - (0.00040149119125394*applyconvL)));
+				inputSampleL += (bL[c[13]] * (0.00770737340728377  + (0.00035462118723555*applyconvL)));
+				inputSampleL -= (bL[c[14]] * (0.01580706228482803  - (0.00037563141307594*applyconvL)));
+				inputSampleL -= (bL[c[15]] * (0.00055119240005586  - (0.00035409299268971*applyconvL)));
+				inputSampleL -= (bL[c[16]] * (0.00818552143438768  - (0.00036507661042180*applyconvL)));
+				inputSampleL -= (bL[c[17]] * (0.00661842703548304  - (0.00034550528559056*applyconvL)));
+				inputSampleL -= (bL[c[18]] * (0.00362447476272098  - (0.00035553012761240*applyconvL)));
+				inputSampleL -= (bL[c[19]] * (0.00957098027225745  - (0.00034091691045338*applyconvL)));
+				inputSampleL -= (bL[c[20]] * (0.00193621774016660  - (0.00034554529131668*applyconvL)));
+				inputSampleL -= (bL[c[21]] * (0.01005433027357935  - (0.00033878223153845*applyconvL)));
+				inputSampleL -= (bL[c[22]] * (0.00221712428802004  - (0.00033481410137711*applyconvL)));
+				inputSampleL -= (bL[c[23]] * (0.00911255639207995  - (0.00033263425232666*applyconvL)));
+				inputSampleL -= (bL[c[24]] * (0.00339667169034909  - (0.00032634428038430*applyconvL)));
+				inputSampleL -= (bL[c[25]] * (0.00774096948249924  - (0.00032599868802996*applyconvL)));
+				inputSampleL -= (bL[c[26]] * (0.00463907626773794  - (0.00032131993173361*applyconvL)));
+				inputSampleL -= (bL[c[27]] * (0.00658222997260378  - (0.00032014977430211*applyconvL)));
+				inputSampleL -= (bL[c[28]] * (0.00550347079924993  - (0.00031557153256653*applyconvL)));
+				inputSampleL -= (bL[c[29]] * (0.00588754981375325  - (0.00032041307242303*applyconvL)));
+				inputSampleL -= (bL[c[30]] * (0.00590293898419892  - (0.00030457857428714*applyconvL)));
+				inputSampleL -= (bL[c[31]] * (0.00558952010441800  - (0.00030448053548086*applyconvL)));
+				inputSampleL -= (bL[c[32]] * (0.00598183557634295  - (0.00030715064323181*applyconvL)));
+				inputSampleL -= (bL[c[33]] * (0.00555223929714115  - (0.00030319367948553*applyconvL)));
+				//end Tube (Manley) conv
+				break;
+		}
+
+		switch (console)
+		{
+			case 1:
+				//begin Cider (Focusrite) MCI
+				inputSampleR += (bR[c[1]] * (0.61283288942201319  + (0.00024011410669522*applyconvR)));
+				inputSampleR -= (bR[c[2]] * (0.24036380659761222  - (0.00020789518206241*applyconvR)));
+				inputSampleR += (bR[c[3]] * (0.09104669761717916  + (0.00012829642741548*applyconvR)));
+				inputSampleR -= (bR[c[4]] * (0.02378290768554025  - (0.00017673646470440*applyconvR)));
+				inputSampleR -= (bR[c[5]] * (0.02832818490275965  - (0.00013536187747384*applyconvR)));
+				inputSampleR += (bR[c[6]] * (0.03268797679215937  + (0.00015035126653359*applyconvR)));
+				inputSampleR -= (bR[c[7]] * (0.04024464202655586  - (0.00015034923056735*applyconvR)));
+				inputSampleR += (bR[c[8]] * (0.01864890074318696  + (0.00014513281680642*applyconvR)));
+				inputSampleR -= (bR[c[9]] * (0.01632731954100322  - (0.00015509089075614*applyconvR)));
+				inputSampleR -= (bR[c[10]] * (0.00318907090555589  - (0.00014784812076550*applyconvR)));
+				inputSampleR -= (bR[c[11]] * (0.00208573465221869  - (0.00015350520779465*applyconvR)));
+				inputSampleR -= (bR[c[12]] * (0.00907033901519614  - (0.00015442964157250*applyconvR)));
+				inputSampleR -= (bR[c[13]] * (0.00199458794148013  - (0.00015595640046297*applyconvR)));
+				inputSampleR -= (bR[c[14]] * (0.00705979153201755  - (0.00015730069418051*applyconvR)));
+				inputSampleR -= (bR[c[15]] * (0.00429488975412722  - (0.00015743697943505*applyconvR)));
+				inputSampleR -= (bR[c[16]] * (0.00497724878704936  - (0.00016014760011861*applyconvR)));
+				inputSampleR -= (bR[c[17]] * (0.00506059305562353  - (0.00016194824072466*applyconvR)));
+				inputSampleR -= (bR[c[18]] * (0.00483432223285621  - (0.00016329050124225*applyconvR)));
+				inputSampleR -= (bR[c[19]] * (0.00495100420886005  - (0.00016297509798749*applyconvR)));
+				inputSampleR -= (bR[c[20]] * (0.00489319520555115  - (0.00016472839684661*applyconvR)));
+				inputSampleR -= (bR[c[21]] * (0.00489177657970308  - (0.00016791875866630*applyconvR)));
+				inputSampleR -= (bR[c[22]] * (0.00487900894707044  - (0.00016755993898534*applyconvR)));
+				inputSampleR -= (bR[c[23]] * (0.00486234009335561  - (0.00016968157345446*applyconvR)));
+				inputSampleR -= (bR[c[24]] * (0.00485737490288736  - (0.00017180713324431*applyconvR)));
+				inputSampleR -= (bR[c[25]] * (0.00484106070563455  - (0.00017251073661092*applyconvR)));
+				inputSampleR -= (bR[c[26]] * (0.00483219429408410  - (0.00017321683790891*applyconvR)));
+				inputSampleR -= (bR[c[27]] * (0.00482013597437550  - (0.00017392186866488*applyconvR)));
+				inputSampleR -= (bR[c[28]] * (0.00480949628051497  - (0.00017569098775602*applyconvR)));
+				inputSampleR -= (bR[c[29]] * (0.00479992055604049  - (0.00017746046369449*applyconvR)));
+				inputSampleR -= (bR[c[30]] * (0.00478750757986987  - (0.00017745630047554*applyconvR)));
+				inputSampleR -= (bR[c[31]] * (0.00477828651185740  - (0.00017958043287604*applyconvR)));
+				inputSampleR -= (bR[c[32]] * (0.00476906544384494  - (0.00018170456527653*applyconvR)));
+				inputSampleR -= (bR[c[33]] * (0.00475700712413634  - (0.00018099144598088*applyconvR)));
+				//end Cider (Focusrite) MCI
+				break;
+			case 2:
+				//begin Rock (SSL) conv
+				inputSampleR += (bR[c[1]] * (0.67887916185274055  + (0.00068787552301086*applyconvR)));
+				inputSampleR -= (bR[c[2]] * (0.25671050678827934  + (0.00017691749454490*applyconvR)));
+				inputSampleR += (bR[c[3]] * (0.15135839896615280  + (0.00007481480365043*applyconvR)));
+				inputSampleR -= (bR[c[4]] * (0.11813512969090802  + (0.00005191138121359*applyconvR)));
+				inputSampleR += (bR[c[5]] * (0.08329104347166429  + (0.00001871054659794*applyconvR)));
+				inputSampleR -= (bR[c[6]] * (0.07663817456103936  + (0.00002751359071705*applyconvR)));
+				inputSampleR += (bR[c[7]] * (0.05477586152148759  + (0.00000744843212679*applyconvR)));
+				inputSampleR -= (bR[c[8]] * (0.05547314737187786  + (0.00001025289931145*applyconvR)));
+				inputSampleR += (bR[c[9]] * (0.03822948356540711  - (0.00000249791561457*applyconvR)));
+				inputSampleR -= (bR[c[10]] * (0.04199383340841713  - (0.00000067328840674*applyconvR)));
+				inputSampleR += (bR[c[11]] * (0.02695796542339694  - (0.00000796704606548*applyconvR)));
+				inputSampleR -= (bR[c[12]] * (0.03228715059431878  - (0.00000579711816722*applyconvR)));
+				inputSampleR += (bR[c[13]] * (0.01846929689819187  - (0.00000984017804950*applyconvR)));
+				inputSampleR -= (bR[c[14]] * (0.02528050435045951  - (0.00000701189792484*applyconvR)));
+				inputSampleR += (bR[c[15]] * (0.01207844846859765  - (0.00001522630289356*applyconvR)));
+				inputSampleR -= (bR[c[16]] * (0.01894464378378515  - (0.00001205456372080*applyconvR)));
+				inputSampleR += (bR[c[17]] * (0.00667804407593324  - (0.00001343604283817*applyconvR)));
+				inputSampleR -= (bR[c[18]] * (0.01408418045473130  - (0.00001246443581504*applyconvR)));
+				inputSampleR += (bR[c[19]] * (0.00228696509481569  - (0.00001506764046927*applyconvR)));
+				inputSampleR -= (bR[c[20]] * (0.01006277891348454  - (0.00000970723079112*applyconvR)));
+				inputSampleR -= (bR[c[21]] * (0.00132368373546377  + (0.00001188847238761*applyconvR)));
+				inputSampleR -= (bR[c[22]] * (0.00676615715578373  - (0.00001209129844861*applyconvR)));
+				inputSampleR -= (bR[c[23]] * (0.00426288438418556  + (0.00001286836943559*applyconvR)));
+				inputSampleR -= (bR[c[24]] * (0.00408897698639688  - (0.00001102542567911*applyconvR)));
+				inputSampleR -= (bR[c[25]] * (0.00662040619382751  + (0.00001206328529063*applyconvR)));
+				inputSampleR -= (bR[c[26]] * (0.00196101294183599  - (0.00000950703614981*applyconvR)));
+				inputSampleR -= (bR[c[27]] * (0.00845620581010342  + (0.00001279970295678*applyconvR)));
+				inputSampleR -= (bR[c[28]] * (0.00032595215043616  - (0.00000920518241371*applyconvR)));
+				inputSampleR -= (bR[c[29]] * (0.00982957737435458  + (0.00001177745362317*applyconvR)));
+				inputSampleR += (bR[c[30]] * (0.00086920573760513  + (0.00000913758382404*applyconvR)));
+				inputSampleR -= (bR[c[31]] * (0.01079020871452061  + (0.00000900750153697*applyconvR)));
+				inputSampleR += (bR[c[32]] * (0.00167613606334460  + (0.00000732769151038*applyconvR)));
+				inputSampleR -= (bR[c[33]] * (0.01138050011044332  + (0.00000946908207442*applyconvR)));
+				//end Rock (SSL) conv
+				break;
+			case 3:
+				//begin Lush (Neve) conv
+				inputSampleR += (bR[c[1]] * (0.20641602693167951  - (0.00078952185394898*applyconvR)));
+				inputSampleR -= (bR[c[2]] * (0.07601816702459827  + (0.00022786334179951*applyconvR)));
+				inputSampleR += (bR[c[3]] * (0.03929765560019285  - (0.00054517993246352*applyconvR)));
+				inputSampleR += (bR[c[4]] * (0.00298333157711103  - (0.00033083756545638*applyconvR)));
+				inputSampleR -= (bR[c[5]] * (0.00724006282304610  + (0.00045483683460812*applyconvR)));
+				inputSampleR += (bR[c[6]] * (0.03073108963506036  - (0.00038190060537423*applyconvR)));
+				inputSampleR -= (bR[c[7]] * (0.02332434692533051  + (0.00040347288688932*applyconvR)));
+				inputSampleR += (bR[c[8]] * (0.03792606869061214  - (0.00039673687335892*applyconvR)));
+				inputSampleR -= (bR[c[9]] * (0.02437059376675688  + (0.00037221210539535*applyconvR)));
+				inputSampleR += (bR[c[10]] * (0.03416764311979521  - (0.00040314850796953*applyconvR)));
+				inputSampleR -= (bR[c[11]] * (0.01761669868102127  + (0.00035989484330131*applyconvR)));
+				inputSampleR += (bR[c[12]] * (0.02538237753523052  - (0.00040149119125394*applyconvR)));
+				inputSampleR -= (bR[c[13]] * (0.00770737340728377  + (0.00035462118723555*applyconvR)));
+				inputSampleR += (bR[c[14]] * (0.01580706228482803  - (0.00037563141307594*applyconvR)));
+				inputSampleR += (bR[c[15]] * (0.00055119240005586  - (0.00035409299268971*applyconvR)));
+				inputSampleR += (bR[c[16]] * (0.00818552143438768  - (0.00036507661042180*applyconvR)));
+				inputSampleR += (bR[c[17]] * (0.00661842703548304  - (0.00034550528559056*applyconvR)));
+				inputSampleR += (bR[c[18]] * (0.00362447476272098  - (0.00035553012761240*applyconvR)));
+				inputSampleR += (bR[c[19]] * (0.00957098027225745  - (0.00034091691045338*applyconvR)));
+				inputSampleR += (bR[c[20]] * (0.00193621774016660  - (0.00034554529131668*applyconvR)));
+				inputSampleR += (bR[c[21]] * (0.01005433027357935  - (0.00033878223153845*applyconvR)));
+				inputSampleR += (bR[c[22]] * (0.00221712428802004  - (0.00033481410137711*applyconvR)));
+				inputSampleR += (bR[c[23]] * (0.00911255639207995  - (0.00033263425232666*applyconvR)));
+				inputSampleR += (bR[c[24]] * (0.00339667169034909  - (0.00032634428038430*applyconvR)));
+				inputSampleR += (bR[c[25]] * (0.00774096948249924  - (0.00032599868802996*applyconvR)));
+				inputSampleR += (bR[c[26]] * (0.00463907626773794  - (0.00032131993173361*applyconvR)));
+				inputSampleR += (bR[c[27]] * (0.00658222997260378  - (0.00032014977430211*applyconvR)));
+				inputSampleR += (bR[c[28]] * (0.00550347079924993  - (0.00031557153256653*applyconvR)));
+				inputSampleR += (bR[c[29]] * (0.00588754981375325  - (0.00032041307242303*applyconvR)));
+				inputSampleR += (bR[c[30]] * (0.00590293898419892  - (0.00030457857428714*applyconvR)));
+				inputSampleR += (bR[c[31]] * (0.00558952010441800  - (0.00030448053548086*applyconvR)));
+				inputSampleR += (bR[c[32]] * (0.00598183557634295  - (0.00030715064323181*applyconvR)));
+				inputSampleR += (bR[c[33]] * (0.00555223929714115  - (0.00030319367948553*applyconvR)));
+				//end Lush (Neve) conv
+				break;
+			case 4:
+				//begin Elation (LA2A) vibe
+				inputSampleR -= (bR[c[1]] * (0.25867935358656502  - (0.00045755657070112*applyconvR)));
+				inputSampleR += (bR[c[2]] * (0.11509367290253694  - (0.00017494270657228*applyconvR)));
+				inputSampleR -= (bR[c[3]] * (0.06709853575891785  - (0.00058913102597723*applyconvR)));
+				inputSampleR += (bR[c[4]] * (0.01871006356851681  - (0.00003387358004645*applyconvR)));
+				inputSampleR -= (bR[c[5]] * (0.00794797957360465  - (0.00044224784691203*applyconvR)));
+				inputSampleR -= (bR[c[6]] * (0.01956921817394220  - (0.00006718936750076*applyconvR)));
+				inputSampleR += (bR[c[7]] * (0.01682120257195205  + (0.00032857446292230*applyconvR)));
+				inputSampleR -= (bR[c[8]] * (0.03401069039824205  - (0.00013634182872897*applyconvR)));
+				inputSampleR += (bR[c[9]] * (0.02369950268232634  + (0.00023112685751657*applyconvR)));
+				inputSampleR -= (bR[c[10]] * (0.03477071178117132  - (0.00018029792231600*applyconvR)));
+				inputSampleR += (bR[c[11]] * (0.02024369717958201  + (0.00017337813374202*applyconvR)));
+				inputSampleR -= (bR[c[12]] * (0.02819087729102172  - (0.00021438538665420*applyconvR)));
+				inputSampleR += (bR[c[13]] * (0.01147946743141303  + (0.00014424066034649*applyconvR)));
+				inputSampleR -= (bR[c[14]] * (0.01894777011468867  - (0.00021549146262408*applyconvR)));
+				inputSampleR += (bR[c[15]] * (0.00301370330346873  + (0.00013527460148394*applyconvR)));
+				inputSampleR -= (bR[c[16]] * (0.01067147835815486  - (0.00020960689910868*applyconvR)));
+				inputSampleR -= (bR[c[17]] * (0.00402715397506384  - (0.00014421582712470*applyconvR)));
+				inputSampleR -= (bR[c[18]] * (0.00502221703392005  - (0.00019805767015024*applyconvR)));
+				inputSampleR -= (bR[c[19]] * (0.00808788533308497  - (0.00016095444141931*applyconvR)));
+				inputSampleR -= (bR[c[20]] * (0.00232696588842683  - (0.00018384470981829*applyconvR)));
+				inputSampleR -= (bR[c[21]] * (0.00943950821324531  - (0.00017098987347593*applyconvR)));
+				inputSampleR -= (bR[c[22]] * (0.00193709517200834  - (0.00018151995939591*applyconvR)));
+				inputSampleR -= (bR[c[23]] * (0.00899713952612659  - (0.00017385835059948*applyconvR)));
+				inputSampleR -= (bR[c[24]] * (0.00280584331659089  - (0.00017742164162470*applyconvR)));
+				inputSampleR -= (bR[c[25]] * (0.00780381001954970  - (0.00018002500755708*applyconvR)));
+				inputSampleR -= (bR[c[26]] * (0.00400370310490333  - (0.00017471691087957*applyconvR)));
+				inputSampleR -= (bR[c[27]] * (0.00661527728186928  - (0.00018137323370347*applyconvR)));
+				inputSampleR -= (bR[c[28]] * (0.00496545526864518  - (0.00017681872601767*applyconvR)));
+				inputSampleR -= (bR[c[29]] * (0.00580728820997532  - (0.00018186220389790*applyconvR)));
+				inputSampleR -= (bR[c[30]] * (0.00549309984725666  - (0.00017722985399075*applyconvR)));
+				inputSampleR -= (bR[c[31]] * (0.00542194777529239  - (0.00018486900185338*applyconvR)));
+				inputSampleR -= (bR[c[32]] * (0.00565992080998939  - (0.00018005824393118*applyconvR)));
+				inputSampleR -= (bR[c[33]] * (0.00532121562846656  - (0.00018643189636216*applyconvR)));
+				//end Elation (LA2A)
+				break;
+			case 5:
+				//begin Precious (Precision 8) Holo
+				inputSampleR += (bR[c[1]] * (0.59188440274551890  - (0.00008361469668405*applyconvR)));
+				inputSampleR -= (bR[c[2]] * (0.24439750948076133  + (0.00002651678396848*applyconvR)));
+				inputSampleR += (bR[c[3]] * (0.14109876103205621  - (0.00000840487181372*applyconvR)));
+				inputSampleR -= (bR[c[4]] * (0.10053507128157971  + (0.00001768100964598*applyconvR)));
+				inputSampleR += (bR[c[5]] * (0.05859287880626238  - (0.00000361398065989*applyconvR)));
+				inputSampleR -= (bR[c[6]] * (0.04337406889823660  + (0.00000735941182117*applyconvR)));
+				inputSampleR += (bR[c[7]] * (0.01589900680531097  + (0.00000207347387987*applyconvR)));
+				inputSampleR -= (bR[c[8]] * (0.01087234854973281  + (0.00000732123412029*applyconvR)));
+				inputSampleR -= (bR[c[9]] * (0.00845782429679176  - (0.00000133058605071*applyconvR)));
+				inputSampleR += (bR[c[10]] * (0.00662278586618295  - (0.00000424594730611*applyconvR)));
+				inputSampleR -= (bR[c[11]] * (0.02000592193760155  + (0.00000632896879068*applyconvR)));
+				inputSampleR += (bR[c[12]] * (0.01321157777167565  - (0.00001421171592570*applyconvR)));
+				inputSampleR -= (bR[c[13]] * (0.02249955362988238  + (0.00000163937127317*applyconvR)));
+				inputSampleR += (bR[c[14]] * (0.01196492077581504  - (0.00000535385220676*applyconvR)));
+				inputSampleR -= (bR[c[15]] * (0.01905917427000097  + (0.00000121672882030*applyconvR)));
+				inputSampleR += (bR[c[16]] * (0.00761909482108073  - (0.00000326242895115*applyconvR)));
+				inputSampleR -= (bR[c[17]] * (0.01362744780256239  + (0.00000359274216003*applyconvR)));
+				inputSampleR += (bR[c[18]] * (0.00200183122683721  - (0.00000089207452791*applyconvR)));
+				inputSampleR -= (bR[c[19]] * (0.00833042637239315  + (0.00000946767677294*applyconvR)));
+				inputSampleR -= (bR[c[20]] * (0.00258481175207224  - (0.00000087429351464*applyconvR)));
+				inputSampleR -= (bR[c[21]] * (0.00459744479712244  - (0.00000049519758701*applyconvR)));
+				inputSampleR -= (bR[c[22]] * (0.00534277030993820  + (0.00000397547847155*applyconvR)));
+				inputSampleR -= (bR[c[23]] * (0.00272332919605675  + (0.00000040077229097*applyconvR)));
+				inputSampleR -= (bR[c[24]] * (0.00637243782359372  - (0.00000139419072176*applyconvR)));
+				inputSampleR -= (bR[c[25]] * (0.00233001590327504  + (0.00000420129915747*applyconvR)));
+				inputSampleR -= (bR[c[26]] * (0.00623296727793041  + (0.00000019010664856*applyconvR)));
+				inputSampleR -= (bR[c[27]] * (0.00276177096376805  + (0.00000580301901385*applyconvR)));
+				inputSampleR -= (bR[c[28]] * (0.00559184754866264  + (0.00000080597287792*applyconvR)));
+				inputSampleR -= (bR[c[29]] * (0.00343180144395919  - (0.00000243701142085*applyconvR)));
+				inputSampleR -= (bR[c[30]] * (0.00493325428861701  + (0.00000300985740900*applyconvR)));
+				inputSampleR -= (bR[c[31]] * (0.00396140827680823  - (0.00000051459681789*applyconvR)));
+				inputSampleR -= (bR[c[32]] * (0.00448497879902493  + (0.00000744412841743*applyconvR)));
+				inputSampleR -= (bR[c[33]] * (0.00425146888772076  - (0.00000082346016542*applyconvR)));
+				//end Precious (Precision 8) Holo
+				break;
+			case 6:
+				//begin Punch (API) conv
+				inputSampleR += (bR[c[1]] * (0.09299870608542582  - (0.00009582362368873*applyconvR)));
+				inputSampleR -= (bR[c[2]] * (0.11947847710741009  - (0.00004500891602770*applyconvR)));
+				inputSampleR += (bR[c[3]] * (0.09071606264761795  + (0.00005639498984741*applyconvR)));
+				inputSampleR -= (bR[c[4]] * (0.08561982770836980  - (0.00004964855606916*applyconvR)));
+				inputSampleR += (bR[c[5]] * (0.06440549220820363  + (0.00002428052139507*applyconvR)));
+				inputSampleR -= (bR[c[6]] * (0.05987991812840746  + (0.00000101867082290*applyconvR)));
+				inputSampleR += (bR[c[7]] * (0.03980233135839382  + (0.00003312430049041*applyconvR)));
+				inputSampleR -= (bR[c[8]] * (0.03648402630896925  - (0.00002116186381142*applyconvR)));
+				inputSampleR += (bR[c[9]] * (0.01826860869525248  + (0.00003115110025396*applyconvR)));
+				inputSampleR -= (bR[c[10]] * (0.01723968622495364  - (0.00002450634121718*applyconvR)));
+				inputSampleR += (bR[c[11]] * (0.00187588812316724  + (0.00002838206198968*applyconvR)));
+				inputSampleR -= (bR[c[12]] * (0.00381796423957237  - (0.00003155815499462*applyconvR)));
+				inputSampleR -= (bR[c[13]] * (0.00852092214496733  - (0.00001702651162392*applyconvR)));
+				inputSampleR += (bR[c[14]] * (0.00315560292270588  + (0.00002547861676047*applyconvR)));
+				inputSampleR -= (bR[c[15]] * (0.01258630914496868  - (0.00004555319243213*applyconvR)));
+				inputSampleR += (bR[c[16]] * (0.00536435648963575  + (0.00001812393657101*applyconvR)));
+				inputSampleR -= (bR[c[17]] * (0.01272975658159178  - (0.00004103775306121*applyconvR)));
+				inputSampleR += (bR[c[18]] * (0.00403818975172755  + (0.00003764615492871*applyconvR)));
+				inputSampleR -= (bR[c[19]] * (0.01042617366897483  - (0.00003605210426041*applyconvR)));
+				inputSampleR += (bR[c[20]] * (0.00126599583390057  + (0.00004305458668852*applyconvR)));
+				inputSampleR -= (bR[c[21]] * (0.00747876207688339  - (0.00003731207018977*applyconvR)));
+				inputSampleR -= (bR[c[22]] * (0.00149873689175324  - (0.00005086601800791*applyconvR)));
+				inputSampleR -= (bR[c[23]] * (0.00503221309488033  - (0.00003636086782783*applyconvR)));
+				inputSampleR -= (bR[c[24]] * (0.00342998224655821  - (0.00004103091180506*applyconvR)));
+				inputSampleR -= (bR[c[25]] * (0.00355585977903117  - (0.00003698982145400*applyconvR)));
+				inputSampleR -= (bR[c[26]] * (0.00437201792934817  - (0.00002720235666939*applyconvR)));
+				inputSampleR -= (bR[c[27]] * (0.00299217874451556  - (0.00004446954727956*applyconvR)));
+				inputSampleR -= (bR[c[28]] * (0.00457924652487249  - (0.00003859065778860*applyconvR)));
+				inputSampleR -= (bR[c[29]] * (0.00298182934892027  - (0.00002064710931733*applyconvR)));
+				inputSampleR -= (bR[c[30]] * (0.00438838441540584  - (0.00005223008424866*applyconvR)));
+				inputSampleR -= (bR[c[31]] * (0.00323984218794705  - (0.00003397987535887*applyconvR)));
+				inputSampleR -= (bR[c[32]] * (0.00407693981307314  - (0.00003935772436894*applyconvR)));
+				inputSampleR -= (bR[c[33]] * (0.00350435348467321  - (0.00005525463935338*applyconvR)));
+				//end Punch (API) conv
+				break;
+			case 7:
+				//begin Calibre (?) steel
+				inputSampleR -= (bR[c[1]] * (0.23505923670562212  - (0.00028312859289245*applyconvR)));
+				inputSampleR += (bR[c[2]] * (0.08188436704577637  - (0.00008817721351341*applyconvR)));
+				inputSampleR -= (bR[c[3]] * (0.05075798481700617  - (0.00018817166632483*applyconvR)));
+				inputSampleR -= (bR[c[4]] * (0.00455811821873093  + (0.00001922902995296*applyconvR)));
+				inputSampleR -= (bR[c[5]] * (0.00027610521433660  - (0.00013252525469291*applyconvR)));
+				inputSampleR -= (bR[c[6]] * (0.03529246280346626  - (0.00002772989223299*applyconvR)));
+				inputSampleR += (bR[c[7]] * (0.01784111585586136  + (0.00010230276997291*applyconvR)));
+				inputSampleR -= (bR[c[8]] * (0.04394950700298298  - (0.00005910607126944*applyconvR)));
+				inputSampleR += (bR[c[9]] * (0.01990770780547606  + (0.00007640328340556*applyconvR)));
+				inputSampleR -= (bR[c[10]] * (0.04073629569741782  - (0.00007712327117090*applyconvR)));
+				inputSampleR += (bR[c[11]] * (0.01349648572795252  + (0.00005959130575917*applyconvR)));
+				inputSampleR -= (bR[c[12]] * (0.03191590248003717  - (0.00008418000575151*applyconvR)));
+				inputSampleR += (bR[c[13]] * (0.00348795527924766  + (0.00005489156318238*applyconvR)));
+				inputSampleR -= (bR[c[14]] * (0.02198496281481767  - (0.00008471601187581*applyconvR)));
+				inputSampleR -= (bR[c[15]] * (0.00504771152505089  - (0.00005525060587917*applyconvR)));
+				inputSampleR -= (bR[c[16]] * (0.01391075698598491  - (0.00007929630732607*applyconvR)));
+				inputSampleR -= (bR[c[17]] * (0.01142762504081717  - (0.00005967036737742*applyconvR)));
+				inputSampleR -= (bR[c[18]] * (0.00893541815021255  - (0.00007535697758141*applyconvR)));
+				inputSampleR -= (bR[c[19]] * (0.01459704973464936  - (0.00005969199602841*applyconvR)));
+				inputSampleR -= (bR[c[20]] * (0.00694755135226282  - (0.00006930127097865*applyconvR)));
+				inputSampleR -= (bR[c[21]] * (0.01516695630808575  - (0.00006365800069826*applyconvR)));
+				inputSampleR -= (bR[c[22]] * (0.00705917318113651  - (0.00006497209096539*applyconvR)));
+				inputSampleR -= (bR[c[23]] * (0.01420501209177591  - (0.00006555654576113*applyconvR)));
+				inputSampleR -= (bR[c[24]] * (0.00815905656808701  - (0.00006105622534761*applyconvR)));
+				inputSampleR -= (bR[c[25]] * (0.01274326525552961  - (0.00006542652857017*applyconvR)));
+				inputSampleR -= (bR[c[26]] * (0.00937146927845488  - (0.00006051267868722*applyconvR)));
+				inputSampleR -= (bR[c[27]] * (0.01146573981165209  - (0.00006381511607749*applyconvR)));
+				inputSampleR -= (bR[c[28]] * (0.01021294359409007  - (0.00005930397856398*applyconvR)));
+				inputSampleR -= (bR[c[29]] * (0.01065217095323532  - (0.00006371505438319*applyconvR)));
+				inputSampleR -= (bR[c[30]] * (0.01058751196699751  - (0.00006042857480233*applyconvR)));
+				inputSampleR -= (bR[c[31]] * (0.01026557827762401  - (0.00006007776163871*applyconvR)));
+				inputSampleR -= (bR[c[32]] * (0.01060929183604604  - (0.00006114703012726*applyconvR)));
+				inputSampleR -= (bR[c[33]] * (0.01014533525058528  - (0.00005963567932887*applyconvR)));
+				//end Calibre (?)
+				break;
+			case 8:
+				//begin Tube (Manley) conv
+				inputSampleR -= (bR[c[1]] * (0.20641602693167951  - (0.00078952185394898*applyconvR)));
+				inputSampleR += (bR[c[2]] * (0.07601816702459827  + (0.00022786334179951*applyconvR)));
+				inputSampleR -= (bR[c[3]] * (0.03929765560019285  - (0.00054517993246352*applyconvR)));
+				inputSampleR -= (bR[c[4]] * (0.00298333157711103  - (0.00033083756545638*applyconvR)));
+				inputSampleR += (bR[c[5]] * (0.00724006282304610  + (0.00045483683460812*applyconvR)));
+				inputSampleR -= (bR[c[6]] * (0.03073108963506036  - (0.00038190060537423*applyconvR)));
+				inputSampleR += (bR[c[7]] * (0.02332434692533051  + (0.00040347288688932*applyconvR)));
+				inputSampleR -= (bR[c[8]] * (0.03792606869061214  - (0.00039673687335892*applyconvR)));
+				inputSampleR += (bR[c[9]] * (0.02437059376675688  + (0.00037221210539535*applyconvR)));
+				inputSampleR -= (bR[c[10]] * (0.03416764311979521  - (0.00040314850796953*applyconvR)));
+				inputSampleR += (bR[c[11]] * (0.01761669868102127  + (0.00035989484330131*applyconvR)));
+				inputSampleR -= (bR[c[12]] * (0.02538237753523052  - (0.00040149119125394*applyconvR)));
+				inputSampleR += (bR[c[13]] * (0.00770737340728377  + (0.00035462118723555*applyconvR)));
+				inputSampleR -= (bR[c[14]] * (0.01580706228482803  - (0.00037563141307594*applyconvR)));
+				inputSampleR -= (bR[c[15]] * (0.00055119240005586  - (0.00035409299268971*applyconvR)));
+				inputSampleR -= (bR[c[16]] * (0.00818552143438768  - (0.00036507661042180*applyconvR)));
+				inputSampleR -= (bR[c[17]] * (0.00661842703548304  - (0.00034550528559056*applyconvR)));
+				inputSampleR -= (bR[c[18]] * (0.00362447476272098  - (0.00035553012761240*applyconvR)));
+				inputSampleR -= (bR[c[19]] * (0.00957098027225745  - (0.00034091691045338*applyconvR)));
+				inputSampleR -= (bR[c[20]] * (0.00193621774016660  - (0.00034554529131668*applyconvR)));
+				inputSampleR -= (bR[c[21]] * (0.01005433027357935  - (0.00033878223153845*applyconvR)));
+				inputSampleR -= (bR[c[22]] * (0.00221712428802004  - (0.00033481410137711*applyconvR)));
+				inputSampleR -= (bR[c[23]] * (0.00911255639207995  - (0.00033263425232666*applyconvR)));
+				inputSampleR -= (bR[c[24]] * (0.00339667169034909  - (0.00032634428038430*applyconvR)));
+				inputSampleR -= (bR[c[25]] * (0.00774096948249924  - (0.00032599868802996*applyconvR)));
+				inputSampleR -= (bR[c[26]] * (0.00463907626773794  - (0.00032131993173361*applyconvR)));
+				inputSampleR -= (bR[c[27]] * (0.00658222997260378  - (0.00032014977430211*applyconvR)));
+				inputSampleR -= (bR[c[28]] * (0.00550347079924993  - (0.00031557153256653*applyconvR)));
+				inputSampleR -= (bR[c[29]] * (0.00588754981375325  - (0.00032041307242303*applyconvR)));
+				inputSampleR -= (bR[c[30]] * (0.00590293898419892  - (0.00030457857428714*applyconvR)));
+				inputSampleR -= (bR[c[31]] * (0.00558952010441800  - (0.00030448053548086*applyconvR)));
+				inputSampleR -= (bR[c[32]] * (0.00598183557634295  - (0.00030715064323181*applyconvR)));
+				inputSampleR -= (bR[c[33]] * (0.00555223929714115  - (0.00030319367948553*applyconvR)));
+				//end Tube (Manley) conv
+				break;
+		}
+		
+		bridgerectifier = fabs(inputSampleL);
+		bridgerectifier = 1.0-cos(bridgerectifier);
+		if (inputSampleL > 0) inputSampleL -= bridgerectifier;
+		else inputSampleL += bridgerectifier;
+
+		bridgerectifier = fabs(inputSampleR);
+		bridgerectifier = 1.0-cos(bridgerectifier);
+		if (inputSampleR > 0) inputSampleR -= bridgerectifier;
+		else inputSampleR += bridgerectifier;
+		
+		
+		if (outgain != 1.0) {
+			inputSampleL *= outgain;
+			inputSampleR *= outgain;
+		}
+		
+		if (wet !=1.0) {
+			inputSampleL = (inputSampleL * wet) + (drySampleL * (1.0-wet));
+			inputSampleR = (inputSampleR * wet) + (drySampleR * (1.0-wet));
+		}
+		
+		
+
+		*out1 = inputSampleL;
+		*out2 = inputSampleR;
+
+		*in1++;
+		*in2++;
+		*out1++;
+		*out2++;
+    }
+
+    }
+};
+
+// ---------------------------------------------------------------- Tube2
+struct AwTube2
+{
+    // parameters A, B: 0..1, declared below as in the original
+    double previousSampleA;
+    double previousSampleB;
+    double previousSampleC;
+    double previousSampleD;
+    double previousSampleE;
+    double previousSampleF;
+    uint32_t fpdL;
+    uint32_t fpdR;
+    float A;
+    float B;
+    void reset()
+    {
+        A = 0.5;
+        B = 0.5;
+        previousSampleA = 0.0;
+        previousSampleB = 0.0;
+        previousSampleC = 0.0;
+        previousSampleD = 0.0;
+        previousSampleE = 0.0;
+        previousSampleF = 0.0;
+        fpdL = 1.0; while (fpdL < 16386) fpdL = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+        fpdR = 1.0; while (fpdR < 16386) fpdR = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+    }
+    void process (float* L, float* R, int sampleFrames, double sr)
+    {
+        (void) sr;
+
+    float* in1 = L;
+    float* in2 = R;
+    float* out1 = L;
+    float* out2 = R;
+
+	double overallscale = 1.0;
+	overallscale /= 44100.0;
+	overallscale *= sr;
+	
+	double inputPad = A;
+	double iterations = 1.0-B;
+	int powerfactor = (9.0*iterations)+1;
+	double asymPad = (double)powerfactor;
+	double gainscaling = 1.0/(double)(powerfactor+1);
+	double outputscaling = 1.0 + (1.0/(double)(powerfactor));
+    
+    while (--sampleFrames >= 0)
+    {
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
+		if (fabs(inputSampleL)<1.18e-23) inputSampleL = fpdL * 1.18e-17;
+		if (fabs(inputSampleR)<1.18e-23) inputSampleR = fpdR * 1.18e-17;
+		
+		if (inputPad < 1.0) {
+			inputSampleL *= inputPad;
+			inputSampleR *= inputPad;
+		}
+		
+		if (overallscale > 1.9) {
+			double stored = inputSampleL;
+			inputSampleL += previousSampleA; previousSampleA = stored; inputSampleL *= 0.5;
+			stored = inputSampleR;
+			inputSampleR += previousSampleB; previousSampleB = stored; inputSampleR *= 0.5;
+		} //for high sample rates on this plugin we are going to do a simple average		
+		
+		if (inputSampleL > 1.0) inputSampleL = 1.0;
+		if (inputSampleL < -1.0) inputSampleL = -1.0;
+		if (inputSampleR > 1.0) inputSampleR = 1.0;
+		if (inputSampleR < -1.0) inputSampleR = -1.0;
+		
+		//flatten bottom, point top of sine waveshaper L
+		inputSampleL /= asymPad;
+		double sharpen = -inputSampleL;
+		if (sharpen > 0.0) sharpen = 1.0+sqrt(sharpen);
+		else sharpen = 1.0-sqrt(-sharpen);
+		inputSampleL -= inputSampleL*fabs(inputSampleL)*sharpen*0.25;
+		//this will take input from exactly -1.0 to 1.0 max
+		inputSampleL *= asymPad;
+		//flatten bottom, point top of sine waveshaper R
+		inputSampleR /= asymPad;
+		sharpen = -inputSampleR;
+		if (sharpen > 0.0) sharpen = 1.0+sqrt(sharpen);
+		else sharpen = 1.0-sqrt(-sharpen);
+		inputSampleR -= inputSampleR*fabs(inputSampleR)*sharpen*0.25;
+		//this will take input from exactly -1.0 to 1.0 max
+		inputSampleR *= asymPad;
+		//end first asym section: later boosting can mitigate the extreme
+		//softclipping of one side of the wave
+		//and we are asym clipping more when Tube is cranked, to compensate
+		
+		//original Tube algorithm: powerfactor widens the more linear region of the wave
+		double factor = inputSampleL; //Left channel
+		for (int x = 0; x < powerfactor; x++) factor *= inputSampleL;
+		if ((powerfactor % 2 == 1) && (inputSampleL != 0.0)) factor = (factor/inputSampleL)*fabs(inputSampleL);
+		factor *= gainscaling;
+		inputSampleL -= factor;
+		inputSampleL *= outputscaling;
+		factor = inputSampleR; //Right channel
+		for (int x = 0; x < powerfactor; x++) factor *= inputSampleR;
+		if ((powerfactor % 2 == 1) && (inputSampleR != 0.0)) factor = (factor/inputSampleR)*fabs(inputSampleR);
+		factor *= gainscaling;
+		inputSampleR -= factor;
+		inputSampleR *= outputscaling;
+
+		if (overallscale > 1.9) {
+			double stored = inputSampleL;
+			inputSampleL += previousSampleC; previousSampleC = stored; inputSampleL *= 0.5;
+			stored = inputSampleR;
+			inputSampleR += previousSampleD; previousSampleD = stored; inputSampleR *= 0.5;
+		} //for high sample rates on this plugin we are going to do a simple average
+		//end original Tube. Now we have a boosted fat sound peaking at 0dB exactly
+		
+		//hysteresis and spiky fuzz L
+		double slew = previousSampleE - inputSampleL;
+		if (overallscale > 1.9) {
+			double stored = inputSampleL;
+			inputSampleL += previousSampleE; previousSampleE = stored; inputSampleL *= 0.5;
+		} else previousSampleE = inputSampleL; //for this, need previousSampleC always
+		if (slew > 0.0) slew = 1.0+(sqrt(slew)*0.5);
+		else slew = 1.0-(sqrt(-slew)*0.5);
+		inputSampleL -= inputSampleL*fabs(inputSampleL)*slew*gainscaling;
+		//reusing gainscaling that's part of another algorithm
+		if (inputSampleL > 0.52) inputSampleL = 0.52;
+		if (inputSampleL < -0.52) inputSampleL = -0.52;
+		inputSampleL *= 1.923076923076923;
+		//hysteresis and spiky fuzz R
+		slew = previousSampleF - inputSampleR;
+		if (overallscale > 1.9) {
+			double stored = inputSampleR;
+			inputSampleR += previousSampleF; previousSampleF = stored; inputSampleR *= 0.5;
+		} else previousSampleF = inputSampleR; //for this, need previousSampleC always
+		if (slew > 0.0) slew = 1.0+(sqrt(slew)*0.5);
+		else slew = 1.0-(sqrt(-slew)*0.5);
+		inputSampleR -= inputSampleR*fabs(inputSampleR)*slew*gainscaling;
+		//reusing gainscaling that's part of another algorithm
+		if (inputSampleR > 0.52) inputSampleR = 0.52;
+		if (inputSampleR < -0.52) inputSampleR = -0.52;
+		inputSampleR *= 1.923076923076923;
+		//end hysteresis and spiky fuzz section
+		
+		
+		
+		*out1 = inputSampleL;
+		*out2 = inputSampleR;
+
+		in1++;
+		in2++;
+		out1++;
+		out2++;
+    }
+
+    }
+};
+
+// ---------------------------------------------------------------- Mackity
+struct AwMackity
+{
+    // parameters A, B: 0..1, declared below as in the original
+    double iirSampleAL;
+    double iirSampleBL;
+    double iirSampleAR;
+    double iirSampleBR;
+    double biquadA[15];
+    double biquadB[15];
+    uint32_t fpdL;
+    uint32_t fpdR;
+    float A;
+    float B;
+    void reset()
+    {
+        A = 0.1;
+        B = 1.0;
+        iirSampleAL = 0.0;
+        iirSampleBL = 0.0;
+        iirSampleAR = 0.0;
+        iirSampleBR = 0.0;
+        for (int x = 0; x < 15; x++) {biquadA[x] = 0.0; biquadB[x] = 0.0;}
+        fpdL = 1.0; while (fpdL < 16386) fpdL = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+        fpdR = 1.0; while (fpdR < 16386) fpdR = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+    }
+    void process (float* L, float* R, int sampleFrames, double sr)
+    {
+        (void) sr;
+
+    float* in1 = L;
+    float* in2 = R;
+    float* out1 = L;
+    float* out2 = R;
+
+	double overallscale = 1.0;
+	overallscale /= 44100.0;
+	overallscale *= sr;
+	
+	double inTrim = A*10.0;
+	double outPad = B;
+	inTrim *= inTrim;
+	
+	double iirAmountA = 0.001860867/overallscale;
+	double iirAmountB = 0.000287496/overallscale;
+	
+	biquadB[0] = biquadA[0] = 19160.0 / sr;
+    biquadA[1] = 0.431684981684982;
+	biquadB[1] = 1.1582298;
+	
+	double K = tan(M_PI * biquadA[0]); //lowpass
+	double norm = 1.0 / (1.0 + K / biquadA[1] + K * K);
+	biquadA[2] = K * K * norm;
+	biquadA[3] = 2.0 * biquadA[2];
+	biquadA[4] = biquadA[2];
+	biquadA[5] = 2.0 * (K * K - 1.0) * norm;
+	biquadA[6] = (1.0 - K / biquadA[1] + K * K) * norm;
+	
+	K = tan(M_PI * biquadB[0]);
+	norm = 1.0 / (1.0 + K / biquadB[1] + K * K);
+	biquadB[2] = K * K * norm;
+	biquadB[3] = 2.0 * biquadB[2];
+	biquadB[4] = biquadB[2];
+	biquadB[5] = 2.0 * (K * K - 1.0) * norm;
+	biquadB[6] = (1.0 - K / biquadB[1] + K * K) * norm;
+	
+    while (--sampleFrames >= 0)
+    {
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
+		if (fabs(inputSampleL)<1.18e-23) inputSampleL = fpdL * 1.18e-17;
+		if (fabs(inputSampleR)<1.18e-23) inputSampleR = fpdR * 1.18e-17;
+		
+		if (fabs(iirSampleAL)<1.18e-37) iirSampleAL = 0.0;
+		iirSampleAL = (iirSampleAL * (1.0 - iirAmountA)) + (inputSampleL * iirAmountA);
+		inputSampleL -= iirSampleAL;
+		if (fabs(iirSampleAR)<1.18e-37) iirSampleAR = 0.0;
+		iirSampleAR = (iirSampleAR * (1.0 - iirAmountA)) + (inputSampleR * iirAmountA);
+		inputSampleR -= iirSampleAR;
+		
+		if (inTrim != 1.0) {inputSampleL *= inTrim; inputSampleR *= inTrim;}
+		
+		double outSampleL = biquadA[2]*inputSampleL+biquadA[3]*biquadA[7]+biquadA[4]*biquadA[8]-biquadA[5]*biquadA[9]-biquadA[6]*biquadA[10];
+		biquadA[8] = biquadA[7]; biquadA[7] = inputSampleL; inputSampleL = outSampleL; biquadA[10] = biquadA[9]; biquadA[9] = inputSampleL; //DF1 left
+		
+		double outSampleR = biquadA[2]*inputSampleR+biquadA[3]*biquadA[11]+biquadA[4]*biquadA[12]-biquadA[5]*biquadA[13]-biquadA[6]*biquadA[14];
+		biquadA[12] = biquadA[11]; biquadA[11] = inputSampleR; inputSampleR = outSampleR; biquadA[14] = biquadA[13]; biquadA[13] = inputSampleR; //DF1 right
+		
+		if (inputSampleL > 1.0) inputSampleL = 1.0;
+		if (inputSampleL < -1.0) inputSampleL = -1.0;
+		inputSampleL -= pow(inputSampleL,5)*0.1768;
+		if (inputSampleR > 1.0) inputSampleR = 1.0;
+		if (inputSampleR < -1.0) inputSampleR = -1.0;
+		inputSampleR -= pow(inputSampleR,5)*0.1768;
+		
+		outSampleL = biquadB[2]*inputSampleL+biquadB[3]*biquadB[7]+biquadB[4]*biquadB[8]-biquadB[5]*biquadB[9]-biquadB[6]*biquadB[10];
+		biquadB[8] = biquadB[7]; biquadB[7] = inputSampleL; inputSampleL = outSampleL; biquadB[10] = biquadB[9]; biquadB[9] = inputSampleL; //DF1 left
+		
+		outSampleR = biquadB[2]*inputSampleR+biquadB[3]*biquadB[11]+biquadB[4]*biquadB[12]-biquadB[5]*biquadB[13]-biquadB[6]*biquadB[14];
+		biquadB[12] = biquadB[11]; biquadB[11] = inputSampleR; inputSampleR = outSampleR; biquadB[14] = biquadB[13]; biquadB[13] = inputSampleR; //DF1 right
+		
+		if (fabs(iirSampleBL)<1.18e-37) iirSampleBL = 0.0;
+		iirSampleBL = (iirSampleBL * (1.0 - iirAmountB)) + (inputSampleL * iirAmountB);
+		inputSampleL -= iirSampleBL;
+		if (fabs(iirSampleBR)<1.18e-37) iirSampleBR = 0.0;
+		iirSampleBR = (iirSampleBR * (1.0 - iirAmountB)) + (inputSampleR * iirAmountB);
+		inputSampleR -= iirSampleBR;
+		
+		if (outPad != 1.0) {inputSampleL *= outPad; inputSampleR *= outPad;}
+		
+		
+		
+		*out1 = inputSampleL;
+		*out2 = inputSampleR;
+
+		*in1++;
+		*in2++;
+		*out1++;
+		*out2++;
+    }
+
+    }
+};
+
+// ---------------------------------------------------------------- Distortion
+struct AwDistortion
+{
+    // parameters A, B, C, D: 0..1, declared below as in the original
+    double previousInL[9];
+    double previousOutL[9];
+    double previousInR[9];
+    double previousOutR[9];
+    uint32_t fpdL;
+    uint32_t fpdR;
+    float A;
+    float B;
+    float C;
+    float D;
+    void reset()
+    {
+        A = 0.5;
+        B = 0.5;
+        C = 0.5;
+        D = 1.0;
+        for (int x = 0; x < 9; x++) {
+        previousInL[x] = 0.0; previousOutL[x] = 0.0;
+        previousInR[x] = 0.0; previousOutR[x] = 0.0;
+        }
+        fpdL = 1.0; while (fpdL < 16386) fpdL = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+        fpdR = 1.0; while (fpdR < 16386) fpdR = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+    }
+    void process (float* L, float* R, int sampleFrames, double sr)
+    {
+        (void) sr;
+
+    float* in1 = L;
+    float* in2 = R;
+    float* out1 = L;
+    float* out2 = R;
+
+	int stages = (int)floor(sr/25000.0);
+	if (stages > 8) stages = 8;
+	double input = pow(10.0,((A-0.5)*24.0)/20.0);
+	int mode = (int) ( B * 4.999 );
+	double output = pow(10.0,((C-0.5)*24.0)/20.0);
+	double wet = D;
+    
+    while (--sampleFrames >= 0)
+    {
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
+		if (fabs(inputSampleL)<1.18e-23) inputSampleL = fpdL * 1.18e-17;
+		if (fabs(inputSampleR)<1.18e-23) inputSampleR = fpdR * 1.18e-17;
+		double drySampleL = inputSampleL;
+		double drySampleR = inputSampleR;
+		
+		inputSampleL *= input;
+		inputSampleR *= input;
+		
+		for (int x = 0; x < stages; x++) {
+			double temp;
+			temp = (inputSampleL+previousInL[x])*0.5;
+			previousInL[x] = inputSampleL;
+			inputSampleL = temp;
+			temp = (inputSampleR+previousInR[x])*0.5;
+			previousInR[x] = inputSampleR;
+			inputSampleR = temp;
+		}
+		
+		switch (mode)
+		{
+			case 0: //Density
+				if (inputSampleL > 1.570796326794897) inputSampleL = 1.570796326794897;
+				if (inputSampleL < -1.570796326794897) inputSampleL = -1.570796326794897;
+				if (inputSampleR > 1.570796326794897) inputSampleR = 1.570796326794897;
+				if (inputSampleR < -1.570796326794897) inputSampleR = -1.570796326794897;
+				//clip to 1.570796326794897 to reach maximum output
+				inputSampleL = sin(inputSampleL);
+				inputSampleR = sin(inputSampleR);
+				break;
+			case 1: //Drive				
+				if (inputSampleL > 1.0) inputSampleL = 1.0;
+				if (inputSampleL < -1.0) inputSampleL = -1.0;
+				if (inputSampleR > 1.0) inputSampleR = 1.0;
+				if (inputSampleR < -1.0) inputSampleR = -1.0;
+				inputSampleL -= (inputSampleL * (fabs(inputSampleL) * 0.6) * (fabs(inputSampleL) * 0.6));
+				inputSampleR -= (inputSampleR * (fabs(inputSampleR) * 0.6) * (fabs(inputSampleR) * 0.6));
+				inputSampleL *= 1.5;
+				inputSampleR *= 1.5;
+				break;
+			case 2: //Spiral
+				if (inputSampleL > 1.2533141373155) inputSampleL = 1.2533141373155;
+				if (inputSampleL < -1.2533141373155) inputSampleL = -1.2533141373155;
+				if (inputSampleR > 1.2533141373155) inputSampleR = 1.2533141373155;
+				if (inputSampleR < -1.2533141373155) inputSampleR = -1.2533141373155;
+				//clip to 1.2533141373155 to reach maximum output
+				inputSampleL = sin(inputSampleL * fabs(inputSampleL)) / ((fabs(inputSampleL) == 0.0) ?1:fabs(inputSampleL));
+				inputSampleR = sin(inputSampleR * fabs(inputSampleR)) / ((fabs(inputSampleR) == 0.0) ?1:fabs(inputSampleR));
+				break;
+			case 3: //Mojo
+				double mojo; mojo = pow(fabs(inputSampleL),0.25);
+				if (mojo > 0.0) inputSampleL = (sin(inputSampleL * mojo * M_PI * 0.5) / mojo) * 0.987654321;
+				mojo = pow(fabs(inputSampleR),0.25);
+				if (mojo > 0.0) inputSampleR = (sin(inputSampleR * mojo * M_PI * 0.5) / mojo) * 0.987654321;
+				//mojo is the one that flattens WAAAAY out very softly before wavefolding				
+				break;
+			case 4: //Dyno
+				double dyno; dyno = pow(fabs(inputSampleL),4);
+				if (dyno > 0.0) inputSampleL = (sin(inputSampleL * dyno) / dyno) * 1.1654321;
+				dyno = pow(fabs(inputSampleR),4);
+				if (dyno > 0.0) inputSampleR = (sin(inputSampleR * dyno) / dyno) * 1.1654321;
+				//dyno is the one that tries to raise peak energy				
+				break;
+		}				
+		
+		for (int x = 1; x < (stages/2); x++) {
+			double temp;
+			temp = (inputSampleL+previousOutL[x])*0.5;
+			previousOutL[x] = inputSampleL;
+			inputSampleL = temp;
+			temp = (inputSampleR+previousOutR[x])*0.5;
+			previousOutR[x] = inputSampleR;
+			inputSampleR = temp;
+		}		
+
+		if (output != 1.0) {
+			inputSampleL *= output;
+			inputSampleR *= output;
+		}
+		
+		if (wet !=1.0) {
+			inputSampleL = (inputSampleL * wet) + (drySampleL * (1.0-wet));
+			inputSampleR = (inputSampleR * wet) + (drySampleR * (1.0-wet));
+		}
+		
+		
+		
+		*out1 = inputSampleL;
+		*out2 = inputSampleR;
+		
+		*in1++;
+		*in2++;
+		*out1++;
+		*out2++;
+    }
+
+    }
+};
+
+// ---------------------------------------------------------------- Cabs
+struct AwCabs
+{
+    // parameters A, B, C, D, E, F: 0..1, declared below as in the original
+    double ataLast3SampleL;
+    double ataLast2SampleL;
+    double ataLast1SampleL;
+    double ataHalfwaySampleL;
+    double ataHalfDrySampleL;
+    double ataHalfDiffSampleL;
+    double ataAL;
+    double ataBL;
+    double ataCL;
+    double ataDrySampleL;
+    double ataDiffSampleL;
+    double ataPrevDiffSampleL;
+    double bL[90];
+    double lastSampleL;
+    double lastHalfSampleL;
+    double lastPostSampleL;
+    double lastPostHalfSampleL;
+    double postPostSampleL;
+    double dL[21];
+    double controlL;
+    double iirHeadBumpAL;
+    double iirHeadBumpBL;
+    double iirHalfHeadBumpAL;
+    double iirHalfHeadBumpBL;
+    double lastRefL[7];
+    double ataLast3SampleR;
+    double ataLast2SampleR;
+    double ataLast1SampleR;
+    double ataHalfwaySampleR;
+    double ataHalfDrySampleR;
+    double ataHalfDiffSampleR;
+    double ataAR;
+    double ataBR;
+    double ataCR;
+    double ataDrySampleR;
+    double ataDiffSampleR;
+    double ataPrevDiffSampleR;
+    double bR[90];
+    double lastSampleR;
+    double lastHalfSampleR;
+    double lastPostSampleR;
+    double lastPostHalfSampleR;
+    double postPostSampleR;
+    double dR[21];
+    double controlR;
+    double iirHeadBumpAR;
+    double iirHeadBumpBR;
+    double iirHalfHeadBumpAR;
+    double iirHalfHeadBumpBR;
+    double lastRefR[7];
+    bool flip;
+    bool ataFlip;
+    int gcount;
+    int cycle;
+    uint32_t fpdL;
+    uint32_t fpdR;
+    float A;
+    float B;
+    float C;
+    float D;
+    float E;
+    float F;
+    void reset()
+    {
+        A = 0.0;
+        B = 0.66;
+        C = 0.33;
+        D = 0.66;
+        E = 0.33;
+        F = 0.5;
+        ataLast3SampleL = ataLast2SampleL = ataLast1SampleL = 0.0;
+        ataHalfwaySampleL = ataHalfDrySampleL = ataHalfDiffSampleL = 0.0;
+        ataAL = ataBL = ataCL = ataDrySampleL = ataDiffSampleL = ataPrevDiffSampleL = 0.0;
+        for(int count = 0; count < 90; count++) {bL[count] = 0;}
+        lastSampleL = 0.0;
+        lastHalfSampleL = 0.0;
+        lastPostSampleL = 0.0;
+        lastPostHalfSampleL = 0.0;
+        postPostSampleL = 0.0;
+        for(int count = 0; count < 20; count++) {dL[count] = 0;}
+        controlL = 0;
+        iirHeadBumpAL = 0.0;
+        iirHeadBumpBL = 0.0;
+        iirHalfHeadBumpAL = 0.0;
+        iirHalfHeadBumpBL = 0.0;
+        for(int count = 0; count < 6; count++) lastRefL[count] = 0.0;
+        ataLast3SampleR = ataLast2SampleR = ataLast1SampleR = 0.0;
+        ataHalfwaySampleR = ataHalfDrySampleR = ataHalfDiffSampleR = 0.0;
+        ataAR = ataBR = ataCR = ataDrySampleR = ataDiffSampleR = ataPrevDiffSampleR = 0.0;
+        for(int count = 0; count < 90; count++) {bR[count] = 0;}
+        lastSampleR = 0.0;
+        lastHalfSampleR = 0.0;
+        lastPostSampleR = 0.0;
+        lastPostHalfSampleR = 0.0;
+        postPostSampleR = 0.0;
+        for(int count = 0; count < 20; count++) {dR[count] = 0;}
+        controlR = 0;
+        iirHeadBumpAR = 0.0;
+        iirHeadBumpBR = 0.0;
+        iirHalfHeadBumpAR = 0.0;
+        iirHalfHeadBumpBR = 0.0;
+        for(int count = 0; count < 6; count++) lastRefR[count] = 0.0;
+        flip = false;
+        ataFlip = false;
+        gcount = 0;
+        cycle = 0;
+        fpdL = 1.0; while (fpdL < 16386) fpdL = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+        fpdR = 1.0; while (fpdR < 16386) fpdR = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+    }
+    void process (float* L, float* R, int sampleFrames, double sr)
+    {
+        (void) sr;
+
+    float* in1 = L;
+    float* in2 = R;
+    float* out1 = L;
+    float* out2 = R;
+
+	double overallscale = 1.0;
+	overallscale /= 44100.0;
+	overallscale *= sr;
+	int cycleEnd = floor(overallscale);
+	if (cycleEnd < 1) cycleEnd = 1;
+	if (cycleEnd > 4) cycleEnd = 4;
+	//this is going to be 2 for 88.1 or 96k, 3 for silly people, 4 for 176 or 192k
+	if (cycle > cycleEnd-1) cycle = cycleEnd-1; //sanity check
+	
+	int speaker = (int)(floor( A * 5.999 )+1);
+	double colorIntensity = pow(B,4);
+	double correctboost = 1.0 + (colorIntensity*4);
+	double correctdrygain = 1.0 - colorIntensity;
+	double threshold = pow((1.0-C),5)+0.021; //room loud is slew
+	double rarefaction = cbrt(threshold);
+	double postThreshold = sqrt(rarefaction);
+	double postRarefaction = cbrt(postThreshold);
+	double postTrim = sqrt(postRarefaction);
+	double HeadBumpFreq = 0.0298+((1.0-D)/8.0);
+	double LowsPad = 0.12 + (HeadBumpFreq*12.0);
+	double dcblock = pow(HeadBumpFreq,2) / 8.0;
+	double heavy = pow(E,3); //wet of head bump
+	double output = pow(F,2);
+	double dynamicconv = 5.0;
+	dynamicconv *= pow(B,2);
+	dynamicconv *= pow(C,2);
+	//set constants for sag speed
+	int offsetA = 4+((int)(D*5.0));
+	
+    while (--sampleFrames >= 0)
+    {
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
+		if (fabs(inputSampleL)<1.18e-23) inputSampleL = fpdL * 1.18e-17;
+		if (fabs(inputSampleR)<1.18e-23) inputSampleR = fpdR * 1.18e-17;
+
+		cycle++;
+		if (cycle == cycleEnd) { //hit the end point and we do a chorus sample
+			//everything in here is undersampled, including the dry/wet		
+			
+			double ataDrySampleL = inputSampleL;		
+			double ataHalfwaySampleL = (inputSampleL + ataLast1SampleL + ((-ataLast2SampleL + ataLast3SampleL) * 0.05)) / 2.0;
+			double ataHalfDrySampleL = ataHalfwaySampleL;
+			ataLast3SampleL = ataLast2SampleL; ataLast2SampleL = ataLast1SampleL; ataLast1SampleL = inputSampleL; //-----------------
+			double ataDrySampleR = inputSampleR;		
+			double ataHalfwaySampleR = (inputSampleR + ataLast1SampleR + ((-ataLast2SampleR + ataLast3SampleR) * 0.05)) / 2.0;
+			double ataHalfDrySampleR = ataHalfwaySampleR;
+			ataLast3SampleR = ataLast2SampleR; ataLast2SampleR = ataLast1SampleR; ataLast1SampleR = inputSampleR;
+			//setting up oversampled special antialiasing
+			//pre-center code on inputSample and halfwaySample in parallel
+			//begin raw sample- inputSample and ataDrySample handled separately here
+			double clamp = inputSampleL - lastSampleL;
+			if (clamp > threshold) inputSampleL = lastSampleL + threshold;
+			if (-clamp > rarefaction) inputSampleL = lastSampleL - rarefaction;
+			lastSampleL = inputSampleL; //----------------------------------------------
+			clamp = inputSampleR - lastSampleR;
+			if (clamp > threshold) inputSampleR = lastSampleR + threshold;
+			if (-clamp > rarefaction) inputSampleR = lastSampleR - rarefaction;
+			lastSampleR = inputSampleR;
+			//end raw sample
+			
+			//begin interpolated sample- change inputSample -> ataHalfwaySample, ataDrySample -> ataHalfDrySample
+			clamp = ataHalfwaySampleL - lastHalfSampleL;
+			if (clamp > threshold) ataHalfwaySampleL = lastHalfSampleL + threshold;
+			if (-clamp > rarefaction) ataHalfwaySampleL = lastHalfSampleL - rarefaction;
+			lastHalfSampleL = ataHalfwaySampleL; //-------------------------------------------
+			clamp = ataHalfwaySampleR - lastHalfSampleR;
+			if (clamp > threshold) ataHalfwaySampleR = lastHalfSampleR + threshold;
+			if (-clamp > rarefaction) ataHalfwaySampleR = lastHalfSampleR - rarefaction;
+			lastHalfSampleR = ataHalfwaySampleR;
+			//end interpolated sample
+			
+			//begin center code handling conv stuff tied to 44.1K, or stuff in time domain like delays
+			ataHalfwaySampleL -= inputSampleL;
+			ataHalfwaySampleR -= inputSampleR;
+			//retain only difference with raw signal
+			
+			if (gcount < 0 || gcount > 10) gcount = 10;
+			
+			dL[gcount+10] = dL[gcount] = fabs(inputSampleL);
+			controlL += (dL[gcount] / offsetA);
+			controlL -= (dL[gcount+offsetA] / offsetA);
+			controlL -= 0.0001;				
+			if (controlL < 0) controlL = 0;
+			if (controlL > 13) controlL = 13; //-------------------------
+			dR[gcount+10] = dR[gcount] = fabs(inputSampleR);
+			controlR += (dR[gcount] / offsetA);
+			controlR -= (dR[gcount+offsetA] / offsetA);
+			controlR -= 0.0001;				
+			if (controlR < 0) controlR = 0;
+			if (controlR > 13) controlR = 13;
+			
+			gcount--;
+			
+			double applyconvL = (controlL / offsetA) * dynamicconv;
+			double applyconvR = (controlR / offsetA) * dynamicconv;
+			//now we have a 'sag' style average to apply to the conv
+			bL[82] = bL[81]; bL[81] = bL[80]; bL[80] = bL[79]; 
+			bL[79] = bL[78]; bL[78] = bL[77]; bL[77] = bL[76]; bL[76] = bL[75]; bL[75] = bL[74]; bL[74] = bL[73]; bL[73] = bL[72]; bL[72] = bL[71]; 
+			bL[71] = bL[70]; bL[70] = bL[69]; bL[69] = bL[68]; bL[68] = bL[67]; bL[67] = bL[66]; bL[66] = bL[65]; bL[65] = bL[64]; bL[64] = bL[63]; 
+			bL[63] = bL[62]; bL[62] = bL[61]; bL[61] = bL[60]; bL[60] = bL[59]; bL[59] = bL[58]; bL[58] = bL[57]; bL[57] = bL[56]; bL[56] = bL[55]; 
+			bL[55] = bL[54]; bL[54] = bL[53]; bL[53] = bL[52]; bL[52] = bL[51]; bL[51] = bL[50]; bL[50] = bL[49]; bL[49] = bL[48]; bL[48] = bL[47]; 
+			bL[47] = bL[46]; bL[46] = bL[45]; bL[45] = bL[44]; bL[44] = bL[43]; bL[43] = bL[42]; bL[42] = bL[41]; bL[41] = bL[40]; bL[40] = bL[39]; 
+			bL[39] = bL[38]; bL[38] = bL[37]; bL[37] = bL[36]; bL[36] = bL[35]; bL[35] = bL[34]; bL[34] = bL[33]; bL[33] = bL[32]; bL[32] = bL[31]; 
+			bL[31] = bL[30]; bL[30] = bL[29]; bL[29] = bL[28]; bL[28] = bL[27]; bL[27] = bL[26]; bL[26] = bL[25]; bL[25] = bL[24]; bL[24] = bL[23]; 
+			bL[23] = bL[22]; bL[22] = bL[21]; bL[21] = bL[20]; bL[20] = bL[19]; bL[19] = bL[18]; bL[18] = bL[17]; bL[17] = bL[16]; bL[16] = bL[15]; 
+			bL[15] = bL[14]; bL[14] = bL[13]; bL[13] = bL[12]; bL[12] = bL[11]; bL[11] = bL[10]; bL[10] = bL[9]; bL[9] = bL[8]; bL[8] = bL[7]; 
+			bL[7] = bL[6]; bL[6] = bL[5]; bL[5] = bL[4]; bL[4] = bL[3]; bL[3] = bL[2]; bL[2] = bL[1]; bL[1] = bL[0]; bL[0] = inputSampleL; //-------
+			bR[82] = bR[81]; bR[81] = bR[80]; bR[80] = bR[79]; 
+			bR[79] = bR[78]; bR[78] = bR[77]; bR[77] = bR[76]; bR[76] = bR[75]; bR[75] = bR[74]; bR[74] = bR[73]; bR[73] = bR[72]; bR[72] = bR[71]; 
+			bR[71] = bR[70]; bR[70] = bR[69]; bR[69] = bR[68]; bR[68] = bR[67]; bR[67] = bR[66]; bR[66] = bR[65]; bR[65] = bR[64]; bR[64] = bR[63]; 
+			bR[63] = bR[62]; bR[62] = bR[61]; bR[61] = bR[60]; bR[60] = bR[59]; bR[59] = bR[58]; bR[58] = bR[57]; bR[57] = bR[56]; bR[56] = bR[55]; 
+			bR[55] = bR[54]; bR[54] = bR[53]; bR[53] = bR[52]; bR[52] = bR[51]; bR[51] = bR[50]; bR[50] = bR[49]; bR[49] = bR[48]; bR[48] = bR[47]; 
+			bR[47] = bR[46]; bR[46] = bR[45]; bR[45] = bR[44]; bR[44] = bR[43]; bR[43] = bR[42]; bR[42] = bR[41]; bR[41] = bR[40]; bR[40] = bR[39]; 
+			bR[39] = bR[38]; bR[38] = bR[37]; bR[37] = bR[36]; bR[36] = bR[35]; bR[35] = bR[34]; bR[34] = bR[33]; bR[33] = bR[32]; bR[32] = bR[31]; 
+			bR[31] = bR[30]; bR[30] = bR[29]; bR[29] = bR[28]; bR[28] = bR[27]; bR[27] = bR[26]; bR[26] = bR[25]; bR[25] = bR[24]; bR[24] = bR[23]; 
+			bR[23] = bR[22]; bR[22] = bR[21]; bR[21] = bR[20]; bR[20] = bR[19]; bR[19] = bR[18]; bR[18] = bR[17]; bR[17] = bR[16]; bR[16] = bR[15]; 
+			bR[15] = bR[14]; bR[14] = bR[13]; bR[13] = bR[12]; bR[12] = bR[11]; bR[11] = bR[10]; bR[10] = bR[9]; bR[9] = bR[8]; bR[8] = bR[7]; 
+			bR[7] = bR[6]; bR[6] = bR[5]; bR[5] = bR[4]; bR[4] = bR[3]; bR[3] = bR[2]; bR[2] = bR[1]; bR[1] = bR[0]; bR[0] = inputSampleR;
+			//load conv
+			
+			double tempSampleL = 0.0; //---------
+			double tempSampleR = 0.0; //set up for applying the cab sound
+			switch (speaker)
+			{
+				case 1:
+					//begin HighPowerStack conv L
+					tempSampleL += (bL[1] * (1.29550481610475132  + (0.19713872057074355*applyconvL)));
+					tempSampleL += (bL[2] * (1.42302569895462616  + (0.30599505521284787*applyconvL)));
+					tempSampleL += (bL[3] * (1.28728195804197565  + (0.23168333460446133*applyconvL)));
+					tempSampleL += (bL[4] * (0.88553784290822690  + (0.14263256172918892*applyconvL)));
+					tempSampleL += (bL[5] * (0.37129054918432319  + (0.00150040944205920*applyconvL)));
+					tempSampleL -= (bL[6] * (0.12150959412556320  + (0.32776273620569107*applyconvL)));
+					tempSampleL -= (bL[7] * (0.44900065463203775  + (0.74101214925298819*applyconvL)));
+					tempSampleL -= (bL[8] * (0.54058781908186482  + (1.07821707459008387*applyconvL)));
+					tempSampleL -= (bL[9] * (0.49361966401791391  + (1.23540109014850508*applyconvL)));
+					tempSampleL -= (bL[10] * (0.39819495093078133  + (1.11247213730917749*applyconvL)));
+					tempSampleL -= (bL[11] * (0.31379279985435521  + (0.80330360359638298*applyconvL)));
+					tempSampleL -= (bL[12] * (0.30744359242808555  + (0.42132528876858205*applyconvL)));
+					tempSampleL -= (bL[13] * (0.33943170284673974  + (0.09183418349389982*applyconvL)));
+					tempSampleL -= (bL[14] * (0.33838775119286391  - (0.06453051658561271*applyconvL)));
+					tempSampleL -= (bL[15] * (0.30682305697961665  - (0.09549380253249232*applyconvL)));
+					tempSampleL -= (bL[16] * (0.23408741339295336  - (0.08083404732361277*applyconvL)));
+					tempSampleL -= (bL[17] * (0.10411746814025019  + (0.00253651281245780*applyconvL)));
+					tempSampleL += (bL[18] * (0.00133623776084696  - (0.04447267870865820*applyconvL)));
+					tempSampleL += (bL[19] * (0.02461903992114161  + (0.07530671732655550*applyconvL)));
+					tempSampleL += (bL[20] * (0.02086715842475373  + (0.22795860236804899*applyconvL)));
+					tempSampleL += (bL[21] * (0.02761433637100917  + (0.26108320417844094*applyconvL)));
+					tempSampleL += (bL[22] * (0.04475285369162533  + (0.19160705011061663*applyconvL)));
+					tempSampleL += (bL[23] * (0.09447338372862381  + (0.03681550508743799*applyconvL)));
+					tempSampleL += (bL[24] * (0.13445890343722280  - (0.13713036462146147*applyconvL)));
+					tempSampleL += (bL[25] * (0.13872868945088121  - (0.22401242373298191*applyconvL)));
+					tempSampleL += (bL[26] * (0.14915650097434549  - (0.26718804981526367*applyconvL)));
+					tempSampleL += (bL[27] * (0.12766643217091783  - (0.27745664795660430*applyconvL)));
+					tempSampleL += (bL[28] * (0.03675849788393101  - (0.18338278173550679*applyconvL)));
+					tempSampleL -= (bL[29] * (0.06307306864232835  + (0.06089480869040766*applyconvL)));
+					tempSampleL -= (bL[30] * (0.14947389348962944  + (0.04642103054798480*applyconvL)));
+					tempSampleL -= (bL[31] * (0.25235266566401526  + (0.08423062596460507*applyconvL)));
+					tempSampleL -= (bL[32] * (0.33496344048679683  + (0.09808328256677995*applyconvL)));
+					tempSampleL -= (bL[33] * (0.36590030482175445  + (0.10622650888958179*applyconvL)));
+					tempSampleL -= (bL[34] * (0.35015197011464372  + (0.08982043516016047*applyconvL)));
+					tempSampleL -= (bL[35] * (0.26808437585665090  + (0.00735561860229533*applyconvL)));
+					tempSampleL -= (bL[36] * (0.11624318543291220  - (0.07142484314510467*applyconvL)));
+					tempSampleL += (bL[37] * (0.05617084165377551  + (0.11785854050350089*applyconvL)));
+					tempSampleL += (bL[38] * (0.20540028692589385  + (0.20479174663329586*applyconvL)));
+					tempSampleL += (bL[39] * (0.30455415003043818  + (0.29074864580096849*applyconvL)));
+					tempSampleL += (bL[40] * (0.33810750937829476  + (0.29182307921316802*applyconvL)));
+					tempSampleL += (bL[41] * (0.31936133365277430  + (0.26535537727394987*applyconvL)));
+					tempSampleL += (bL[42] * (0.27388548321981876  + (0.19735049990538350*applyconvL)));
+					tempSampleL += (bL[43] * (0.21454597517994098  + (0.06415909270247236*applyconvL)));
+					tempSampleL += (bL[44] * (0.15001045817707717  - (0.03831118543404573*applyconvL)));
+					tempSampleL += (bL[45] * (0.07283437284653138  - (0.09281952429543777*applyconvL)));
+					tempSampleL -= (bL[46] * (0.03917872184241358  + (0.14306291461398810*applyconvL)));
+					tempSampleL -= (bL[47] * (0.16695932032148642  + (0.19138995946950504*applyconvL)));
+					tempSampleL -= (bL[48] * (0.27055854466909462  + (0.22531296466343192*applyconvL)));
+					tempSampleL -= (bL[49] * (0.33256357307578271  + (0.23305840475692102*applyconvL)));
+					tempSampleL -= (bL[50] * (0.33459770116834442  + (0.24091822618917569*applyconvL)));
+					tempSampleL -= (bL[51] * (0.27156687236338090  + (0.24062938573512443*applyconvL)));
+					tempSampleL -= (bL[52] * (0.17197093288412094  + (0.19083085091993421*applyconvL)));
+					tempSampleL -= (bL[53] * (0.06738628195910543  + (0.10268609751019808*applyconvL)));
+					tempSampleL += (bL[54] * (0.00222429218204290  + (0.01439664435720548*applyconvL)));
+					tempSampleL += (bL[55] * (0.01346992803494091  + (0.15947137113534526*applyconvL)));
+					tempSampleL -= (bL[56] * (0.02038911881377448  - (0.26763170752416160*applyconvL)));
+					tempSampleL -= (bL[57] * (0.08233579178189687  - (0.29415931086406055*applyconvL)));
+					tempSampleL -= (bL[58] * (0.15447855089824883  - (0.26489186990840807*applyconvL)));
+					tempSampleL -= (bL[59] * (0.20518281113362655  - (0.16135382257522859*applyconvL)));
+					tempSampleL -= (bL[60] * (0.22244686050232007  + (0.00847180390247432*applyconvL)));
+					tempSampleL -= (bL[61] * (0.21849243134998034  + (0.14460595245753741*applyconvL)));
+					tempSampleL -= (bL[62] * (0.20256105734574054  + (0.18932793221831667*applyconvL)));
+					tempSampleL -= (bL[63] * (0.18604070054295399  + (0.17250665610927965*applyconvL)));
+					tempSampleL -= (bL[64] * (0.17222844322058231  + (0.12992472027850357*applyconvL)));
+					tempSampleL -= (bL[65] * (0.14447856616566443  + (0.09089219002147308*applyconvL)));
+					tempSampleL -= (bL[66] * (0.10385520794251019  + (0.08600465834570559*applyconvL)));
+					tempSampleL -= (bL[67] * (0.07124435678265063  + (0.09071532210549428*applyconvL)));
+					tempSampleL -= (bL[68] * (0.05216857461197572  + (0.06794061706070262*applyconvL)));
+					tempSampleL -= (bL[69] * (0.05235381920184123  + (0.02818101717909346*applyconvL)));
+					tempSampleL -= (bL[70] * (0.07569701245553526  - (0.00634228544764946*applyconvL)));
+					tempSampleL -= (bL[71] * (0.10320125382718826  - (0.02751486906644141*applyconvL)));
+					tempSampleL -= (bL[72] * (0.12122120969079088  - (0.05434007312178933*applyconvL)));
+					tempSampleL -= (bL[73] * (0.13438969117200902  - (0.09135218559713874*applyconvL)));
+					tempSampleL -= (bL[74] * (0.13534390437529981  - (0.10437672041458675*applyconvL)));
+					tempSampleL -= (bL[75] * (0.11424128854188388  - (0.08693450726462598*applyconvL)));
+					tempSampleL -= (bL[76] * (0.08166894518596159  - (0.06949989431475120*applyconvL)));
+					tempSampleL -= (bL[77] * (0.04293976378555305  - (0.05718625137421843*applyconvL)));
+					tempSampleL += (bL[78] * (0.00933076320644409  + (0.01728285211520138*applyconvL)));
+					tempSampleL += (bL[79] * (0.06450430362918153  - (0.02492994833691022*applyconvL)));
+					tempSampleL += (bL[80] * (0.10187400687649277  - (0.03578455940532403*applyconvL)));
+					tempSampleL += (bL[81] * (0.11039763294094571  - (0.03995523517573508*applyconvL)));
+					tempSampleL += (bL[82] * (0.08557960776024547  - (0.03482514309492527*applyconvL)));
+					tempSampleL += (bL[83] * (0.02730881850805332  - (0.00514750108411127*applyconvL)));
+					//begin HighPowerStack conv R
+					tempSampleR += (bR[1] * (1.29550481610475132  + (0.19713872057074355*applyconvR)));
+					tempSampleR += (bR[2] * (1.42302569895462616  + (0.30599505521284787*applyconvR)));
+					tempSampleR += (bR[3] * (1.28728195804197565  + (0.23168333460446133*applyconvR)));
+					tempSampleR += (bR[4] * (0.88553784290822690  + (0.14263256172918892*applyconvR)));
+					tempSampleR += (bR[5] * (0.37129054918432319  + (0.00150040944205920*applyconvR)));
+					tempSampleR -= (bR[6] * (0.12150959412556320  + (0.32776273620569107*applyconvR)));
+					tempSampleR -= (bR[7] * (0.44900065463203775  + (0.74101214925298819*applyconvR)));
+					tempSampleR -= (bR[8] * (0.54058781908186482  + (1.07821707459008387*applyconvR)));
+					tempSampleR -= (bR[9] * (0.49361966401791391  + (1.23540109014850508*applyconvR)));
+					tempSampleR -= (bR[10] * (0.39819495093078133  + (1.11247213730917749*applyconvR)));
+					tempSampleR -= (bR[11] * (0.31379279985435521  + (0.80330360359638298*applyconvR)));
+					tempSampleR -= (bR[12] * (0.30744359242808555  + (0.42132528876858205*applyconvR)));
+					tempSampleR -= (bR[13] * (0.33943170284673974  + (0.09183418349389982*applyconvR)));
+					tempSampleR -= (bR[14] * (0.33838775119286391  - (0.06453051658561271*applyconvR)));
+					tempSampleR -= (bR[15] * (0.30682305697961665  - (0.09549380253249232*applyconvR)));
+					tempSampleR -= (bR[16] * (0.23408741339295336  - (0.08083404732361277*applyconvR)));
+					tempSampleR -= (bR[17] * (0.10411746814025019  + (0.00253651281245780*applyconvR)));
+					tempSampleR += (bR[18] * (0.00133623776084696  - (0.04447267870865820*applyconvR)));
+					tempSampleR += (bR[19] * (0.02461903992114161  + (0.07530671732655550*applyconvR)));
+					tempSampleR += (bR[20] * (0.02086715842475373  + (0.22795860236804899*applyconvR)));
+					tempSampleR += (bR[21] * (0.02761433637100917  + (0.26108320417844094*applyconvR)));
+					tempSampleR += (bR[22] * (0.04475285369162533  + (0.19160705011061663*applyconvR)));
+					tempSampleR += (bR[23] * (0.09447338372862381  + (0.03681550508743799*applyconvR)));
+					tempSampleR += (bR[24] * (0.13445890343722280  - (0.13713036462146147*applyconvR)));
+					tempSampleR += (bR[25] * (0.13872868945088121  - (0.22401242373298191*applyconvR)));
+					tempSampleR += (bR[26] * (0.14915650097434549  - (0.26718804981526367*applyconvR)));
+					tempSampleR += (bR[27] * (0.12766643217091783  - (0.27745664795660430*applyconvR)));
+					tempSampleR += (bR[28] * (0.03675849788393101  - (0.18338278173550679*applyconvR)));
+					tempSampleR -= (bR[29] * (0.06307306864232835  + (0.06089480869040766*applyconvR)));
+					tempSampleR -= (bR[30] * (0.14947389348962944  + (0.04642103054798480*applyconvR)));
+					tempSampleR -= (bR[31] * (0.25235266566401526  + (0.08423062596460507*applyconvR)));
+					tempSampleR -= (bR[32] * (0.33496344048679683  + (0.09808328256677995*applyconvR)));
+					tempSampleR -= (bR[33] * (0.36590030482175445  + (0.10622650888958179*applyconvR)));
+					tempSampleR -= (bR[34] * (0.35015197011464372  + (0.08982043516016047*applyconvR)));
+					tempSampleR -= (bR[35] * (0.26808437585665090  + (0.00735561860229533*applyconvR)));
+					tempSampleR -= (bR[36] * (0.11624318543291220  - (0.07142484314510467*applyconvR)));
+					tempSampleR += (bR[37] * (0.05617084165377551  + (0.11785854050350089*applyconvR)));
+					tempSampleR += (bR[38] * (0.20540028692589385  + (0.20479174663329586*applyconvR)));
+					tempSampleR += (bR[39] * (0.30455415003043818  + (0.29074864580096849*applyconvR)));
+					tempSampleR += (bR[40] * (0.33810750937829476  + (0.29182307921316802*applyconvR)));
+					tempSampleR += (bR[41] * (0.31936133365277430  + (0.26535537727394987*applyconvR)));
+					tempSampleR += (bR[42] * (0.27388548321981876  + (0.19735049990538350*applyconvR)));
+					tempSampleR += (bR[43] * (0.21454597517994098  + (0.06415909270247236*applyconvR)));
+					tempSampleR += (bR[44] * (0.15001045817707717  - (0.03831118543404573*applyconvR)));
+					tempSampleR += (bR[45] * (0.07283437284653138  - (0.09281952429543777*applyconvR)));
+					tempSampleR -= (bR[46] * (0.03917872184241358  + (0.14306291461398810*applyconvR)));
+					tempSampleR -= (bR[47] * (0.16695932032148642  + (0.19138995946950504*applyconvR)));
+					tempSampleR -= (bR[48] * (0.27055854466909462  + (0.22531296466343192*applyconvR)));
+					tempSampleR -= (bR[49] * (0.33256357307578271  + (0.23305840475692102*applyconvR)));
+					tempSampleR -= (bR[50] * (0.33459770116834442  + (0.24091822618917569*applyconvR)));
+					tempSampleR -= (bR[51] * (0.27156687236338090  + (0.24062938573512443*applyconvR)));
+					tempSampleR -= (bR[52] * (0.17197093288412094  + (0.19083085091993421*applyconvR)));
+					tempSampleR -= (bR[53] * (0.06738628195910543  + (0.10268609751019808*applyconvR)));
+					tempSampleR += (bR[54] * (0.00222429218204290  + (0.01439664435720548*applyconvR)));
+					tempSampleR += (bR[55] * (0.01346992803494091  + (0.15947137113534526*applyconvR)));
+					tempSampleR -= (bR[56] * (0.02038911881377448  - (0.26763170752416160*applyconvR)));
+					tempSampleR -= (bR[57] * (0.08233579178189687  - (0.29415931086406055*applyconvR)));
+					tempSampleR -= (bR[58] * (0.15447855089824883  - (0.26489186990840807*applyconvR)));
+					tempSampleR -= (bR[59] * (0.20518281113362655  - (0.16135382257522859*applyconvR)));
+					tempSampleR -= (bR[60] * (0.22244686050232007  + (0.00847180390247432*applyconvR)));
+					tempSampleR -= (bR[61] * (0.21849243134998034  + (0.14460595245753741*applyconvR)));
+					tempSampleR -= (bR[62] * (0.20256105734574054  + (0.18932793221831667*applyconvR)));
+					tempSampleR -= (bR[63] * (0.18604070054295399  + (0.17250665610927965*applyconvR)));
+					tempSampleR -= (bR[64] * (0.17222844322058231  + (0.12992472027850357*applyconvR)));
+					tempSampleR -= (bR[65] * (0.14447856616566443  + (0.09089219002147308*applyconvR)));
+					tempSampleR -= (bR[66] * (0.10385520794251019  + (0.08600465834570559*applyconvR)));
+					tempSampleR -= (bR[67] * (0.07124435678265063  + (0.09071532210549428*applyconvR)));
+					tempSampleR -= (bR[68] * (0.05216857461197572  + (0.06794061706070262*applyconvR)));
+					tempSampleR -= (bR[69] * (0.05235381920184123  + (0.02818101717909346*applyconvR)));
+					tempSampleR -= (bR[70] * (0.07569701245553526  - (0.00634228544764946*applyconvR)));
+					tempSampleR -= (bR[71] * (0.10320125382718826  - (0.02751486906644141*applyconvR)));
+					tempSampleR -= (bR[72] * (0.12122120969079088  - (0.05434007312178933*applyconvR)));
+					tempSampleR -= (bR[73] * (0.13438969117200902  - (0.09135218559713874*applyconvR)));
+					tempSampleR -= (bR[74] * (0.13534390437529981  - (0.10437672041458675*applyconvR)));
+					tempSampleR -= (bR[75] * (0.11424128854188388  - (0.08693450726462598*applyconvR)));
+					tempSampleR -= (bR[76] * (0.08166894518596159  - (0.06949989431475120*applyconvR)));
+					tempSampleR -= (bR[77] * (0.04293976378555305  - (0.05718625137421843*applyconvR)));
+					tempSampleR += (bR[78] * (0.00933076320644409  + (0.01728285211520138*applyconvR)));
+					tempSampleR += (bR[79] * (0.06450430362918153  - (0.02492994833691022*applyconvR)));
+					tempSampleR += (bR[80] * (0.10187400687649277  - (0.03578455940532403*applyconvR)));
+					tempSampleR += (bR[81] * (0.11039763294094571  - (0.03995523517573508*applyconvR)));
+					tempSampleR += (bR[82] * (0.08557960776024547  - (0.03482514309492527*applyconvR)));
+					tempSampleR += (bR[83] * (0.02730881850805332  - (0.00514750108411127*applyconvR)));
+					//end HighPowerStack conv
+					break;
+				case 2:
+					//begin VintageStack conv L
+					tempSampleL += (bL[1] * (1.31698250313308396  - (0.08140616497621633*applyconvL)));
+					tempSampleL += (bL[2] * (1.47229016949915326  - (0.27680278993637253*applyconvL)));
+					tempSampleL += (bL[3] * (1.30410109086044956  - (0.35629113432046489*applyconvL)));
+					tempSampleL += (bL[4] * (0.81766210474551260  - (0.26808782337659753*applyconvL)));
+					tempSampleL += (bL[5] * (0.19868872545506663  - (0.11105517193919669*applyconvL)));
+					tempSampleL -= (bL[6] * (0.39115909132567039  - (0.12630622002682679*applyconvL)));
+					tempSampleL -= (bL[7] * (0.76881891559343574  - (0.40879849500403143*applyconvL)));
+					tempSampleL -= (bL[8] * (0.87146861782680340  - (0.59529560488000599*applyconvL)));
+					tempSampleL -= (bL[9] * (0.79504575932563670  - (0.60877047551611796*applyconvL)));
+					tempSampleL -= (bL[10] * (0.61653017622406314  - (0.47662851438557335*applyconvL)));
+					tempSampleL -= (bL[11] * (0.40718195794382067  - (0.24955839378539713*applyconvL)));
+					tempSampleL -= (bL[12] * (0.31794900040616203  - (0.04169792259600613*applyconvL)));
+					tempSampleL -= (bL[13] * (0.41075032540217843  + (0.00368483996076280*applyconvL)));
+					tempSampleL -= (bL[14] * (0.56901352922170667  - (0.11027360805893105*applyconvL)));
+					tempSampleL -= (bL[15] * (0.62443222391889264  - (0.22198075154245228*applyconvL)));
+					tempSampleL -= (bL[16] * (0.53462856723129204  - (0.22933544545324852*applyconvL)));
+					tempSampleL -= (bL[17] * (0.34441703361995046  - (0.12956809502269492*applyconvL)));
+					tempSampleL -= (bL[18] * (0.13947052337867882  + (0.00339775055962799*applyconvL)));
+					tempSampleL += (bL[19] * (0.03771252648928484  - (0.10863931549251718*applyconvL)));
+					tempSampleL += (bL[20] * (0.18280210770271693  - (0.17413646599296417*applyconvL)));
+					tempSampleL += (bL[21] * (0.24621986701761467  - (0.14547053270435095*applyconvL)));
+					tempSampleL += (bL[22] * (0.22347075142737360  - (0.02493869490104031*applyconvL)));
+					tempSampleL += (bL[23] * (0.14346348482123716  + (0.11284054747963246*applyconvL)));
+					tempSampleL += (bL[24] * (0.00834364862916028  + (0.24284684053733926*applyconvL)));
+					tempSampleL -= (bL[25] * (0.11559740296078347  - (0.32623054435304538*applyconvL)));
+					tempSampleL -= (bL[26] * (0.18067604561283060  - (0.32311481551122478*applyconvL)));
+					tempSampleL -= (bL[27] * (0.22927997789035612  - (0.26991539052832925*applyconvL)));
+					tempSampleL -= (bL[28] * (0.28487666578669446  - (0.22437227250279349*applyconvL)));
+					tempSampleL -= (bL[29] * (0.31992973037153838  - (0.15289876100963865*applyconvL)));
+					tempSampleL -= (bL[30] * (0.35174606303520733  - (0.05656293023086628*applyconvL)));
+					tempSampleL -= (bL[31] * (0.36894898011375254  + (0.04333925421463558*applyconvL)));
+					tempSampleL -= (bL[32] * (0.32567576055307507  + (0.14594589410921388*applyconvL)));
+					tempSampleL -= (bL[33] * (0.27440135050585784  + (0.15529667398122521*applyconvL)));
+					tempSampleL -= (bL[34] * (0.21998973785078091  + (0.05083553737157104*applyconvL)));
+					tempSampleL -= (bL[35] * (0.10323624876862457  - (0.04651829594199963*applyconvL)));
+					tempSampleL += (bL[36] * (0.02091603687851074  + (0.12000046818439322*applyconvL)));
+					tempSampleL += (bL[37] * (0.11344930914138468  + (0.17697142512225839*applyconvL)));
+					tempSampleL += (bL[38] * (0.22766779627643968  + (0.13645102964003858*applyconvL)));
+					tempSampleL += (bL[39] * (0.38378309953638229  - (0.01997653307333791*applyconvL)));
+					tempSampleL += (bL[40] * (0.52789400804568076  - (0.21409137428422448*applyconvL)));
+					tempSampleL += (bL[41] * (0.55444630296938280  - (0.32331980931576626*applyconvL)));
+					tempSampleL += (bL[42] * (0.42333237669264601  - (0.26855847463044280*applyconvL)));
+					tempSampleL += (bL[43] * (0.21942831522035078  - (0.12051365248820624*applyconvL)));
+					tempSampleL -= (bL[44] * (0.00584169427830633  - (0.03706970171280329*applyconvL)));
+					tempSampleL -= (bL[45] * (0.24279799124660351  - (0.17296440491477982*applyconvL)));
+					tempSampleL -= (bL[46] * (0.40173760787507085  - (0.21717989835163351*applyconvL)));
+					tempSampleL -= (bL[47] * (0.43930035724188155  - (0.16425928481378199*applyconvL)));
+					tempSampleL -= (bL[48] * (0.41067765934041811  - (0.10390115786636855*applyconvL)));
+					tempSampleL -= (bL[49] * (0.34409235547165967  - (0.07268159377411920*applyconvL)));
+					tempSampleL -= (bL[50] * (0.26542883122568151  - (0.05483457497365785*applyconvL)));
+					tempSampleL -= (bL[51] * (0.22024754776138800  - (0.06484897950087598*applyconvL)));
+					tempSampleL -= (bL[52] * (0.20394367993632415  - (0.08746309731952180*applyconvL)));
+					tempSampleL -= (bL[53] * (0.17565242431124092  - (0.07611309538078760*applyconvL)));
+					tempSampleL -= (bL[54] * (0.10116623231246825  - (0.00642818706295112*applyconvL)));
+					tempSampleL -= (bL[55] * (0.00782648272053632  + (0.08004141267685004*applyconvL)));
+					tempSampleL += (bL[56] * (0.05059046006747323  - (0.12436676387548490*applyconvL)));
+					tempSampleL += (bL[57] * (0.06241531553254467  - (0.11530779547021434*applyconvL)));
+					tempSampleL += (bL[58] * (0.04952694587101836  - (0.08340945324333944*applyconvL)));
+					tempSampleL += (bL[59] * (0.00843873294401687  - (0.03279659052562903*applyconvL)));
+					tempSampleL -= (bL[60] * (0.05161338949440241  - (0.03428181149163798*applyconvL)));
+					tempSampleL -= (bL[61] * (0.08165520146902012  - (0.08196746092283110*applyconvL)));
+					tempSampleL -= (bL[62] * (0.06639532849935320  - (0.09797462781896329*applyconvL)));
+					tempSampleL -= (bL[63] * (0.02953430910661621  - (0.09175612938515763*applyconvL)));
+					tempSampleL += (bL[64] * (0.00741058547442938  + (0.05442091048731967*applyconvL)));
+					tempSampleL += (bL[65] * (0.01832866125391727  + (0.00306243693643687*applyconvL)));
+					tempSampleL += (bL[66] * (0.00526964230373573  - (0.04364102661136410*applyconvL)));
+					tempSampleL -= (bL[67] * (0.00300984373848200  + (0.09742737841278880*applyconvL)));
+					tempSampleL -= (bL[68] * (0.00413616769576694  + (0.14380661694523073*applyconvL)));
+					tempSampleL -= (bL[69] * (0.00588769034931419  + (0.16012843578892538*applyconvL)));
+					tempSampleL -= (bL[70] * (0.00688588239450581  + (0.14074464279305798*applyconvL)));
+					tempSampleL -= (bL[71] * (0.02277307992926315  + (0.07914752191801366*applyconvL)));
+					tempSampleL -= (bL[72] * (0.04627166091180877  - (0.00192787268067208*applyconvL)));
+					tempSampleL -= (bL[73] * (0.05562045897455786  - (0.05932868727665747*applyconvL)));
+					tempSampleL -= (bL[74] * (0.05134243784922165  - (0.08245334798868090*applyconvL)));
+					tempSampleL -= (bL[75] * (0.04719409472239919  - (0.07498680629253825*applyconvL)));
+					tempSampleL -= (bL[76] * (0.05889738914266415  - (0.06116127018043697*applyconvL)));
+					tempSampleL -= (bL[77] * (0.09428363535111127  - (0.06535868867863834*applyconvL)));
+					tempSampleL -= (bL[78] * (0.15181756953225126  - (0.08982979655234427*applyconvL)));
+					tempSampleL -= (bL[79] * (0.20878969456036670  - (0.10761070891499538*applyconvL)));
+					tempSampleL -= (bL[80] * (0.22647885581813790  - (0.08462542510349125*applyconvL)));
+					tempSampleL -= (bL[81] * (0.19723482443646323  - (0.02665160920736287*applyconvL)));
+					tempSampleL -= (bL[82] * (0.16441643451155163  + (0.02314691954338197*applyconvL)));
+					tempSampleL -= (bL[83] * (0.15201914054931515  + (0.04424903493886839*applyconvL)));
+					tempSampleL -= (bL[84] * (0.15454370641307855  + (0.04223203797913008*applyconvL)));
+					//begin VintageStack conv R
+					tempSampleR += (bR[1] * (1.31698250313308396  - (0.08140616497621633*applyconvR)));
+					tempSampleR += (bR[2] * (1.47229016949915326  - (0.27680278993637253*applyconvR)));
+					tempSampleR += (bR[3] * (1.30410109086044956  - (0.35629113432046489*applyconvR)));
+					tempSampleR += (bR[4] * (0.81766210474551260  - (0.26808782337659753*applyconvR)));
+					tempSampleR += (bR[5] * (0.19868872545506663  - (0.11105517193919669*applyconvR)));
+					tempSampleR -= (bR[6] * (0.39115909132567039  - (0.12630622002682679*applyconvR)));
+					tempSampleR -= (bR[7] * (0.76881891559343574  - (0.40879849500403143*applyconvR)));
+					tempSampleR -= (bR[8] * (0.87146861782680340  - (0.59529560488000599*applyconvR)));
+					tempSampleR -= (bR[9] * (0.79504575932563670  - (0.60877047551611796*applyconvR)));
+					tempSampleR -= (bR[10] * (0.61653017622406314  - (0.47662851438557335*applyconvR)));
+					tempSampleR -= (bR[11] * (0.40718195794382067  - (0.24955839378539713*applyconvR)));
+					tempSampleR -= (bR[12] * (0.31794900040616203  - (0.04169792259600613*applyconvR)));
+					tempSampleR -= (bR[13] * (0.41075032540217843  + (0.00368483996076280*applyconvR)));
+					tempSampleR -= (bR[14] * (0.56901352922170667  - (0.11027360805893105*applyconvR)));
+					tempSampleR -= (bR[15] * (0.62443222391889264  - (0.22198075154245228*applyconvR)));
+					tempSampleR -= (bR[16] * (0.53462856723129204  - (0.22933544545324852*applyconvR)));
+					tempSampleR -= (bR[17] * (0.34441703361995046  - (0.12956809502269492*applyconvR)));
+					tempSampleR -= (bR[18] * (0.13947052337867882  + (0.00339775055962799*applyconvR)));
+					tempSampleR += (bR[19] * (0.03771252648928484  - (0.10863931549251718*applyconvR)));
+					tempSampleR += (bR[20] * (0.18280210770271693  - (0.17413646599296417*applyconvR)));
+					tempSampleR += (bR[21] * (0.24621986701761467  - (0.14547053270435095*applyconvR)));
+					tempSampleR += (bR[22] * (0.22347075142737360  - (0.02493869490104031*applyconvR)));
+					tempSampleR += (bR[23] * (0.14346348482123716  + (0.11284054747963246*applyconvR)));
+					tempSampleR += (bR[24] * (0.00834364862916028  + (0.24284684053733926*applyconvR)));
+					tempSampleR -= (bR[25] * (0.11559740296078347  - (0.32623054435304538*applyconvR)));
+					tempSampleR -= (bR[26] * (0.18067604561283060  - (0.32311481551122478*applyconvR)));
+					tempSampleR -= (bR[27] * (0.22927997789035612  - (0.26991539052832925*applyconvR)));
+					tempSampleR -= (bR[28] * (0.28487666578669446  - (0.22437227250279349*applyconvR)));
+					tempSampleR -= (bR[29] * (0.31992973037153838  - (0.15289876100963865*applyconvR)));
+					tempSampleR -= (bR[30] * (0.35174606303520733  - (0.05656293023086628*applyconvR)));
+					tempSampleR -= (bR[31] * (0.36894898011375254  + (0.04333925421463558*applyconvR)));
+					tempSampleR -= (bR[32] * (0.32567576055307507  + (0.14594589410921388*applyconvR)));
+					tempSampleR -= (bR[33] * (0.27440135050585784  + (0.15529667398122521*applyconvR)));
+					tempSampleR -= (bR[34] * (0.21998973785078091  + (0.05083553737157104*applyconvR)));
+					tempSampleR -= (bR[35] * (0.10323624876862457  - (0.04651829594199963*applyconvR)));
+					tempSampleR += (bR[36] * (0.02091603687851074  + (0.12000046818439322*applyconvR)));
+					tempSampleR += (bR[37] * (0.11344930914138468  + (0.17697142512225839*applyconvR)));
+					tempSampleR += (bR[38] * (0.22766779627643968  + (0.13645102964003858*applyconvR)));
+					tempSampleR += (bR[39] * (0.38378309953638229  - (0.01997653307333791*applyconvR)));
+					tempSampleR += (bR[40] * (0.52789400804568076  - (0.21409137428422448*applyconvR)));
+					tempSampleR += (bR[41] * (0.55444630296938280  - (0.32331980931576626*applyconvR)));
+					tempSampleR += (bR[42] * (0.42333237669264601  - (0.26855847463044280*applyconvR)));
+					tempSampleR += (bR[43] * (0.21942831522035078  - (0.12051365248820624*applyconvR)));
+					tempSampleR -= (bR[44] * (0.00584169427830633  - (0.03706970171280329*applyconvR)));
+					tempSampleR -= (bR[45] * (0.24279799124660351  - (0.17296440491477982*applyconvR)));
+					tempSampleR -= (bR[46] * (0.40173760787507085  - (0.21717989835163351*applyconvR)));
+					tempSampleR -= (bR[47] * (0.43930035724188155  - (0.16425928481378199*applyconvR)));
+					tempSampleR -= (bR[48] * (0.41067765934041811  - (0.10390115786636855*applyconvR)));
+					tempSampleR -= (bR[49] * (0.34409235547165967  - (0.07268159377411920*applyconvR)));
+					tempSampleR -= (bR[50] * (0.26542883122568151  - (0.05483457497365785*applyconvR)));
+					tempSampleR -= (bR[51] * (0.22024754776138800  - (0.06484897950087598*applyconvR)));
+					tempSampleR -= (bR[52] * (0.20394367993632415  - (0.08746309731952180*applyconvR)));
+					tempSampleR -= (bR[53] * (0.17565242431124092  - (0.07611309538078760*applyconvR)));
+					tempSampleR -= (bR[54] * (0.10116623231246825  - (0.00642818706295112*applyconvR)));
+					tempSampleR -= (bR[55] * (0.00782648272053632  + (0.08004141267685004*applyconvR)));
+					tempSampleR += (bR[56] * (0.05059046006747323  - (0.12436676387548490*applyconvR)));
+					tempSampleR += (bR[57] * (0.06241531553254467  - (0.11530779547021434*applyconvR)));
+					tempSampleR += (bR[58] * (0.04952694587101836  - (0.08340945324333944*applyconvR)));
+					tempSampleR += (bR[59] * (0.00843873294401687  - (0.03279659052562903*applyconvR)));
+					tempSampleR -= (bR[60] * (0.05161338949440241  - (0.03428181149163798*applyconvR)));
+					tempSampleR -= (bR[61] * (0.08165520146902012  - (0.08196746092283110*applyconvR)));
+					tempSampleR -= (bR[62] * (0.06639532849935320  - (0.09797462781896329*applyconvR)));
+					tempSampleR -= (bR[63] * (0.02953430910661621  - (0.09175612938515763*applyconvR)));
+					tempSampleR += (bR[64] * (0.00741058547442938  + (0.05442091048731967*applyconvR)));
+					tempSampleR += (bR[65] * (0.01832866125391727  + (0.00306243693643687*applyconvR)));
+					tempSampleR += (bR[66] * (0.00526964230373573  - (0.04364102661136410*applyconvR)));
+					tempSampleR -= (bR[67] * (0.00300984373848200  + (0.09742737841278880*applyconvR)));
+					tempSampleR -= (bR[68] * (0.00413616769576694  + (0.14380661694523073*applyconvR)));
+					tempSampleR -= (bR[69] * (0.00588769034931419  + (0.16012843578892538*applyconvR)));
+					tempSampleR -= (bR[70] * (0.00688588239450581  + (0.14074464279305798*applyconvR)));
+					tempSampleR -= (bR[71] * (0.02277307992926315  + (0.07914752191801366*applyconvR)));
+					tempSampleR -= (bR[72] * (0.04627166091180877  - (0.00192787268067208*applyconvR)));
+					tempSampleR -= (bR[73] * (0.05562045897455786  - (0.05932868727665747*applyconvR)));
+					tempSampleR -= (bR[74] * (0.05134243784922165  - (0.08245334798868090*applyconvR)));
+					tempSampleR -= (bR[75] * (0.04719409472239919  - (0.07498680629253825*applyconvR)));
+					tempSampleR -= (bR[76] * (0.05889738914266415  - (0.06116127018043697*applyconvR)));
+					tempSampleR -= (bR[77] * (0.09428363535111127  - (0.06535868867863834*applyconvR)));
+					tempSampleR -= (bR[78] * (0.15181756953225126  - (0.08982979655234427*applyconvR)));
+					tempSampleR -= (bR[79] * (0.20878969456036670  - (0.10761070891499538*applyconvR)));
+					tempSampleR -= (bR[80] * (0.22647885581813790  - (0.08462542510349125*applyconvR)));
+					tempSampleR -= (bR[81] * (0.19723482443646323  - (0.02665160920736287*applyconvR)));
+					tempSampleR -= (bR[82] * (0.16441643451155163  + (0.02314691954338197*applyconvR)));
+					tempSampleR -= (bR[83] * (0.15201914054931515  + (0.04424903493886839*applyconvR)));
+					tempSampleR -= (bR[84] * (0.15454370641307855  + (0.04223203797913008*applyconvR)));
+					//end VintageStack conv
+					break;
+				case 3:
+					//begin BoutiqueStack conv L
+					tempSampleL += (bL[1] * (1.30406584776167445  - (0.01410622186823351*applyconvL)));
+					tempSampleL += (bL[2] * (1.09350974154373559  + (0.34478044709202327*applyconvL)));
+					tempSampleL += (bL[3] * (0.52285510059938256  + (0.84225842837363574*applyconvL)));
+					tempSampleL -= (bL[4] * (0.00018126260714707  - (1.02446537989058117*applyconvL)));
+					tempSampleL -= (bL[5] * (0.34943699771860115  - (0.84094709567790016*applyconvL)));
+					tempSampleL -= (bL[6] * (0.53068048407937285  - (0.49231169327705593*applyconvL)));
+					tempSampleL -= (bL[7] * (0.48631669406792399  - (0.08965111766223610*applyconvL)));
+					tempSampleL -= (bL[8] * (0.28099201947014130  + (0.23921137841068607*applyconvL)));
+					tempSampleL -= (bL[9] * (0.10333290012666248  + (0.35058962687321482*applyconvL)));
+					tempSampleL -= (bL[10] * (0.06605032198166226  + (0.23447405567823365*applyconvL)));
+					tempSampleL -= (bL[11] * (0.10485808661261729  + (0.05025985449763527*applyconvL)));
+					tempSampleL -= (bL[12] * (0.13231190973014911  - (0.05484648240248013*applyconvL)));
+					tempSampleL -= (bL[13] * (0.12926184767180304  - (0.04054223744746116*applyconvL)));
+					tempSampleL -= (bL[14] * (0.13802696739839460  + (0.01876754906568237*applyconvL)));
+					tempSampleL -= (bL[15] * (0.16548980700926913  + (0.06772130758771169*applyconvL)));
+					tempSampleL -= (bL[16] * (0.14469310965751475  + (0.10590928840978781*applyconvL)));
+					tempSampleL -= (bL[17] * (0.07838457396093310  + (0.13120101199677947*applyconvL)));
+					tempSampleL -= (bL[18] * (0.05123031606187391  + (0.13883400806512292*applyconvL)));
+					tempSampleL -= (bL[19] * (0.08906103481939850  + (0.07840461228402337*applyconvL)));
+					tempSampleL -= (bL[20] * (0.13939265522625241  + (0.01194366471800457*applyconvL)));
+					tempSampleL -= (bL[21] * (0.14957600717294034  + (0.07687598594361914*applyconvL)));
+					tempSampleL -= (bL[22] * (0.14112708654047090  + (0.20118461131186977*applyconvL)));
+					tempSampleL -= (bL[23] * (0.14961020766492997  + (0.30005716443826147*applyconvL)));
+					tempSampleL -= (bL[24] * (0.16130382224652270  + (0.40459872030013055*applyconvL)));
+					tempSampleL -= (bL[25] * (0.15679868471080052  + (0.47292767226083465*applyconvL)));
+					tempSampleL -= (bL[26] * (0.16456530552807727  + (0.45182121471666481*applyconvL)));
+					tempSampleL -= (bL[27] * (0.16852385701909278  + (0.38272684270752266*applyconvL)));
+					tempSampleL -= (bL[28] * (0.13317562760966850  + (0.28829580273670768*applyconvL)));
+					tempSampleL -= (bL[29] * (0.09396196532150952  + (0.18886898332071317*applyconvL)));
+					tempSampleL -= (bL[30] * (0.10133496956734221  + (0.11158788414137354*applyconvL)));
+					tempSampleL -= (bL[31] * (0.16097596389376778  + (0.02621299102374547*applyconvL)));
+					tempSampleL -= (bL[32] * (0.21419006394821866  - (0.03585678078834797*applyconvL)));
+					tempSampleL -= (bL[33] * (0.21273234570555244  - (0.02574469802924526*applyconvL)));
+					tempSampleL -= (bL[34] * (0.16934948798707830  + (0.01354331184333835*applyconvL)));
+					tempSampleL -= (bL[35] * (0.11970436472852493  + (0.04242183865883427*applyconvL)));
+					tempSampleL -= (bL[36] * (0.09329023656747724  + (0.06890873292358397*applyconvL)));
+					tempSampleL -= (bL[37] * (0.10255328436608116  + (0.11482972519137427*applyconvL)));
+					tempSampleL -= (bL[38] * (0.13883223352796811  + (0.18016014431438840*applyconvL)));
+					tempSampleL -= (bL[39] * (0.16532844286979087  + (0.24521957638633446*applyconvL)));
+					tempSampleL -= (bL[40] * (0.16254607738965438  + (0.25669472097572482*applyconvL)));
+					tempSampleL -= (bL[41] * (0.15353207135544752  + (0.15048064682912729*applyconvL)));
+					tempSampleL -= (bL[42] * (0.13039046390746015  - (0.00200335414623601*applyconvL)));
+					tempSampleL -= (bL[43] * (0.06707245032180627  - (0.06498125592578702*applyconvL)));
+					tempSampleL += (bL[44] * (0.01427326441869788  + (0.01940451360783622*applyconvL)));
+					tempSampleL += (bL[45] * (0.06151238306578224  - (0.07335755969763329*applyconvL)));
+					tempSampleL += (bL[46] * (0.04685840498892526  - (0.14258849371688248*applyconvL)));
+					tempSampleL -= (bL[47] * (0.00950136304466093  + (0.14379354707665129*applyconvL)));
+					tempSampleL -= (bL[48] * (0.06245771575493557  + (0.07639718586346110*applyconvL)));
+					tempSampleL -= (bL[49] * (0.07159593175777741  - (0.00595536565276915*applyconvL)));
+					tempSampleL -= (bL[50] * (0.03167929390245019  - (0.03856769526301793*applyconvL)));
+					tempSampleL += (bL[51] * (0.01890898565110766  + (0.00760539424271147*applyconvL)));
+					tempSampleL += (bL[52] * (0.04926161137832240  - (0.06411014430053390*applyconvL)));
+					tempSampleL += (bL[53] * (0.05768814623421683  - (0.15068618173358578*applyconvL)));
+					tempSampleL += (bL[54] * (0.06144258297076708  - (0.21200636329120301*applyconvL)));
+					tempSampleL += (bL[55] * (0.06348341960185613  - (0.19620269813094307*applyconvL)));
+					tempSampleL += (bL[56] * (0.04877736350310589  - (0.11864999881200111*applyconvL)));
+					tempSampleL += (bL[57] * (0.01010950997574472  - (0.02630070679113791*applyconvL)));
+					tempSampleL -= (bL[58] * (0.02929178864801191  - (0.04439260202207482*applyconvL)));
+					tempSampleL -= (bL[59] * (0.03484517126321562  - (0.04508635396034735*applyconvL)));
+					tempSampleL -= (bL[60] * (0.00547176780437610  - (0.00205637806941426*applyconvL)));
+					tempSampleL += (bL[61] * (0.02278296865283977  - (0.00063732526427685*applyconvL)));
+					tempSampleL += (bL[62] * (0.02688982591366477  + (0.05333738901586284*applyconvL)));
+					tempSampleL += (bL[63] * (0.01942012754957055  + (0.10942832669749143*applyconvL)));
+					tempSampleL += (bL[64] * (0.01572585258756565  + (0.11189204189054594*applyconvL)));
+					tempSampleL += (bL[65] * (0.01490550715016034  + (0.04449822818925343*applyconvL)));
+					tempSampleL += (bL[66] * (0.01715683226376727  - (0.06944648050933899*applyconvL)));
+					tempSampleL += (bL[67] * (0.02822659878011318  - (0.17843652160132820*applyconvL)));
+					tempSampleL += (bL[68] * (0.03758307610456144  - (0.21986013433664692*applyconvL)));
+					tempSampleL += (bL[69] * (0.03275008021608433  - (0.15869878676112170*applyconvL)));
+					tempSampleL += (bL[70] * (0.01855749786752354  - (0.02337224995718105*applyconvL)));
+					tempSampleL += (bL[71] * (0.00217095395782931  + (0.10971764224593601*applyconvL)));
+					tempSampleL -= (bL[72] * (0.01851381451105007  - (0.17214910008793413*applyconvL)));
+					tempSampleL -= (bL[73] * (0.04722574936345419  - (0.14341588977845254*applyconvL)));
+					tempSampleL -= (bL[74] * (0.07151540514482006  - (0.04684695724814321*applyconvL)));
+					tempSampleL -= (bL[75] * (0.06827195484995092  + (0.07022207121861397*applyconvL)));
+					tempSampleL -= (bL[76] * (0.03290227240464227  + (0.16328400808152735*applyconvL)));
+					tempSampleL += (bL[77] * (0.01043861198275382  - (0.20184486126076279*applyconvL)));
+					tempSampleL += (bL[78] * (0.03236563559476477  - (0.17125821306380920*applyconvL)));
+					tempSampleL += (bL[79] * (0.02040121529932702  - (0.09103660189829657*applyconvL)));
+					tempSampleL -= (bL[80] * (0.00509649513318102  + (0.01170360991547489*applyconvL)));
+					tempSampleL -= (bL[81] * (0.01388353426600228  - (0.03588955538451771*applyconvL)));
+					tempSampleL -= (bL[82] * (0.00523671715033842  - (0.07068798057534148*applyconvL)));
+					tempSampleL += (bL[83] * (0.00665852487721137  + (0.11666210640054926*applyconvL)));
+					tempSampleL += (bL[84] * (0.01593540832939290  + (0.15844892856402149*applyconvL)));
+					tempSampleL += (bL[85] * (0.02080509201836796  + (0.17186274420065850*applyconvL)));
+					//begin BoutiqueStack conv R
+					tempSampleR += (bR[1] * (1.30406584776167445  - (0.01410622186823351*applyconvR)));
+					tempSampleR += (bR[2] * (1.09350974154373559  + (0.34478044709202327*applyconvR)));
+					tempSampleR += (bR[3] * (0.52285510059938256  + (0.84225842837363574*applyconvR)));
+					tempSampleR -= (bR[4] * (0.00018126260714707  - (1.02446537989058117*applyconvR)));
+					tempSampleR -= (bR[5] * (0.34943699771860115  - (0.84094709567790016*applyconvR)));
+					tempSampleR -= (bR[6] * (0.53068048407937285  - (0.49231169327705593*applyconvR)));
+					tempSampleR -= (bR[7] * (0.48631669406792399  - (0.08965111766223610*applyconvR)));
+					tempSampleR -= (bR[8] * (0.28099201947014130  + (0.23921137841068607*applyconvR)));
+					tempSampleR -= (bR[9] * (0.10333290012666248  + (0.35058962687321482*applyconvR)));
+					tempSampleR -= (bR[10] * (0.06605032198166226  + (0.23447405567823365*applyconvR)));
+					tempSampleR -= (bR[11] * (0.10485808661261729  + (0.05025985449763527*applyconvR)));
+					tempSampleR -= (bR[12] * (0.13231190973014911  - (0.05484648240248013*applyconvR)));
+					tempSampleR -= (bR[13] * (0.12926184767180304  - (0.04054223744746116*applyconvR)));
+					tempSampleR -= (bR[14] * (0.13802696739839460  + (0.01876754906568237*applyconvR)));
+					tempSampleR -= (bR[15] * (0.16548980700926913  + (0.06772130758771169*applyconvR)));
+					tempSampleR -= (bR[16] * (0.14469310965751475  + (0.10590928840978781*applyconvR)));
+					tempSampleR -= (bR[17] * (0.07838457396093310  + (0.13120101199677947*applyconvR)));
+					tempSampleR -= (bR[18] * (0.05123031606187391  + (0.13883400806512292*applyconvR)));
+					tempSampleR -= (bR[19] * (0.08906103481939850  + (0.07840461228402337*applyconvR)));
+					tempSampleR -= (bR[20] * (0.13939265522625241  + (0.01194366471800457*applyconvR)));
+					tempSampleR -= (bR[21] * (0.14957600717294034  + (0.07687598594361914*applyconvR)));
+					tempSampleR -= (bR[22] * (0.14112708654047090  + (0.20118461131186977*applyconvR)));
+					tempSampleR -= (bR[23] * (0.14961020766492997  + (0.30005716443826147*applyconvR)));
+					tempSampleR -= (bR[24] * (0.16130382224652270  + (0.40459872030013055*applyconvR)));
+					tempSampleR -= (bR[25] * (0.15679868471080052  + (0.47292767226083465*applyconvR)));
+					tempSampleR -= (bR[26] * (0.16456530552807727  + (0.45182121471666481*applyconvR)));
+					tempSampleR -= (bR[27] * (0.16852385701909278  + (0.38272684270752266*applyconvR)));
+					tempSampleR -= (bR[28] * (0.13317562760966850  + (0.28829580273670768*applyconvR)));
+					tempSampleR -= (bR[29] * (0.09396196532150952  + (0.18886898332071317*applyconvR)));
+					tempSampleR -= (bR[30] * (0.10133496956734221  + (0.11158788414137354*applyconvR)));
+					tempSampleR -= (bR[31] * (0.16097596389376778  + (0.02621299102374547*applyconvR)));
+					tempSampleR -= (bR[32] * (0.21419006394821866  - (0.03585678078834797*applyconvR)));
+					tempSampleR -= (bR[33] * (0.21273234570555244  - (0.02574469802924526*applyconvR)));
+					tempSampleR -= (bR[34] * (0.16934948798707830  + (0.01354331184333835*applyconvR)));
+					tempSampleR -= (bR[35] * (0.11970436472852493  + (0.04242183865883427*applyconvR)));
+					tempSampleR -= (bR[36] * (0.09329023656747724  + (0.06890873292358397*applyconvR)));
+					tempSampleR -= (bR[37] * (0.10255328436608116  + (0.11482972519137427*applyconvR)));
+					tempSampleR -= (bR[38] * (0.13883223352796811  + (0.18016014431438840*applyconvR)));
+					tempSampleR -= (bR[39] * (0.16532844286979087  + (0.24521957638633446*applyconvR)));
+					tempSampleR -= (bR[40] * (0.16254607738965438  + (0.25669472097572482*applyconvR)));
+					tempSampleR -= (bR[41] * (0.15353207135544752  + (0.15048064682912729*applyconvR)));
+					tempSampleR -= (bR[42] * (0.13039046390746015  - (0.00200335414623601*applyconvR)));
+					tempSampleR -= (bR[43] * (0.06707245032180627  - (0.06498125592578702*applyconvR)));
+					tempSampleR += (bR[44] * (0.01427326441869788  + (0.01940451360783622*applyconvR)));
+					tempSampleR += (bR[45] * (0.06151238306578224  - (0.07335755969763329*applyconvR)));
+					tempSampleR += (bR[46] * (0.04685840498892526  - (0.14258849371688248*applyconvR)));
+					tempSampleR -= (bR[47] * (0.00950136304466093  + (0.14379354707665129*applyconvR)));
+					tempSampleR -= (bR[48] * (0.06245771575493557  + (0.07639718586346110*applyconvR)));
+					tempSampleR -= (bR[49] * (0.07159593175777741  - (0.00595536565276915*applyconvR)));
+					tempSampleR -= (bR[50] * (0.03167929390245019  - (0.03856769526301793*applyconvR)));
+					tempSampleR += (bR[51] * (0.01890898565110766  + (0.00760539424271147*applyconvR)));
+					tempSampleR += (bR[52] * (0.04926161137832240  - (0.06411014430053390*applyconvR)));
+					tempSampleR += (bR[53] * (0.05768814623421683  - (0.15068618173358578*applyconvR)));
+					tempSampleR += (bR[54] * (0.06144258297076708  - (0.21200636329120301*applyconvR)));
+					tempSampleR += (bR[55] * (0.06348341960185613  - (0.19620269813094307*applyconvR)));
+					tempSampleR += (bR[56] * (0.04877736350310589  - (0.11864999881200111*applyconvR)));
+					tempSampleR += (bR[57] * (0.01010950997574472  - (0.02630070679113791*applyconvR)));
+					tempSampleR -= (bR[58] * (0.02929178864801191  - (0.04439260202207482*applyconvR)));
+					tempSampleR -= (bR[59] * (0.03484517126321562  - (0.04508635396034735*applyconvR)));
+					tempSampleR -= (bR[60] * (0.00547176780437610  - (0.00205637806941426*applyconvR)));
+					tempSampleR += (bR[61] * (0.02278296865283977  - (0.00063732526427685*applyconvR)));
+					tempSampleR += (bR[62] * (0.02688982591366477  + (0.05333738901586284*applyconvR)));
+					tempSampleR += (bR[63] * (0.01942012754957055  + (0.10942832669749143*applyconvR)));
+					tempSampleR += (bR[64] * (0.01572585258756565  + (0.11189204189054594*applyconvR)));
+					tempSampleR += (bR[65] * (0.01490550715016034  + (0.04449822818925343*applyconvR)));
+					tempSampleR += (bR[66] * (0.01715683226376727  - (0.06944648050933899*applyconvR)));
+					tempSampleR += (bR[67] * (0.02822659878011318  - (0.17843652160132820*applyconvR)));
+					tempSampleR += (bR[68] * (0.03758307610456144  - (0.21986013433664692*applyconvR)));
+					tempSampleR += (bR[69] * (0.03275008021608433  - (0.15869878676112170*applyconvR)));
+					tempSampleR += (bR[70] * (0.01855749786752354  - (0.02337224995718105*applyconvR)));
+					tempSampleR += (bR[71] * (0.00217095395782931  + (0.10971764224593601*applyconvR)));
+					tempSampleR -= (bR[72] * (0.01851381451105007  - (0.17214910008793413*applyconvR)));
+					tempSampleR -= (bR[73] * (0.04722574936345419  - (0.14341588977845254*applyconvR)));
+					tempSampleR -= (bR[74] * (0.07151540514482006  - (0.04684695724814321*applyconvR)));
+					tempSampleR -= (bR[75] * (0.06827195484995092  + (0.07022207121861397*applyconvR)));
+					tempSampleR -= (bR[76] * (0.03290227240464227  + (0.16328400808152735*applyconvR)));
+					tempSampleR += (bR[77] * (0.01043861198275382  - (0.20184486126076279*applyconvR)));
+					tempSampleR += (bR[78] * (0.03236563559476477  - (0.17125821306380920*applyconvR)));
+					tempSampleR += (bR[79] * (0.02040121529932702  - (0.09103660189829657*applyconvR)));
+					tempSampleR -= (bR[80] * (0.00509649513318102  + (0.01170360991547489*applyconvR)));
+					tempSampleR -= (bR[81] * (0.01388353426600228  - (0.03588955538451771*applyconvR)));
+					tempSampleR -= (bR[82] * (0.00523671715033842  - (0.07068798057534148*applyconvR)));
+					tempSampleR += (bR[83] * (0.00665852487721137  + (0.11666210640054926*applyconvR)));
+					tempSampleR += (bR[84] * (0.01593540832939290  + (0.15844892856402149*applyconvR)));
+					tempSampleR += (bR[85] * (0.02080509201836796  + (0.17186274420065850*applyconvR)));
+					//end BoutiqueStack conv
+					break;
+				case 4:
+					//begin LargeCombo conv L
+					tempSampleL += (bL[1] * (1.31819680801404560  + (0.00362521700518292*applyconvL)));
+					tempSampleL += (bL[2] * (1.37738284126127919  + (0.14134596126256205*applyconvL)));
+					tempSampleL += (bL[3] * (1.09957637225311622  + (0.33199581815501555*applyconvL)));
+					tempSampleL += (bL[4] * (0.62025358899656258  + (0.37476042042088142*applyconvL)));
+					tempSampleL += (bL[5] * (0.12926194402137478  + (0.24702655568406759*applyconvL)));
+					tempSampleL -= (bL[6] * (0.28927985011367602  - (0.13289168298307708*applyconvL)));
+					tempSampleL -= (bL[7] * (0.56518146339033448  - (0.11026641793526121*applyconvL)));
+					tempSampleL -= (bL[8] * (0.59843200696815069  - (0.10139909232154271*applyconvL)));
+					tempSampleL -= (bL[9] * (0.45219971861789204  - (0.13313355255903159*applyconvL)));
+					tempSampleL -= (bL[10] * (0.32520490032331351  - (0.29009061730364216*applyconvL)));
+					tempSampleL -= (bL[11] * (0.29773131872442909  - (0.45307495356996669*applyconvL)));
+					tempSampleL -= (bL[12] * (0.31738895975218867  - (0.43198591958928922*applyconvL)));
+					tempSampleL -= (bL[13] * (0.33336150604703757  - (0.24240412850274029*applyconvL)));
+					tempSampleL -= (bL[14] * (0.32461638442042151  - (0.02779297492397464*applyconvL)));
+					tempSampleL -= (bL[15] * (0.27812829473787770  + (0.15565718905032455*applyconvL)));
+					tempSampleL -= (bL[16] * (0.19413454458668097  + (0.32087693535188599*applyconvL)));
+					tempSampleL -= (bL[17] * (0.12378036344480114  + (0.37736575956794161*applyconvL)));
+					tempSampleL -= (bL[18] * (0.12550494837257106  + (0.25593811142722300*applyconvL)));
+					tempSampleL -= (bL[19] * (0.17725736033713696  + (0.07708896413593636*applyconvL)));
+					tempSampleL -= (bL[20] * (0.22023699647700670  - (0.01600371273599124*applyconvL)));
+					tempSampleL -= (bL[21] * (0.21987645486953747  + (0.00973336938352798*applyconvL)));
+					tempSampleL -= (bL[22] * (0.15014276479707978  + (0.11602269600138954*applyconvL)));
+					tempSampleL -= (bL[23] * (0.05176520203073560  + (0.20383164255692698*applyconvL)));
+					tempSampleL -= (bL[24] * (0.04276687165294867  + (0.17785002166834518*applyconvL)));
+					tempSampleL -= (bL[25] * (0.15951546388137597  + (0.06748854885822464*applyconvL)));
+					tempSampleL -= (bL[26] * (0.30211952144352616  - (0.03440494237025149*applyconvL)));
+					tempSampleL -= (bL[27] * (0.36462803375134506  - (0.05874284362202409*applyconvL)));
+					tempSampleL -= (bL[28] * (0.32283960219377539  + (0.01189623197958362*applyconvL)));
+					tempSampleL -= (bL[29] * (0.19245178663350720  + (0.11088858383712991*applyconvL)));
+					tempSampleL += (bL[30] * (0.00681589563349590  - (0.16314250963457660*applyconvL)));
+					tempSampleL += (bL[31] * (0.20927798345622584  - (0.16952981620487462*applyconvL)));
+					tempSampleL += (bL[32] * (0.25638846543430976  - (0.11462562122281153*applyconvL)));
+					tempSampleL += (bL[33] * (0.04584495673888605  + (0.04669671229804190*applyconvL)));
+					tempSampleL -= (bL[34] * (0.25221561978187662  - (0.19250758741703761*applyconvL)));
+					tempSampleL -= (bL[35] * (0.35662801992424953  - (0.12244680002787561*applyconvL)));
+					tempSampleL -= (bL[36] * (0.21498114329314663  + (0.12152120956991189*applyconvL)));
+					tempSampleL += (bL[37] * (0.00968605571673376  - (0.30597812512858558*applyconvL)));
+					tempSampleL += (bL[38] * (0.18029119870614621  - (0.31569386468576782*applyconvL)));
+					tempSampleL += (bL[39] * (0.22744437185251629  - (0.18028438460422197*applyconvL)));
+					tempSampleL += (bL[40] * (0.09725687638959078  + (0.05479918522830433*applyconvL)));
+					tempSampleL -= (bL[41] * (0.17970389267353537  - (0.29222750363124067*applyconvL)));
+					tempSampleL -= (bL[42] * (0.42371969704763018  - (0.34924957781842314*applyconvL)));
+					tempSampleL -= (bL[43] * (0.43313266755788055  - (0.11503731970288061*applyconvL)));
+					tempSampleL -= (bL[44] * (0.22178165627851801  + (0.25002925550036226*applyconvL)));
+					tempSampleL -= (bL[45] * (0.00410198176852576  + (0.43283281457037676*applyconvL)));
+					tempSampleL += (bL[46] * (0.09072426344812032  - (0.35318250460706446*applyconvL)));
+					tempSampleL += (bL[47] * (0.08405839183965140  - (0.16936391987143717*applyconvL)));
+					tempSampleL -= (bL[48] * (0.01110419756114383  - (0.01247164991313877*applyconvL)));
+					tempSampleL -= (bL[49] * (0.18593334646855278  - (0.14513260199423966*applyconvL)));
+					tempSampleL -= (bL[50] * (0.33665010871497486  - (0.14456206192169668*applyconvL)));
+					tempSampleL -= (bL[51] * (0.32644968491439380  + (0.01594380759082303*applyconvL)));
+					tempSampleL -= (bL[52] * (0.14855437679485431  + (0.23555511219002742*applyconvL)));
+					tempSampleL += (bL[53] * (0.05113019250820622  - (0.35556617126595202*applyconvL)));
+					tempSampleL += (bL[54] * (0.12915754942362243  - (0.28571671825750300*applyconvL)));
+					tempSampleL += (bL[55] * (0.07406865846069306  - (0.10543886479975995*applyconvL)));
+					tempSampleL -= (bL[56] * (0.03669573814193980  - (0.03194267657582078*applyconvL)));
+					tempSampleL -= (bL[57] * (0.13429103278009327  - (0.06145796486786051*applyconvL)));
+					tempSampleL -= (bL[58] * (0.17884021749974641  - (0.00156626902982124*applyconvL)));
+					tempSampleL -= (bL[59] * (0.16138212225178239  + (0.09402070836837134*applyconvL)));
+					tempSampleL -= (bL[60] * (0.10867028245257521  + (0.15407963447815898*applyconvL)));
+					tempSampleL -= (bL[61] * (0.06312416389213464  + (0.11241095544179526*applyconvL)));
+					tempSampleL -= (bL[62] * (0.05826376574081994  - (0.03635253545701986*applyconvL)));
+					tempSampleL -= (bL[63] * (0.07991631148258237  - (0.18041947557579863*applyconvL)));
+					tempSampleL -= (bL[64] * (0.07777397532506500  - (0.20817156738202205*applyconvL)));
+					tempSampleL -= (bL[65] * (0.03812528734394271  - (0.13679963125162486*applyconvL)));
+					tempSampleL += (bL[66] * (0.00204900323943951  + (0.04009000730101046*applyconvL)));
+					tempSampleL += (bL[67] * (0.01779599498119764  - (0.04218637577942354*applyconvL)));
+					tempSampleL += (bL[68] * (0.00950301949319113  - (0.07908911305044238*applyconvL)));
+					tempSampleL -= (bL[69] * (0.04283600714814891  + (0.02716262334097985*applyconvL)));
+					tempSampleL -= (bL[70] * (0.14478320837041933  - (0.08823515277628832*applyconvL)));
+					tempSampleL -= (bL[71] * (0.23250267035795688  - (0.15334197814956568*applyconvL)));
+					tempSampleL -= (bL[72] * (0.22369031446225857  - (0.08550989980799503*applyconvL)));
+					tempSampleL -= (bL[73] * (0.11142757883989868  + (0.08321482928259660*applyconvL)));
+					tempSampleL += (bL[74] * (0.02752318631713307  - (0.25252906099212968*applyconvL)));
+					tempSampleL += (bL[75] * (0.11940028414727490  - (0.34358127205009553*applyconvL)));
+					tempSampleL += (bL[76] * (0.12702057126698307  - (0.31808560130583663*applyconvL)));
+					tempSampleL += (bL[77] * (0.03639067777025356  - (0.17970282734717846*applyconvL)));
+					tempSampleL -= (bL[78] * (0.11389848143835518  + (0.00470616711331971*applyconvL)));
+					tempSampleL -= (bL[79] * (0.23024072979374310  - (0.09772245468884058*applyconvL)));
+					tempSampleL -= (bL[80] * (0.24389015061112601  - (0.09600959885615798*applyconvL)));
+					tempSampleL -= (bL[81] * (0.16680269075295703  - (0.05194978963662898*applyconvL)));
+					tempSampleL -= (bL[82] * (0.05108041495077725  - (0.01796071525570735*applyconvL)));
+					tempSampleL += (bL[83] * (0.06489835353859555  - (0.00808013770331126*applyconvL)));
+					tempSampleL += (bL[84] * (0.15481511440233464  - (0.02674063848284838*applyconvL)));
+					tempSampleL += (bL[85] * (0.18620867857907253  - (0.01786423699465214*applyconvL)));
+					tempSampleL += (bL[86] * (0.13879832139055756  + (0.01584446839973597*applyconvL)));
+					tempSampleL += (bL[87] * (0.04878235109120615  + (0.02962866516075816*applyconvL)));
+					//begin LargeCombo conv R
+					tempSampleR += (bR[1] * (1.31819680801404560  + (0.00362521700518292*applyconvR)));
+					tempSampleR += (bR[2] * (1.37738284126127919  + (0.14134596126256205*applyconvR)));
+					tempSampleR += (bR[3] * (1.09957637225311622  + (0.33199581815501555*applyconvR)));
+					tempSampleR += (bR[4] * (0.62025358899656258  + (0.37476042042088142*applyconvR)));
+					tempSampleR += (bR[5] * (0.12926194402137478  + (0.24702655568406759*applyconvR)));
+					tempSampleR -= (bR[6] * (0.28927985011367602  - (0.13289168298307708*applyconvR)));
+					tempSampleR -= (bR[7] * (0.56518146339033448  - (0.11026641793526121*applyconvR)));
+					tempSampleR -= (bR[8] * (0.59843200696815069  - (0.10139909232154271*applyconvR)));
+					tempSampleR -= (bR[9] * (0.45219971861789204  - (0.13313355255903159*applyconvR)));
+					tempSampleR -= (bR[10] * (0.32520490032331351  - (0.29009061730364216*applyconvR)));
+					tempSampleR -= (bR[11] * (0.29773131872442909  - (0.45307495356996669*applyconvR)));
+					tempSampleR -= (bR[12] * (0.31738895975218867  - (0.43198591958928922*applyconvR)));
+					tempSampleR -= (bR[13] * (0.33336150604703757  - (0.24240412850274029*applyconvR)));
+					tempSampleR -= (bR[14] * (0.32461638442042151  - (0.02779297492397464*applyconvR)));
+					tempSampleR -= (bR[15] * (0.27812829473787770  + (0.15565718905032455*applyconvR)));
+					tempSampleR -= (bR[16] * (0.19413454458668097  + (0.32087693535188599*applyconvR)));
+					tempSampleR -= (bR[17] * (0.12378036344480114  + (0.37736575956794161*applyconvR)));
+					tempSampleR -= (bR[18] * (0.12550494837257106  + (0.25593811142722300*applyconvR)));
+					tempSampleR -= (bR[19] * (0.17725736033713696  + (0.07708896413593636*applyconvR)));
+					tempSampleR -= (bR[20] * (0.22023699647700670  - (0.01600371273599124*applyconvR)));
+					tempSampleR -= (bR[21] * (0.21987645486953747  + (0.00973336938352798*applyconvR)));
+					tempSampleR -= (bR[22] * (0.15014276479707978  + (0.11602269600138954*applyconvR)));
+					tempSampleR -= (bR[23] * (0.05176520203073560  + (0.20383164255692698*applyconvR)));
+					tempSampleR -= (bR[24] * (0.04276687165294867  + (0.17785002166834518*applyconvR)));
+					tempSampleR -= (bR[25] * (0.15951546388137597  + (0.06748854885822464*applyconvR)));
+					tempSampleR -= (bR[26] * (0.30211952144352616  - (0.03440494237025149*applyconvR)));
+					tempSampleR -= (bR[27] * (0.36462803375134506  - (0.05874284362202409*applyconvR)));
+					tempSampleR -= (bR[28] * (0.32283960219377539  + (0.01189623197958362*applyconvR)));
+					tempSampleR -= (bR[29] * (0.19245178663350720  + (0.11088858383712991*applyconvR)));
+					tempSampleR += (bR[30] * (0.00681589563349590  - (0.16314250963457660*applyconvR)));
+					tempSampleR += (bR[31] * (0.20927798345622584  - (0.16952981620487462*applyconvR)));
+					tempSampleR += (bR[32] * (0.25638846543430976  - (0.11462562122281153*applyconvR)));
+					tempSampleR += (bR[33] * (0.04584495673888605  + (0.04669671229804190*applyconvR)));
+					tempSampleR -= (bR[34] * (0.25221561978187662  - (0.19250758741703761*applyconvR)));
+					tempSampleR -= (bR[35] * (0.35662801992424953  - (0.12244680002787561*applyconvR)));
+					tempSampleR -= (bR[36] * (0.21498114329314663  + (0.12152120956991189*applyconvR)));
+					tempSampleR += (bR[37] * (0.00968605571673376  - (0.30597812512858558*applyconvR)));
+					tempSampleR += (bR[38] * (0.18029119870614621  - (0.31569386468576782*applyconvR)));
+					tempSampleR += (bR[39] * (0.22744437185251629  - (0.18028438460422197*applyconvR)));
+					tempSampleR += (bR[40] * (0.09725687638959078  + (0.05479918522830433*applyconvR)));
+					tempSampleR -= (bR[41] * (0.17970389267353537  - (0.29222750363124067*applyconvR)));
+					tempSampleR -= (bR[42] * (0.42371969704763018  - (0.34924957781842314*applyconvR)));
+					tempSampleR -= (bR[43] * (0.43313266755788055  - (0.11503731970288061*applyconvR)));
+					tempSampleR -= (bR[44] * (0.22178165627851801  + (0.25002925550036226*applyconvR)));
+					tempSampleR -= (bR[45] * (0.00410198176852576  + (0.43283281457037676*applyconvR)));
+					tempSampleR += (bR[46] * (0.09072426344812032  - (0.35318250460706446*applyconvR)));
+					tempSampleR += (bR[47] * (0.08405839183965140  - (0.16936391987143717*applyconvR)));
+					tempSampleR -= (bR[48] * (0.01110419756114383  - (0.01247164991313877*applyconvR)));
+					tempSampleR -= (bR[49] * (0.18593334646855278  - (0.14513260199423966*applyconvR)));
+					tempSampleR -= (bR[50] * (0.33665010871497486  - (0.14456206192169668*applyconvR)));
+					tempSampleR -= (bR[51] * (0.32644968491439380  + (0.01594380759082303*applyconvR)));
+					tempSampleR -= (bR[52] * (0.14855437679485431  + (0.23555511219002742*applyconvR)));
+					tempSampleR += (bR[53] * (0.05113019250820622  - (0.35556617126595202*applyconvR)));
+					tempSampleR += (bR[54] * (0.12915754942362243  - (0.28571671825750300*applyconvR)));
+					tempSampleR += (bR[55] * (0.07406865846069306  - (0.10543886479975995*applyconvR)));
+					tempSampleR -= (bR[56] * (0.03669573814193980  - (0.03194267657582078*applyconvR)));
+					tempSampleR -= (bR[57] * (0.13429103278009327  - (0.06145796486786051*applyconvR)));
+					tempSampleR -= (bR[58] * (0.17884021749974641  - (0.00156626902982124*applyconvR)));
+					tempSampleR -= (bR[59] * (0.16138212225178239  + (0.09402070836837134*applyconvR)));
+					tempSampleR -= (bR[60] * (0.10867028245257521  + (0.15407963447815898*applyconvR)));
+					tempSampleR -= (bR[61] * (0.06312416389213464  + (0.11241095544179526*applyconvR)));
+					tempSampleR -= (bR[62] * (0.05826376574081994  - (0.03635253545701986*applyconvR)));
+					tempSampleR -= (bR[63] * (0.07991631148258237  - (0.18041947557579863*applyconvR)));
+					tempSampleR -= (bR[64] * (0.07777397532506500  - (0.20817156738202205*applyconvR)));
+					tempSampleR -= (bR[65] * (0.03812528734394271  - (0.13679963125162486*applyconvR)));
+					tempSampleR += (bR[66] * (0.00204900323943951  + (0.04009000730101046*applyconvR)));
+					tempSampleR += (bR[67] * (0.01779599498119764  - (0.04218637577942354*applyconvR)));
+					tempSampleR += (bR[68] * (0.00950301949319113  - (0.07908911305044238*applyconvR)));
+					tempSampleR -= (bR[69] * (0.04283600714814891  + (0.02716262334097985*applyconvR)));
+					tempSampleR -= (bR[70] * (0.14478320837041933  - (0.08823515277628832*applyconvR)));
+					tempSampleR -= (bR[71] * (0.23250267035795688  - (0.15334197814956568*applyconvR)));
+					tempSampleR -= (bR[72] * (0.22369031446225857  - (0.08550989980799503*applyconvR)));
+					tempSampleR -= (bR[73] * (0.11142757883989868  + (0.08321482928259660*applyconvR)));
+					tempSampleR += (bR[74] * (0.02752318631713307  - (0.25252906099212968*applyconvR)));
+					tempSampleR += (bR[75] * (0.11940028414727490  - (0.34358127205009553*applyconvR)));
+					tempSampleR += (bR[76] * (0.12702057126698307  - (0.31808560130583663*applyconvR)));
+					tempSampleR += (bR[77] * (0.03639067777025356  - (0.17970282734717846*applyconvR)));
+					tempSampleR -= (bR[78] * (0.11389848143835518  + (0.00470616711331971*applyconvR)));
+					tempSampleR -= (bR[79] * (0.23024072979374310  - (0.09772245468884058*applyconvR)));
+					tempSampleR -= (bR[80] * (0.24389015061112601  - (0.09600959885615798*applyconvR)));
+					tempSampleR -= (bR[81] * (0.16680269075295703  - (0.05194978963662898*applyconvR)));
+					tempSampleR -= (bR[82] * (0.05108041495077725  - (0.01796071525570735*applyconvR)));
+					tempSampleR += (bR[83] * (0.06489835353859555  - (0.00808013770331126*applyconvR)));
+					tempSampleR += (bR[84] * (0.15481511440233464  - (0.02674063848284838*applyconvR)));
+					tempSampleR += (bR[85] * (0.18620867857907253  - (0.01786423699465214*applyconvR)));
+					tempSampleR += (bR[86] * (0.13879832139055756  + (0.01584446839973597*applyconvR)));
+					tempSampleR += (bR[87] * (0.04878235109120615  + (0.02962866516075816*applyconvR)));
+					//end LargeCombo conv
+					break;
+				case 5:
+					//begin SmallCombo conv L
+					tempSampleL += (bL[1] * (1.42133070619855229  - (0.18270903813104500*applyconvL)));
+					tempSampleL += (bL[2] * (1.47209686171873821  - (0.27954009590498585*applyconvL)));
+					tempSampleL += (bL[3] * (1.34648011331265294  - (0.47178343556301960*applyconvL)));
+					tempSampleL += (bL[4] * (0.82133804036124580  - (0.41060189990353935*applyconvL)));
+					tempSampleL += (bL[5] * (0.21628057120466901  - (0.26062442734317454*applyconvL)));
+					tempSampleL -= (bL[6] * (0.30306716082877883  + (0.10067648425439185*applyconvL)));
+					tempSampleL -= (bL[7] * (0.69484313178531876  - (0.09655574841702286*applyconvL)));
+					tempSampleL -= (bL[8] * (0.88320822356980833  - (0.26501644327144314*applyconvL)));
+					tempSampleL -= (bL[9] * (0.81326147029423723  - (0.31115926837054075*applyconvL)));
+					tempSampleL -= (bL[10] * (0.56728759049069222  - (0.23304233545561287*applyconvL)));
+					tempSampleL -= (bL[11] * (0.33340326645198737  - (0.12361361388240180*applyconvL)));
+					tempSampleL -= (bL[12] * (0.20280263733605616  - (0.03531960962500105*applyconvL)));
+					tempSampleL -= (bL[13] * (0.15864533788751345  + (0.00355160825317868*applyconvL)));
+					tempSampleL -= (bL[14] * (0.12544767480555119  + (0.01979010423176500*applyconvL)));
+					tempSampleL -= (bL[15] * (0.06666788902658917  + (0.00188830739903378*applyconvL)));
+					tempSampleL += (bL[16] * (0.02977793355081072  + (0.02304216615605394*applyconvL)));
+					tempSampleL += (bL[17] * (0.12821526330916558  + (0.02636238376777800*applyconvL)));
+					tempSampleL += (bL[18] * (0.19933812710210136  - (0.02932657234709721*applyconvL)));
+					tempSampleL += (bL[19] * (0.18346460191225772  - (0.12859581955080629*applyconvL)));
+					tempSampleL -= (bL[20] * (0.00088697526755385  + (0.15855257539277415*applyconvL)));
+					tempSampleL -= (bL[21] * (0.28904286712096761  + (0.06226286786982616*applyconvL)));
+					tempSampleL -= (bL[22] * (0.49133546282552537  - (0.06512851581813534*applyconvL)));
+					tempSampleL -= (bL[23] * (0.52908013030763046  - (0.13606992188523465*applyconvL)));
+					tempSampleL -= (bL[24] * (0.45897241332311706  - (0.15527194946346906*applyconvL)));
+					tempSampleL -= (bL[25] * (0.35535938629924352  - (0.13634771941703441*applyconvL)));
+					tempSampleL -= (bL[26] * (0.26185269405237693  - (0.08736651482771546*applyconvL)));
+					tempSampleL -= (bL[27] * (0.19997351944186473  - (0.01714565029656306*applyconvL)));
+					tempSampleL -= (bL[28] * (0.18894054145105646  + (0.04557612705740050*applyconvL)));
+					tempSampleL -= (bL[29] * (0.24043993691153928  + (0.05267500387081067*applyconvL)));
+					tempSampleL -= (bL[30] * (0.29191852873822671  + (0.01922151122971644*applyconvL)));
+					tempSampleL -= (bL[31] * (0.29399783430587761  - (0.02238952856106585*applyconvL)));
+					tempSampleL -= (bL[32] * (0.26662219155294159  - (0.07760819463416335*applyconvL)));
+					tempSampleL -= (bL[33] * (0.20881206667122221  - (0.11930017354479640*applyconvL)));
+					tempSampleL -= (bL[34] * (0.12916658879944876  - (0.11798638949823513*applyconvL)));
+					tempSampleL -= (bL[35] * (0.07678815166012012  - (0.06826864734598684*applyconvL)));
+					tempSampleL -= (bL[36] * (0.08568505484529348  - (0.00510459741104792*applyconvL)));
+					tempSampleL -= (bL[37] * (0.13613615872486634  + (0.02288223583971244*applyconvL)));
+					tempSampleL -= (bL[38] * (0.17426657494209266  + (0.02723737220296440*applyconvL)));
+					tempSampleL -= (bL[39] * (0.17343619261009030  + (0.01412920547179825*applyconvL)));
+					tempSampleL -= (bL[40] * (0.14548368977428555  - (0.02640418940455951*applyconvL)));
+					tempSampleL -= (bL[41] * (0.10485295885802372  - (0.06334665781931498*applyconvL)));
+					tempSampleL -= (bL[42] * (0.06632268974717079  - (0.05960343688612868*applyconvL)));
+					tempSampleL -= (bL[43] * (0.06915692039882040  - (0.03541337869596061*applyconvL)));
+					tempSampleL -= (bL[44] * (0.11889611687783583  - (0.02250608307287119*applyconvL)));
+					tempSampleL -= (bL[45] * (0.14598456370320673  + (0.00280345943128246*applyconvL)));
+					tempSampleL -= (bL[46] * (0.12312084125613143  + (0.04947283933434576*applyconvL)));
+					tempSampleL -= (bL[47] * (0.11379940289994711  + (0.06590080966570636*applyconvL)));
+					tempSampleL -= (bL[48] * (0.12963290754003182  + (0.02597647654256477*applyconvL)));
+					tempSampleL -= (bL[49] * (0.12723837402978638  - (0.04942071966927938*applyconvL)));
+					tempSampleL -= (bL[50] * (0.09185015882996231  - (0.10420810015956679*applyconvL)));
+					tempSampleL -= (bL[51] * (0.04011592913036545  - (0.10234174227772008*applyconvL)));
+					tempSampleL += (bL[52] * (0.00992597785057113  + (0.05674042373836896*applyconvL)));
+					tempSampleL += (bL[53] * (0.04921452178306781  - (0.00222698867111080*applyconvL)));
+					tempSampleL += (bL[54] * (0.06096504883783566  - (0.04040426549982253*applyconvL)));
+					tempSampleL += (bL[55] * (0.04113530718724200  - (0.04190143593049960*applyconvL)));
+					tempSampleL += (bL[56] * (0.01292699017654650  - (0.01121994018532499*applyconvL)));
+					tempSampleL -= (bL[57] * (0.00437123132431870  - (0.02482497612289103*applyconvL)));
+					tempSampleL -= (bL[58] * (0.02090571264211918  - (0.03732746039260295*applyconvL)));
+					tempSampleL -= (bL[59] * (0.04749751678612051  - (0.02960060937328099*applyconvL)));
+					tempSampleL -= (bL[60] * (0.07675095194206227  - (0.02241927084099648*applyconvL)));
+					tempSampleL -= (bL[61] * (0.08879414028581609  - (0.01144281133042115*applyconvL)));
+					tempSampleL -= (bL[62] * (0.07378854974999530  + (0.02518742701599147*applyconvL)));
+					tempSampleL -= (bL[63] * (0.04677309194488959  + (0.08984657372223502*applyconvL)));
+					tempSampleL -= (bL[64] * (0.02911874044176449  + (0.14202665940555093*applyconvL)));
+					tempSampleL -= (bL[65] * (0.02103564720234969  + (0.14640411976171003*applyconvL)));
+					tempSampleL -= (bL[66] * (0.01940626429101940  + (0.10867274382865903*applyconvL)));
+					tempSampleL -= (bL[67] * (0.03965401793931531  + (0.04775225375522835*applyconvL)));
+					tempSampleL -= (bL[68] * (0.08102486457314527  - (0.03204447425666343*applyconvL)));
+					tempSampleL -= (bL[69] * (0.11794849372825778  - (0.12755667382696789*applyconvL)));
+					tempSampleL -= (bL[70] * (0.11946469076758266  - (0.20151394599125422*applyconvL)));
+					tempSampleL -= (bL[71] * (0.07404630324668053  - (0.21300634351769704*applyconvL)));
+					tempSampleL -= (bL[72] * (0.00477584437144086  - (0.16864707684978708*applyconvL)));
+					tempSampleL += (bL[73] * (0.05924822014377220  + (0.09394651445109450*applyconvL)));
+					tempSampleL += (bL[74] * (0.10060989907457370  + (0.00419196431884887*applyconvL)));
+					tempSampleL += (bL[75] * (0.10817907203844988  - (0.07459664480796091*applyconvL)));
+					tempSampleL += (bL[76] * (0.08701102204768002  - (0.11129477437630560*applyconvL)));
+					tempSampleL += (bL[77] * (0.05673785623180162  - (0.10638640242375266*applyconvL)));
+					tempSampleL += (bL[78] * (0.02944190197442081  - (0.08499792583420167*applyconvL)));
+					tempSampleL += (bL[79] * (0.01570145445652971  - (0.06190456843465320*applyconvL)));
+					tempSampleL += (bL[80] * (0.02770233032476748  - (0.04573713136865480*applyconvL)));
+					tempSampleL += (bL[81] * (0.05417160459175360  - (0.03965651064634598*applyconvL)));
+					tempSampleL += (bL[82] * (0.06080831637644498  - (0.02909500789113911*applyconvL)));
+					//begin SmallCombo conv R
+					tempSampleR += (bR[1] * (1.42133070619855229  - (0.18270903813104500*applyconvR)));
+					tempSampleR += (bR[2] * (1.47209686171873821  - (0.27954009590498585*applyconvR)));
+					tempSampleR += (bR[3] * (1.34648011331265294  - (0.47178343556301960*applyconvR)));
+					tempSampleR += (bR[4] * (0.82133804036124580  - (0.41060189990353935*applyconvR)));
+					tempSampleR += (bR[5] * (0.21628057120466901  - (0.26062442734317454*applyconvR)));
+					tempSampleR -= (bR[6] * (0.30306716082877883  + (0.10067648425439185*applyconvR)));
+					tempSampleR -= (bR[7] * (0.69484313178531876  - (0.09655574841702286*applyconvR)));
+					tempSampleR -= (bR[8] * (0.88320822356980833  - (0.26501644327144314*applyconvR)));
+					tempSampleR -= (bR[9] * (0.81326147029423723  - (0.31115926837054075*applyconvR)));
+					tempSampleR -= (bR[10] * (0.56728759049069222  - (0.23304233545561287*applyconvR)));
+					tempSampleR -= (bR[11] * (0.33340326645198737  - (0.12361361388240180*applyconvR)));
+					tempSampleR -= (bR[12] * (0.20280263733605616  - (0.03531960962500105*applyconvR)));
+					tempSampleR -= (bR[13] * (0.15864533788751345  + (0.00355160825317868*applyconvR)));
+					tempSampleR -= (bR[14] * (0.12544767480555119  + (0.01979010423176500*applyconvR)));
+					tempSampleR -= (bR[15] * (0.06666788902658917  + (0.00188830739903378*applyconvR)));
+					tempSampleR += (bR[16] * (0.02977793355081072  + (0.02304216615605394*applyconvR)));
+					tempSampleR += (bR[17] * (0.12821526330916558  + (0.02636238376777800*applyconvR)));
+					tempSampleR += (bR[18] * (0.19933812710210136  - (0.02932657234709721*applyconvR)));
+					tempSampleR += (bR[19] * (0.18346460191225772  - (0.12859581955080629*applyconvR)));
+					tempSampleR -= (bR[20] * (0.00088697526755385  + (0.15855257539277415*applyconvR)));
+					tempSampleR -= (bR[21] * (0.28904286712096761  + (0.06226286786982616*applyconvR)));
+					tempSampleR -= (bR[22] * (0.49133546282552537  - (0.06512851581813534*applyconvR)));
+					tempSampleR -= (bR[23] * (0.52908013030763046  - (0.13606992188523465*applyconvR)));
+					tempSampleR -= (bR[24] * (0.45897241332311706  - (0.15527194946346906*applyconvR)));
+					tempSampleR -= (bR[25] * (0.35535938629924352  - (0.13634771941703441*applyconvR)));
+					tempSampleR -= (bR[26] * (0.26185269405237693  - (0.08736651482771546*applyconvR)));
+					tempSampleR -= (bR[27] * (0.19997351944186473  - (0.01714565029656306*applyconvR)));
+					tempSampleR -= (bR[28] * (0.18894054145105646  + (0.04557612705740050*applyconvR)));
+					tempSampleR -= (bR[29] * (0.24043993691153928  + (0.05267500387081067*applyconvR)));
+					tempSampleR -= (bR[30] * (0.29191852873822671  + (0.01922151122971644*applyconvR)));
+					tempSampleR -= (bR[31] * (0.29399783430587761  - (0.02238952856106585*applyconvR)));
+					tempSampleR -= (bR[32] * (0.26662219155294159  - (0.07760819463416335*applyconvR)));
+					tempSampleR -= (bR[33] * (0.20881206667122221  - (0.11930017354479640*applyconvR)));
+					tempSampleR -= (bR[34] * (0.12916658879944876  - (0.11798638949823513*applyconvR)));
+					tempSampleR -= (bR[35] * (0.07678815166012012  - (0.06826864734598684*applyconvR)));
+					tempSampleR -= (bR[36] * (0.08568505484529348  - (0.00510459741104792*applyconvR)));
+					tempSampleR -= (bR[37] * (0.13613615872486634  + (0.02288223583971244*applyconvR)));
+					tempSampleR -= (bR[38] * (0.17426657494209266  + (0.02723737220296440*applyconvR)));
+					tempSampleR -= (bR[39] * (0.17343619261009030  + (0.01412920547179825*applyconvR)));
+					tempSampleR -= (bR[40] * (0.14548368977428555  - (0.02640418940455951*applyconvR)));
+					tempSampleR -= (bR[41] * (0.10485295885802372  - (0.06334665781931498*applyconvR)));
+					tempSampleR -= (bR[42] * (0.06632268974717079  - (0.05960343688612868*applyconvR)));
+					tempSampleR -= (bR[43] * (0.06915692039882040  - (0.03541337869596061*applyconvR)));
+					tempSampleR -= (bR[44] * (0.11889611687783583  - (0.02250608307287119*applyconvR)));
+					tempSampleR -= (bR[45] * (0.14598456370320673  + (0.00280345943128246*applyconvR)));
+					tempSampleR -= (bR[46] * (0.12312084125613143  + (0.04947283933434576*applyconvR)));
+					tempSampleR -= (bR[47] * (0.11379940289994711  + (0.06590080966570636*applyconvR)));
+					tempSampleR -= (bR[48] * (0.12963290754003182  + (0.02597647654256477*applyconvR)));
+					tempSampleR -= (bR[49] * (0.12723837402978638  - (0.04942071966927938*applyconvR)));
+					tempSampleR -= (bR[50] * (0.09185015882996231  - (0.10420810015956679*applyconvR)));
+					tempSampleR -= (bR[51] * (0.04011592913036545  - (0.10234174227772008*applyconvR)));
+					tempSampleR += (bR[52] * (0.00992597785057113  + (0.05674042373836896*applyconvR)));
+					tempSampleR += (bR[53] * (0.04921452178306781  - (0.00222698867111080*applyconvR)));
+					tempSampleR += (bR[54] * (0.06096504883783566  - (0.04040426549982253*applyconvR)));
+					tempSampleR += (bR[55] * (0.04113530718724200  - (0.04190143593049960*applyconvR)));
+					tempSampleR += (bR[56] * (0.01292699017654650  - (0.01121994018532499*applyconvR)));
+					tempSampleR -= (bR[57] * (0.00437123132431870  - (0.02482497612289103*applyconvR)));
+					tempSampleR -= (bR[58] * (0.02090571264211918  - (0.03732746039260295*applyconvR)));
+					tempSampleR -= (bR[59] * (0.04749751678612051  - (0.02960060937328099*applyconvR)));
+					tempSampleR -= (bR[60] * (0.07675095194206227  - (0.02241927084099648*applyconvR)));
+					tempSampleR -= (bR[61] * (0.08879414028581609  - (0.01144281133042115*applyconvR)));
+					tempSampleR -= (bR[62] * (0.07378854974999530  + (0.02518742701599147*applyconvR)));
+					tempSampleR -= (bR[63] * (0.04677309194488959  + (0.08984657372223502*applyconvR)));
+					tempSampleR -= (bR[64] * (0.02911874044176449  + (0.14202665940555093*applyconvR)));
+					tempSampleR -= (bR[65] * (0.02103564720234969  + (0.14640411976171003*applyconvR)));
+					tempSampleR -= (bR[66] * (0.01940626429101940  + (0.10867274382865903*applyconvR)));
+					tempSampleR -= (bR[67] * (0.03965401793931531  + (0.04775225375522835*applyconvR)));
+					tempSampleR -= (bR[68] * (0.08102486457314527  - (0.03204447425666343*applyconvR)));
+					tempSampleR -= (bR[69] * (0.11794849372825778  - (0.12755667382696789*applyconvR)));
+					tempSampleR -= (bR[70] * (0.11946469076758266  - (0.20151394599125422*applyconvR)));
+					tempSampleR -= (bR[71] * (0.07404630324668053  - (0.21300634351769704*applyconvR)));
+					tempSampleR -= (bR[72] * (0.00477584437144086  - (0.16864707684978708*applyconvR)));
+					tempSampleR += (bR[73] * (0.05924822014377220  + (0.09394651445109450*applyconvR)));
+					tempSampleR += (bR[74] * (0.10060989907457370  + (0.00419196431884887*applyconvR)));
+					tempSampleR += (bR[75] * (0.10817907203844988  - (0.07459664480796091*applyconvR)));
+					tempSampleR += (bR[76] * (0.08701102204768002  - (0.11129477437630560*applyconvR)));
+					tempSampleR += (bR[77] * (0.05673785623180162  - (0.10638640242375266*applyconvR)));
+					tempSampleR += (bR[78] * (0.02944190197442081  - (0.08499792583420167*applyconvR)));
+					tempSampleR += (bR[79] * (0.01570145445652971  - (0.06190456843465320*applyconvR)));
+					tempSampleR += (bR[80] * (0.02770233032476748  - (0.04573713136865480*applyconvR)));
+					tempSampleR += (bR[81] * (0.05417160459175360  - (0.03965651064634598*applyconvR)));
+					tempSampleR += (bR[82] * (0.06080831637644498  - (0.02909500789113911*applyconvR)));
+					//end SmallCombo conv
+					break;
+				case 6:
+					//begin Bass conv L
+					tempSampleL += (bL[1] * (1.35472031405494242  + (0.00220914099195157*applyconvL)));
+					tempSampleL += (bL[2] * (1.63534207755253003  - (0.11406232654509685*applyconvL)));
+					tempSampleL += (bL[3] * (1.82334575691525869  - (0.42647194712964054*applyconvL)));
+					tempSampleL += (bL[4] * (1.86156386235405868  - (0.76744187887586590*applyconvL)));
+					tempSampleL += (bL[5] * (1.67332739338852599  - (0.95161997324293013*applyconvL)));
+					tempSampleL += (bL[6] * (1.25054130794899021  - (0.98410433514572859*applyconvL)));
+					tempSampleL += (bL[7] * (0.70049121047281737  - (0.87375612110718992*applyconvL)));
+					tempSampleL += (bL[8] * (0.15291791448081560  - (0.61195266024519046*applyconvL)));
+					tempSampleL -= (bL[9] * (0.37301992914152693  + (0.16755422915252094*applyconvL)));
+					tempSampleL -= (bL[10] * (0.76568539228498433  - (0.28554435228965386*applyconvL)));
+					tempSampleL -= (bL[11] * (0.95726568749937369  - (0.61659719162806048*applyconvL)));
+					tempSampleL -= (bL[12] * (1.01273552193911032  - (0.81827288407943954*applyconvL)));
+					tempSampleL -= (bL[13] * (0.93920108117234447  - (0.80077111864205874*applyconvL)));
+					tempSampleL -= (bL[14] * (0.79831898832953974  - (0.65814750339694406*applyconvL)));
+					tempSampleL -= (bL[15] * (0.64200088100452313  - (0.46135833001232618*applyconvL)));
+					tempSampleL -= (bL[16] * (0.48807302802822128  - (0.15506178974799034*applyconvL)));
+					tempSampleL -= (bL[17] * (0.36545171501947982  + (0.16126103769376721*applyconvL)));
+					tempSampleL -= (bL[18] * (0.31469581455759105  + (0.32250870039053953*applyconvL)));
+					tempSampleL -= (bL[19] * (0.36893534817945800  + (0.25409418897237473*applyconvL)));
+					tempSampleL -= (bL[20] * (0.41092557722975687  + (0.13114730488878301*applyconvL)));
+					tempSampleL -= (bL[21] * (0.38584044480710594  + (0.06825323739722661*applyconvL)));
+					tempSampleL -= (bL[22] * (0.33378434007178670  + (0.04144255489164217*applyconvL)));
+					tempSampleL -= (bL[23] * (0.26144203061699706  + (0.06031313105098152*applyconvL)));
+					tempSampleL -= (bL[24] * (0.25818342000920502  + (0.03642289242586355*applyconvL)));
+					tempSampleL -= (bL[25] * (0.28096018498822661  + (0.00976973667327174*applyconvL)));
+					tempSampleL -= (bL[26] * (0.25845682019095384  + (0.02749015358080831*applyconvL)));
+					tempSampleL -= (bL[27] * (0.26655607865953096  - (0.00329839675455690*applyconvL)));
+					tempSampleL -= (bL[28] * (0.30590085026938518  - (0.07375043215328811*applyconvL)));
+					tempSampleL -= (bL[29] * (0.32875683916470899  - (0.12454134857516502*applyconvL)));
+					tempSampleL -= (bL[30] * (0.38166643180506560  - (0.19973911428609989*applyconvL)));
+					tempSampleL -= (bL[31] * (0.49068186937289598  - (0.34785166842136384*applyconvL)));
+					tempSampleL -= (bL[32] * (0.60274753867622777  - (0.48685038872711034*applyconvL)));
+					tempSampleL -= (bL[33] * (0.65944678627090636  - (0.49844657885975518*applyconvL)));
+					tempSampleL -= (bL[34] * (0.64488955808717285  - (0.40514406499806987*applyconvL)));
+					tempSampleL -= (bL[35] * (0.55818730353434354  - (0.28029870614987346*applyconvL)));
+					tempSampleL -= (bL[36] * (0.43110859113387556  - (0.15373504582939335*applyconvL)));
+					tempSampleL -= (bL[37] * (0.37726894966096269  - (0.11570983506028532*applyconvL)));
+					tempSampleL -= (bL[38] * (0.39953242355200935  - (0.17879231130484088*applyconvL)));
+					tempSampleL -= (bL[39] * (0.36726676379100875  - (0.22013553023983223*applyconvL)));
+					tempSampleL -= (bL[40] * (0.27187029469227386  - (0.18461171768478427*applyconvL)));
+					tempSampleL -= (bL[41] * (0.21109334552321635  - (0.14497481318083569*applyconvL)));
+					tempSampleL -= (bL[42] * (0.19808797405293213  - (0.14916579928186940*applyconvL)));
+					tempSampleL -= (bL[43] * (0.16287926785495671  - (0.15146098461120627*applyconvL)));
+					tempSampleL -= (bL[44] * (0.11086621477163359  - (0.13182973443924018*applyconvL)));
+					tempSampleL -= (bL[45] * (0.07531043236890560  - (0.08062172796472888*applyconvL)));
+					tempSampleL -= (bL[46] * (0.01747364473230771  + (0.02201865873632456*applyconvL)));
+					tempSampleL += (bL[47] * (0.03080279125662693  - (0.08721756240972101*applyconvL)));
+					tempSampleL += (bL[48] * (0.02354148659185142  - (0.06376361763053796*applyconvL)));
+					tempSampleL -= (bL[49] * (0.02835772372098715  + (0.00589978513642627*applyconvL)));
+					tempSampleL -= (bL[50] * (0.08983370744565244  - (0.02350960427706536*applyconvL)));
+					tempSampleL -= (bL[51] * (0.14148947620055380  - (0.03329826628693369*applyconvL)));
+					tempSampleL -= (bL[52] * (0.17576502674572581  - (0.06507546651241880*applyconvL)));
+					tempSampleL -= (bL[53] * (0.17168865666573860  - (0.07734801128437317*applyconvL)));
+					tempSampleL -= (bL[54] * (0.14107027738292105  - (0.03136459344220402*applyconvL)));
+					tempSampleL -= (bL[55] * (0.12287163395380074  + (0.01933408169185258*applyconvL)));
+					tempSampleL -= (bL[56] * (0.12276622398112971  + (0.01983508766241737*applyconvL)));
+					tempSampleL -= (bL[57] * (0.12349721440213673  - (0.01111031415304768*applyconvL)));
+					tempSampleL -= (bL[58] * (0.08649454142716655  + (0.02252815645513927*applyconvL)));
+					tempSampleL -= (bL[59] * (0.00953083685474757  + (0.13778878548343007*applyconvL)));
+					tempSampleL += (bL[60] * (0.06045983158868478  - (0.23966318224935096*applyconvL)));
+					tempSampleL += (bL[61] * (0.09053229817093242  - (0.27190119941572544*applyconvL)));
+					tempSampleL += (bL[62] * (0.08112662178843048  - (0.22456862606452327*applyconvL)));
+					tempSampleL += (bL[63] * (0.07503525686243730  - (0.14330154410548213*applyconvL)));
+					tempSampleL += (bL[64] * (0.07372595404399729  - (0.06185193766408734*applyconvL)));
+					tempSampleL += (bL[65] * (0.06073789200080433  + (0.01261857435786178*applyconvL)));
+					tempSampleL += (bL[66] * (0.04616712695742254  + (0.05851771967084609*applyconvL)));
+					tempSampleL += (bL[67] * (0.01036235510345900  + (0.08286534414423796*applyconvL)));
+					tempSampleL -= (bL[68] * (0.03708389413229191  - (0.06695282381039531*applyconvL)));
+					tempSampleL -= (bL[69] * (0.07092204876981217  - (0.01915829199112784*applyconvL)));
+					tempSampleL -= (bL[70] * (0.09443579589460312  + (0.01210082455316246*applyconvL)));
+					tempSampleL -= (bL[71] * (0.07824038577769601  + (0.06121988546065113*applyconvL)));
+					tempSampleL -= (bL[72] * (0.00854730633079399  + (0.14468518752295506*applyconvL)));
+					tempSampleL += (bL[73] * (0.06845589924191028  - (0.18902431382592944*applyconvL)));
+					tempSampleL += (bL[74] * (0.10351569998375465  - (0.13204443060279647*applyconvL)));
+					tempSampleL += (bL[75] * (0.10513368758532179  - (0.02993199294485649*applyconvL)));
+					tempSampleL += (bL[76] * (0.08896978950235003  + (0.04074499273825906*applyconvL)));
+					tempSampleL += (bL[77] * (0.03697537734050980  + (0.09217751130846838*applyconvL)));
+					tempSampleL -= (bL[78] * (0.04014322441280276  - (0.14062297149365666*applyconvL)));
+					tempSampleL -= (bL[79] * (0.10505934581398618  - (0.16988861157275814*applyconvL)));
+					tempSampleL -= (bL[80] * (0.13937661651676272  - (0.15083294570551492*applyconvL)));
+					tempSampleL -= (bL[81] * (0.13183458845108439  - (0.06657454442471208*applyconvL)));
+					//begin Bass conv R
+					tempSampleR += (bR[1] * (1.35472031405494242  + (0.00220914099195157*applyconvR)));
+					tempSampleR += (bR[2] * (1.63534207755253003  - (0.11406232654509685*applyconvR)));
+					tempSampleR += (bR[3] * (1.82334575691525869  - (0.42647194712964054*applyconvR)));
+					tempSampleR += (bR[4] * (1.86156386235405868  - (0.76744187887586590*applyconvR)));
+					tempSampleR += (bR[5] * (1.67332739338852599  - (0.95161997324293013*applyconvR)));
+					tempSampleR += (bR[6] * (1.25054130794899021  - (0.98410433514572859*applyconvR)));
+					tempSampleR += (bR[7] * (0.70049121047281737  - (0.87375612110718992*applyconvR)));
+					tempSampleR += (bR[8] * (0.15291791448081560  - (0.61195266024519046*applyconvR)));
+					tempSampleR -= (bR[9] * (0.37301992914152693  + (0.16755422915252094*applyconvR)));
+					tempSampleR -= (bR[10] * (0.76568539228498433  - (0.28554435228965386*applyconvR)));
+					tempSampleR -= (bR[11] * (0.95726568749937369  - (0.61659719162806048*applyconvR)));
+					tempSampleR -= (bR[12] * (1.01273552193911032  - (0.81827288407943954*applyconvR)));
+					tempSampleR -= (bR[13] * (0.93920108117234447  - (0.80077111864205874*applyconvR)));
+					tempSampleR -= (bR[14] * (0.79831898832953974  - (0.65814750339694406*applyconvR)));
+					tempSampleR -= (bR[15] * (0.64200088100452313  - (0.46135833001232618*applyconvR)));
+					tempSampleR -= (bR[16] * (0.48807302802822128  - (0.15506178974799034*applyconvR)));
+					tempSampleR -= (bR[17] * (0.36545171501947982  + (0.16126103769376721*applyconvR)));
+					tempSampleR -= (bR[18] * (0.31469581455759105  + (0.32250870039053953*applyconvR)));
+					tempSampleR -= (bR[19] * (0.36893534817945800  + (0.25409418897237473*applyconvR)));
+					tempSampleR -= (bR[20] * (0.41092557722975687  + (0.13114730488878301*applyconvR)));
+					tempSampleR -= (bR[21] * (0.38584044480710594  + (0.06825323739722661*applyconvR)));
+					tempSampleR -= (bR[22] * (0.33378434007178670  + (0.04144255489164217*applyconvR)));
+					tempSampleR -= (bR[23] * (0.26144203061699706  + (0.06031313105098152*applyconvR)));
+					tempSampleR -= (bR[24] * (0.25818342000920502  + (0.03642289242586355*applyconvR)));
+					tempSampleR -= (bR[25] * (0.28096018498822661  + (0.00976973667327174*applyconvR)));
+					tempSampleR -= (bR[26] * (0.25845682019095384  + (0.02749015358080831*applyconvR)));
+					tempSampleR -= (bR[27] * (0.26655607865953096  - (0.00329839675455690*applyconvR)));
+					tempSampleR -= (bR[28] * (0.30590085026938518  - (0.07375043215328811*applyconvR)));
+					tempSampleR -= (bR[29] * (0.32875683916470899  - (0.12454134857516502*applyconvR)));
+					tempSampleR -= (bR[30] * (0.38166643180506560  - (0.19973911428609989*applyconvR)));
+					tempSampleR -= (bR[31] * (0.49068186937289598  - (0.34785166842136384*applyconvR)));
+					tempSampleR -= (bR[32] * (0.60274753867622777  - (0.48685038872711034*applyconvR)));
+					tempSampleR -= (bR[33] * (0.65944678627090636  - (0.49844657885975518*applyconvR)));
+					tempSampleR -= (bR[34] * (0.64488955808717285  - (0.40514406499806987*applyconvR)));
+					tempSampleR -= (bR[35] * (0.55818730353434354  - (0.28029870614987346*applyconvR)));
+					tempSampleR -= (bR[36] * (0.43110859113387556  - (0.15373504582939335*applyconvR)));
+					tempSampleR -= (bR[37] * (0.37726894966096269  - (0.11570983506028532*applyconvR)));
+					tempSampleR -= (bR[38] * (0.39953242355200935  - (0.17879231130484088*applyconvR)));
+					tempSampleR -= (bR[39] * (0.36726676379100875  - (0.22013553023983223*applyconvR)));
+					tempSampleR -= (bR[40] * (0.27187029469227386  - (0.18461171768478427*applyconvR)));
+					tempSampleR -= (bR[41] * (0.21109334552321635  - (0.14497481318083569*applyconvR)));
+					tempSampleR -= (bR[42] * (0.19808797405293213  - (0.14916579928186940*applyconvR)));
+					tempSampleR -= (bR[43] * (0.16287926785495671  - (0.15146098461120627*applyconvR)));
+					tempSampleR -= (bR[44] * (0.11086621477163359  - (0.13182973443924018*applyconvR)));
+					tempSampleR -= (bR[45] * (0.07531043236890560  - (0.08062172796472888*applyconvR)));
+					tempSampleR -= (bR[46] * (0.01747364473230771  + (0.02201865873632456*applyconvR)));
+					tempSampleR += (bR[47] * (0.03080279125662693  - (0.08721756240972101*applyconvR)));
+					tempSampleR += (bR[48] * (0.02354148659185142  - (0.06376361763053796*applyconvR)));
+					tempSampleR -= (bR[49] * (0.02835772372098715  + (0.00589978513642627*applyconvR)));
+					tempSampleR -= (bR[50] * (0.08983370744565244  - (0.02350960427706536*applyconvR)));
+					tempSampleR -= (bR[51] * (0.14148947620055380  - (0.03329826628693369*applyconvR)));
+					tempSampleR -= (bR[52] * (0.17576502674572581  - (0.06507546651241880*applyconvR)));
+					tempSampleR -= (bR[53] * (0.17168865666573860  - (0.07734801128437317*applyconvR)));
+					tempSampleR -= (bR[54] * (0.14107027738292105  - (0.03136459344220402*applyconvR)));
+					tempSampleR -= (bR[55] * (0.12287163395380074  + (0.01933408169185258*applyconvR)));
+					tempSampleR -= (bR[56] * (0.12276622398112971  + (0.01983508766241737*applyconvR)));
+					tempSampleR -= (bR[57] * (0.12349721440213673  - (0.01111031415304768*applyconvR)));
+					tempSampleR -= (bR[58] * (0.08649454142716655  + (0.02252815645513927*applyconvR)));
+					tempSampleR -= (bR[59] * (0.00953083685474757  + (0.13778878548343007*applyconvR)));
+					tempSampleR += (bR[60] * (0.06045983158868478  - (0.23966318224935096*applyconvR)));
+					tempSampleR += (bR[61] * (0.09053229817093242  - (0.27190119941572544*applyconvR)));
+					tempSampleR += (bR[62] * (0.08112662178843048  - (0.22456862606452327*applyconvR)));
+					tempSampleR += (bR[63] * (0.07503525686243730  - (0.14330154410548213*applyconvR)));
+					tempSampleR += (bR[64] * (0.07372595404399729  - (0.06185193766408734*applyconvR)));
+					tempSampleR += (bR[65] * (0.06073789200080433  + (0.01261857435786178*applyconvR)));
+					tempSampleR += (bR[66] * (0.04616712695742254  + (0.05851771967084609*applyconvR)));
+					tempSampleR += (bR[67] * (0.01036235510345900  + (0.08286534414423796*applyconvR)));
+					tempSampleR -= (bR[68] * (0.03708389413229191  - (0.06695282381039531*applyconvR)));
+					tempSampleR -= (bR[69] * (0.07092204876981217  - (0.01915829199112784*applyconvR)));
+					tempSampleR -= (bR[70] * (0.09443579589460312  + (0.01210082455316246*applyconvR)));
+					tempSampleR -= (bR[71] * (0.07824038577769601  + (0.06121988546065113*applyconvR)));
+					tempSampleR -= (bR[72] * (0.00854730633079399  + (0.14468518752295506*applyconvR)));
+					tempSampleR += (bR[73] * (0.06845589924191028  - (0.18902431382592944*applyconvR)));
+					tempSampleR += (bR[74] * (0.10351569998375465  - (0.13204443060279647*applyconvR)));
+					tempSampleR += (bR[75] * (0.10513368758532179  - (0.02993199294485649*applyconvR)));
+					tempSampleR += (bR[76] * (0.08896978950235003  + (0.04074499273825906*applyconvR)));
+					tempSampleR += (bR[77] * (0.03697537734050980  + (0.09217751130846838*applyconvR)));
+					tempSampleR -= (bR[78] * (0.04014322441280276  - (0.14062297149365666*applyconvR)));
+					tempSampleR -= (bR[79] * (0.10505934581398618  - (0.16988861157275814*applyconvR)));
+					tempSampleR -= (bR[80] * (0.13937661651676272  - (0.15083294570551492*applyconvR)));
+					tempSampleR -= (bR[81] * (0.13183458845108439  - (0.06657454442471208*applyconvR)));
+					//end Bass conv
+					break;
+			}
+			inputSampleL *= correctdrygain;
+			inputSampleL += (tempSampleL*colorIntensity);
+			inputSampleL /= correctboost;
+			ataHalfwaySampleL += inputSampleL; //--------------------
+			inputSampleR *= correctdrygain;
+			inputSampleR += (tempSampleR*colorIntensity);
+			inputSampleR /= correctboost;
+			ataHalfwaySampleR += inputSampleR;
+			//restore interpolated signal including time domain stuff now
+			//end center code for handling timedomain/conv stuff
+			
+			//second wave of Cabs style slew clamping
+			clamp = inputSampleL - lastPostSampleL;
+			if (clamp > threshold) inputSampleL = lastPostSampleL + threshold;
+			if (-clamp > rarefaction) inputSampleL = lastPostSampleL - rarefaction;
+			lastPostSampleL = inputSampleL; //-------------------------------------
+			clamp = inputSampleR - lastPostSampleR;
+			if (clamp > threshold) inputSampleR = lastPostSampleR + threshold;
+			if (-clamp > rarefaction) inputSampleR = lastPostSampleR - rarefaction;
+			lastPostSampleR = inputSampleR;
+			//end raw sample
+			
+			//begin interpolated sample- change inputSample -> ataHalfwaySample, ataDrySample -> ataHalfDrySample
+			clamp = ataHalfwaySampleL - lastPostHalfSampleL;
+			if (clamp > threshold) ataHalfwaySampleL = lastPostHalfSampleL + threshold;
+			if (-clamp > rarefaction) ataHalfwaySampleL = lastPostHalfSampleL - rarefaction;
+			lastPostHalfSampleL = ataHalfwaySampleL; //----------------------------------
+			clamp = ataHalfwaySampleR - lastPostHalfSampleR;
+			if (clamp > threshold) ataHalfwaySampleR = lastPostHalfSampleR + threshold;
+			if (-clamp > rarefaction) ataHalfwaySampleR = lastPostHalfSampleR - rarefaction;
+			lastPostHalfSampleR = ataHalfwaySampleR;
+			//end interpolated sample
+			
+			//post-center code on inputSample and halfwaySample in parallel
+			//begin raw sample- inputSample and ataDrySample handled separately here
+			double HeadBumpL;
+			double HeadBumpR;
+			if (flip)
+			{
+				iirHeadBumpAL += (inputSampleL * HeadBumpFreq);
+				iirHeadBumpAL -= (iirHeadBumpAL * iirHeadBumpAL * iirHeadBumpAL * HeadBumpFreq);
+				if (iirHeadBumpAL > 0) iirHeadBumpAL -= dcblock;
+				if (iirHeadBumpAL < 0) iirHeadBumpAL += dcblock;
+				if (fabs(iirHeadBumpAL) > 100.0)
+				{iirHeadBumpAL = 0.0; iirHeadBumpBL = 0.0; iirHalfHeadBumpAL = 0.0; iirHalfHeadBumpBL = 0.0;}
+				HeadBumpL = iirHeadBumpAL; //-----------------------------------------------
+				iirHeadBumpAR += (inputSampleR * HeadBumpFreq);
+				iirHeadBumpAR -= (iirHeadBumpAR * iirHeadBumpAR * iirHeadBumpAR * HeadBumpFreq);
+				if (iirHeadBumpAR > 0) iirHeadBumpAR -= dcblock;
+				if (iirHeadBumpAR < 0) iirHeadBumpAR += dcblock;
+				if (fabs(iirHeadBumpAR) > 100.0)
+				{iirHeadBumpAR = 0.0; iirHeadBumpBR = 0.0; iirHalfHeadBumpAR = 0.0; iirHalfHeadBumpBR = 0.0;}
+				HeadBumpR = iirHeadBumpAR;
+			}
+			else
+			{
+				iirHeadBumpBL += (inputSampleL * HeadBumpFreq);
+				iirHeadBumpBL -= (iirHeadBumpBL * iirHeadBumpBL * iirHeadBumpBL * HeadBumpFreq);
+				if (iirHeadBumpBL > 0) iirHeadBumpBL -= dcblock;
+				if (iirHeadBumpBL < 0) iirHeadBumpBL += dcblock;
+				if (fabs(iirHeadBumpBL) > 100.0)
+				{iirHeadBumpAL = 0.0; iirHeadBumpBL = 0.0; iirHalfHeadBumpAL = 0.0; iirHalfHeadBumpBL = 0.0;}
+				HeadBumpL = iirHeadBumpBL; //---------------------------------------------------
+				iirHeadBumpBR += (inputSampleR * HeadBumpFreq);
+				iirHeadBumpBR -= (iirHeadBumpBR * iirHeadBumpBR * iirHeadBumpBR * HeadBumpFreq);
+				if (iirHeadBumpBR > 0) iirHeadBumpBR -= dcblock;
+				if (iirHeadBumpBR < 0) iirHeadBumpBR += dcblock;
+				if (fabs(iirHeadBumpBR) > 100.0)
+				{iirHeadBumpAR = 0.0; iirHeadBumpBR = 0.0; iirHalfHeadBumpAR = 0.0; iirHalfHeadBumpBR = 0.0;}
+				HeadBumpR = iirHeadBumpBR;
+			}
+			HeadBumpL /= LowsPad;
+			inputSampleL = (inputSampleL * (1.0-heavy)) + (HeadBumpL * heavy); //---------------------
+			HeadBumpR /= LowsPad;
+			inputSampleR = (inputSampleR * (1.0-heavy)) + (HeadBumpR * heavy);
+			//end raw sample
+			
+			//begin interpolated sample- change inputSample -> ataHalfwaySample, ataDrySample -> ataHalfDrySample
+			if (flip)
+			{
+				iirHalfHeadBumpAL += (ataHalfwaySampleL * HeadBumpFreq);
+				iirHalfHeadBumpAL -= (iirHalfHeadBumpAL * iirHalfHeadBumpAL * iirHalfHeadBumpAL * HeadBumpFreq);
+				if (iirHalfHeadBumpAL > 0) iirHalfHeadBumpAL -= dcblock;
+				if (iirHalfHeadBumpAL < 0) iirHalfHeadBumpAL += dcblock;
+				if (fabs(iirHalfHeadBumpAL) > 100.0)
+				{iirHeadBumpAL = 0.0; iirHeadBumpBL = 0.0; iirHalfHeadBumpAL = 0.0; iirHalfHeadBumpBL = 0.0;}
+				HeadBumpL = iirHalfHeadBumpAL; //------------------------------------------------------
+				iirHalfHeadBumpAR += (ataHalfwaySampleR * HeadBumpFreq);
+				iirHalfHeadBumpAR -= (iirHalfHeadBumpAR * iirHalfHeadBumpAR * iirHalfHeadBumpAR * HeadBumpFreq);
+				if (iirHalfHeadBumpAR > 0) iirHalfHeadBumpAR -= dcblock;
+				if (iirHalfHeadBumpAR < 0) iirHalfHeadBumpAR += dcblock;
+				if (fabs(iirHalfHeadBumpAR) > 100.0)
+				{iirHeadBumpAR = 0.0; iirHeadBumpBR = 0.0; iirHalfHeadBumpAR = 0.0; iirHalfHeadBumpBR = 0.0;}
+				HeadBumpR = iirHalfHeadBumpAR;
+			}
+			else
+			{
+				iirHalfHeadBumpBL += (ataHalfwaySampleL * HeadBumpFreq);
+				iirHalfHeadBumpBL -= (iirHalfHeadBumpBL * iirHalfHeadBumpBL * iirHalfHeadBumpBL * HeadBumpFreq);
+				if (iirHalfHeadBumpBL > 0) iirHalfHeadBumpBL -= dcblock;
+				if (iirHalfHeadBumpBL < 0) iirHalfHeadBumpBL += dcblock;
+				if (fabs(iirHalfHeadBumpBL) > 100.0)
+				{iirHeadBumpAL = 0.0; iirHeadBumpBL = 0.0; iirHalfHeadBumpAL = 0.0; iirHalfHeadBumpBL = 0.0;}
+				HeadBumpL = iirHalfHeadBumpBL; //---------------------------------------------------
+				iirHalfHeadBumpBR += (ataHalfwaySampleR * HeadBumpFreq);
+				iirHalfHeadBumpBR -= (iirHalfHeadBumpBR * iirHalfHeadBumpBR * iirHalfHeadBumpBR * HeadBumpFreq);
+				if (iirHalfHeadBumpBR > 0) iirHalfHeadBumpBR -= dcblock;
+				if (iirHalfHeadBumpBR < 0) iirHalfHeadBumpBR += dcblock;
+				if (fabs(iirHalfHeadBumpBR) > 100.0)
+				{iirHeadBumpAR = 0.0; iirHeadBumpBR = 0.0; iirHalfHeadBumpAR = 0.0; iirHalfHeadBumpBR = 0.0;}
+				HeadBumpR = iirHalfHeadBumpBR;
+			}
+			HeadBumpL /= LowsPad;
+			ataHalfwaySampleL = (ataHalfwaySampleL * (1.0-heavy)) + (HeadBumpL * heavy); //--------------------
+			HeadBumpR /= LowsPad;
+			ataHalfwaySampleR = (ataHalfwaySampleR * (1.0-heavy)) + (HeadBumpR * heavy);
+			//end interpolated sample
+			
+			//begin antialiasing section for halfway sample
+			ataCL = ataHalfwaySampleL - ataHalfDrySampleL;
+			if (flip) {ataAL *= 0.94; ataBL *= 0.94; ataAL += ataCL; ataBL -= ataCL; ataCL = ataAL;}
+			else {ataBL *= 0.94; ataAL *= 0.94; ataBL += ataCL; ataAL -= ataCL; ataCL = ataBL;}
+			ataHalfDiffSampleL = (ataCL * 0.94); //---------------------------------
+			ataCR = ataHalfwaySampleR - ataHalfDrySampleR;
+			if (flip) {ataAR *= 0.94; ataBR *= 0.94; ataAR += ataCR; ataBR -= ataCR; ataCR = ataAR;}
+			else {ataBR *= 0.94; ataAR *= 0.94; ataBR += ataCR; ataAR -= ataCR; ataCR = ataBR;}
+			ataHalfDiffSampleR = (ataCR * 0.94);
+			//end antialiasing section for halfway sample
+			
+			//begin antialiasing section for raw sample
+			ataCL = inputSampleL - ataDrySampleL;
+			if (flip) {ataAL *= 0.94; ataBL *= 0.94; ataAL += ataCL; ataBL -= ataCL; ataCL = ataAL;}
+			else {ataBL *= 0.94; ataAL *= 0.94; ataBL += ataCL; ataAL -= ataCL; ataCL = ataBL;}
+			ataDiffSampleL = (ataCL * 0.94); //-----------------------------
+			ataCR = inputSampleR - ataDrySampleR;
+			if (flip) {ataAR *= 0.94; ataBR *= 0.94; ataAR += ataCR; ataBR -= ataCR; ataCR = ataAR;}
+			else {ataBR *= 0.94; ataAR *= 0.94; ataBR += ataCR; ataAR -= ataCR; ataCR = ataBR;}
+			ataDiffSampleR = (ataCR * 0.94);
+			//end antialiasing section for input sample
+			flip = !flip;
+			
+			inputSampleL = ataDrySampleL; inputSampleL += ((ataDiffSampleL + ataHalfDiffSampleL + ataPrevDiffSampleL) / 1.0);
+			ataPrevDiffSampleL = ataDiffSampleL / 2.0; //----------------------------
+			inputSampleR = ataDrySampleR; inputSampleR += ((ataDiffSampleR + ataHalfDiffSampleR + ataPrevDiffSampleR) / 1.0);
+			ataPrevDiffSampleR = ataDiffSampleR / 2.0;
+			//apply processing as difference to non-oversampled raw input
+			
+			clamp = inputSampleL - postPostSampleL;
+			if (clamp > postThreshold) inputSampleL = postPostSampleL + postThreshold;
+			if (-clamp > postRarefaction) inputSampleL = postPostSampleL - postRarefaction;
+			postPostSampleL = inputSampleL;
+			inputSampleL /= postTrim;
+			inputSampleL *= output; //------------------------------			
+			clamp = inputSampleR - postPostSampleR;
+			if (clamp > postThreshold) inputSampleR = postPostSampleR + postThreshold;
+			if (-clamp > postRarefaction) inputSampleR = postPostSampleR - postRarefaction;
+			postPostSampleR = inputSampleR;
+			inputSampleR /= postTrim;
+			inputSampleR *= output;
+			
+			if (cycleEnd == 4) {
+				lastRefL[0] = lastRefL[4]; //start from previous last
+				lastRefL[2] = (lastRefL[0] + inputSampleL)/2; //half
+				lastRefL[1] = (lastRefL[0] + lastRefL[2])/2; //one quarter
+				lastRefL[3] = (lastRefL[2] + inputSampleL)/2; //three quarters
+				lastRefL[4] = inputSampleL; //full
+				lastRefR[0] = lastRefR[4]; //start from previous last
+				lastRefR[2] = (lastRefR[0] + inputSampleR)/2; //half
+				lastRefR[1] = (lastRefR[0] + lastRefR[2])/2; //one quarter
+				lastRefR[3] = (lastRefR[2] + inputSampleR)/2; //three quarters
+				lastRefR[4] = inputSampleR; //full
+			}
+			if (cycleEnd == 3) {
+				lastRefL[0] = lastRefL[3]; //start from previous last
+				lastRefL[2] = (lastRefL[0]+lastRefL[0]+inputSampleL)/3; //third
+				lastRefL[1] = (lastRefL[0]+inputSampleL+inputSampleL)/3; //two thirds
+				lastRefL[3] = inputSampleL; //full
+				lastRefR[0] = lastRefR[3]; //start from previous last
+				lastRefR[2] = (lastRefR[0]+lastRefR[0]+inputSampleR)/3; //third
+				lastRefR[1] = (lastRefR[0]+inputSampleR+inputSampleR)/3; //two thirds
+				lastRefR[3] = inputSampleR; //full
+			}
+			if (cycleEnd == 2) {
+				lastRefL[0] = lastRefL[2]; //start from previous last
+				lastRefL[1] = (lastRefL[0] + inputSampleL)/2; //half
+				lastRefL[2] = inputSampleL; //full
+				lastRefR[0] = lastRefR[2]; //start from previous last
+				lastRefR[1] = (lastRefR[0] + inputSampleR)/2; //half
+				lastRefR[2] = inputSampleR; //full
+			}
+			if (cycleEnd == 1) {
+				lastRefL[0] = inputSampleL;
+				lastRefR[0] = inputSampleR;
+			}
+			cycle = 0; //reset
+			inputSampleL = lastRefL[cycle];
+			inputSampleR = lastRefR[cycle];
+		} else {
+			inputSampleL = lastRefL[cycle];
+			inputSampleR = lastRefR[cycle];
+			//we are going through our references now
+		}
+				
+		
+		
+		*out1 = inputSampleL;
+		*out2 = inputSampleR;
+
+		in1++;
+		in2++;
+		out1++;
+		out2++;
+    }
+
+    }
+};
+
+// ---------------------------------------------------------------- ChorusEnsemble
+struct AwChorusEnsemble
+{
+    // parameters A, B, C: 0..1, declared below as in the original
+    static constexpr int totalsamples = 16386;
+    float dL[totalsamples];
+    float dR[totalsamples];
+    double sweep;
+    int gcount;
+    double airPrevL;
+    double airEvenL;
+    double airOddL;
+    double airFactorL;
+    double airPrevR;
+    double airEvenR;
+    double airOddR;
+    double airFactorR;
+    bool fpFlip;
+    uint32_t fpdL;
+    uint32_t fpdR;
+    float A;
+    float B;
+    float C;
+    void reset()
+    {
+        A = 0.5;
+        B = 0.5;
+        C = 0.8;
+        for(int count = 0; count < totalsamples-1; count++) {dL[count] = 0; dR[count] = 0;}
+        sweep = 3.141592653589793238 / 2.0;
+        gcount = 0;
+        airPrevL = 0.0;
+        airEvenL = 0.0;
+        airOddL = 0.0;
+        airFactorL = 0.0;
+        airPrevR = 0.0;
+        airEvenR = 0.0;
+        airOddR = 0.0;
+        airFactorR = 0.0;
+        fpFlip = true;
+        fpdL = 1.0; while (fpdL < 16386) fpdL = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+        fpdR = 1.0; while (fpdR < 16386) fpdR = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+    }
+    void process (float* L, float* R, int sampleFrames, double sr)
+    {
+        (void) sr;
+
+    float* in1 = L;
+    float* in2 = R;
+    float* out1 = L;
+    float* out2 = R;
+
+	double overallscale = 1.0;
+	overallscale /= 44100.0;
+	overallscale *= sr;
+	
+	double speed = pow(A,3) * 0.001;
+	speed *= overallscale;
+	int loopLimit = (int)(totalsamples * 0.499);
+	int count;
+	double range = pow(B,3) * loopLimit * 0.12;
+	double wet = C;
+	double modulation = range*wet;
+	//removed extra dry variable
+	double tupi = 3.141592653589793238 * 2.0;
+	double offset;
+	double start[4];
+
+	double inputSampleL;
+	double inputSampleR;
+	double drySampleL;
+	double drySampleR;
+	//now we'll precalculate some stuff that needn't be in every sample
+	start[0] = range;
+	start[1] = range * 2;
+	start[2] = range * 3;
+	start[3] = range * 4;
+    
+    while (--sampleFrames >= 0)
+    {
+		inputSampleL = *in1;
+		inputSampleR = *in2;
+		if (fabs(inputSampleL)<1.18e-23) inputSampleL = fpdL * 1.18e-17;
+		if (fabs(inputSampleR)<1.18e-23) inputSampleR = fpdR * 1.18e-17;
+		drySampleL = inputSampleL;
+		drySampleR = inputSampleR;
+
+		airFactorL = airPrevL - inputSampleL;
+		if (fpFlip) {airEvenL += airFactorL; airOddL -= airFactorL; airFactorL = airEvenL;}
+		else {airOddL += airFactorL; airEvenL -= airFactorL; airFactorL = airOddL;}
+		airOddL = (airOddL - ((airOddL - airEvenL)/256.0)) / 1.0001;
+		airEvenL = (airEvenL - ((airEvenL - airOddL)/256.0)) / 1.0001;
+		airPrevL = inputSampleL;
+		inputSampleL += (airFactorL*wet);
+		//air, compensates for loss of highs in flanger's interpolation
+		
+		airFactorR = airPrevR - inputSampleR;
+		if (fpFlip) {airEvenR += airFactorR; airOddR -= airFactorR; airFactorR = airEvenR;}
+		else {airOddR += airFactorR; airEvenR -= airFactorR; airFactorR = airOddR;}
+		airOddR = (airOddR - ((airOddR - airEvenR)/256.0)) / 1.0001;
+		airEvenR = (airEvenR - ((airEvenR - airOddR)/256.0)) / 1.0001;
+		airPrevR = inputSampleR;
+		inputSampleR += (airFactorR*wet);
+		//air, compensates for loss of highs in flanger's interpolation
+		
+		if (gcount < 1 || gcount > loopLimit) {gcount = loopLimit;}
+		count = gcount;
+		dL[count+loopLimit] = dL[count] = inputSampleL;
+		dR[count+loopLimit] = dR[count] = inputSampleR;
+		gcount--;
+		//double buffer
+		
+		offset = start[0] + (modulation * sin(sweep));
+		count = gcount + (int)floor(offset);
+		inputSampleL = dL[count] * (1-(offset-floor(offset))); //less as value moves away from .0
+		inputSampleL += dL[count+1]; //we can assume always using this in one way or another?
+		inputSampleL += (dL[count+2] * (offset-floor(offset))); //greater as value moves away from .0
+		inputSampleL -= (((dL[count]-dL[count+1])-(dL[count+1]-dL[count+2]))/50); //interpolation hacks 'r us
+
+		inputSampleR = dR[count] * (1-(offset-floor(offset))); //less as value moves away from .0
+		inputSampleR += dR[count+1]; //we can assume always using this in one way or another?
+		inputSampleR += (dR[count+2] * (offset-floor(offset))); //greater as value moves away from .0
+		inputSampleR -= (((dR[count]-dR[count+1])-(dR[count+1]-dR[count+2]))/50); //interpolation hacks 'r us
+		
+		offset = start[1] + (modulation * sin(sweep + 1.0));
+		count = gcount + (int)floor(offset);
+		inputSampleL += dL[count] * (1-(offset-floor(offset))); //less as value moves away from .0
+		inputSampleL += dL[count+1]; //we can assume always using this in one way or another?
+		inputSampleL += (dL[count+2] * (offset-floor(offset))); //greater as value moves away from .0
+		inputSampleL -= (((dL[count]-dL[count+1])-(dL[count+1]-dL[count+2]))/50); //interpolation hacks 'r us
+
+		inputSampleR += dR[count] * (1-(offset-floor(offset))); //less as value moves away from .0
+		inputSampleR += dR[count+1]; //we can assume always using this in one way or another?
+		inputSampleR += (dR[count+2] * (offset-floor(offset))); //greater as value moves away from .0
+		inputSampleR -= (((dR[count]-dR[count+1])-(dR[count+1]-dR[count+2]))/50); //interpolation hacks 'r us
+		
+		
+		offset = start[2] + (modulation * sin(sweep + 2.0));
+		count = gcount + (int)floor(offset);
+		inputSampleL += dL[count] * (1-(offset-floor(offset))); //less as value moves away from .0
+		inputSampleL += dL[count+1]; //we can assume always using this in one way or another?
+		inputSampleL += (dL[count+2] * (offset-floor(offset))); //greater as value moves away from .0
+		inputSampleL -= (((dL[count]-dL[count+1])-(dL[count+1]-dL[count+2]))/50); //interpolation hacks 'r us
+
+		inputSampleR += dR[count] * (1-(offset-floor(offset))); //less as value moves away from .0
+		inputSampleR += dR[count+1]; //we can assume always using this in one way or another?
+		inputSampleR += (dR[count+2] * (offset-floor(offset))); //greater as value moves away from .0
+		inputSampleR -= (((dR[count]-dR[count+1])-(dR[count+1]-dR[count+2]))/50); //interpolation hacks 'r us
+		
+		
+		offset = start[3] + (modulation * sin(sweep + 3.0));
+		count = gcount + (int)floor(offset);
+		inputSampleL += dL[count] * (1-(offset-floor(offset))); //less as value moves away from .0
+		inputSampleL += dL[count+1]; //we can assume always using this in one way or another?
+		inputSampleL += (dL[count+2] * (offset-floor(offset))); //greater as value moves away from .0
+		inputSampleL -= (((dL[count]-dL[count+1])-(dL[count+1]-dL[count+2]))/50); //interpolation hacks 'r us
+
+		inputSampleR += dR[count] * (1-(offset-floor(offset))); //less as value moves away from .0
+		inputSampleR += dR[count+1]; //we can assume always using this in one way or another?
+		inputSampleR += (dR[count+2] * (offset-floor(offset))); //greater as value moves away from .0
+		inputSampleR -= (((dR[count]-dR[count+1])-(dR[count+1]-dR[count+2]))/50); //interpolation hacks 'r us
+		
+		inputSampleL *= 0.125; //to get a comparable level
+		inputSampleR *= 0.125; //to get a comparable level
+		
+		sweep += speed;
+		if (sweep > tupi){sweep -= tupi;}
+		//still scrolling through the samples, remember
+		
+		if (wet !=1.0) {
+			inputSampleL = (inputSampleL * wet) + (drySampleL * (1.0-wet));
+			inputSampleR = (inputSampleR * wet) + (drySampleR * (1.0-wet));
+		}
+		fpFlip = !fpFlip;
+		
+
+		
+
+		*out1 = inputSampleL;
+		*out2 = inputSampleR;
+
+		*in1++;
+		*in2++;
+		*out1++;
+		*out2++;
+    }
+
+    }
+};
+
+// ---------------------------------------------------------------- Vibrato
+struct AwVibrato
+{
+    // parameters A, B, C, D, E: 0..1, declared below as in the original
+    double pL[16386];
+    double pR[16386];
+    double sweep;
+    double sweepB;
+    int gcount;
+    double airPrevL;
+    double airEvenL;
+    double airOddL;
+    double airFactorL;
+    double airPrevR;
+    double airEvenR;
+    double airOddR;
+    double airFactorR;
+    bool flip;
+    uint32_t fpdL;
+    uint32_t fpdR;
+    float A;
+    float B;
+    float C;
+    float D;
+    float E;
+    void reset()
+    {
+        A = 0.3;
+        B = 0.0;
+        C = 0.4;
+        D = 0.0;
+        E = 1.0;
+        for(int count = 0; count < 16385; count++) {pL[count] = 0.0; pR[count] = 0.0;}
+        sweep = 3.141592653589793238 / 2.0;
+        sweepB = 3.141592653589793238 / 2.0;
+        gcount = 0;
+        airPrevL = 0.0;
+        airEvenL = 0.0;
+        airOddL = 0.0;
+        airFactorL = 0.0;
+        airPrevR = 0.0;
+        airEvenR = 0.0;
+        airOddR = 0.0;
+        airFactorR = 0.0;
+        flip = false;
+        fpdL = 1.0; while (fpdL < 16386) fpdL = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+        fpdR = 1.0; while (fpdR < 16386) fpdR = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+    }
+    void process (float* L, float* R, int sampleFrames, double sr)
+    {
+        (void) sr;
+
+    float* in1 = L;
+    float* in2 = R;
+    float* out1 = L;
+    float* out2 = R;
+	double speed = pow(0.1+A,6);
+	double depth = (pow(B,3) / sqrt(speed))*4.0;
+	double speedB = pow(0.1+C,6);
+	double depthB = pow(D,3) / sqrt(speedB);
+	double tupi = 3.141592653589793238 * 2.0;
+	double wet = (E*2.0)-1.0; //note: inv/dry/wet
+    
+    while (--sampleFrames >= 0)
+    {
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
+		if (fabs(inputSampleL)<1.18e-23) inputSampleL = fpdL * 1.18e-17;
+		if (fabs(inputSampleR)<1.18e-23) inputSampleR = fpdR * 1.18e-17;
+		double drySampleL = inputSampleL;
+		double drySampleR = inputSampleR;
+		
+		airFactorL = airPrevL - inputSampleL;
+		airFactorR = airPrevR - inputSampleR;
+		
+		if (flip) {
+			airEvenL += airFactorL; airOddL -= airFactorL; airFactorL = airEvenL;
+			airEvenR += airFactorR; airOddR -= airFactorR; airFactorR = airEvenR;
+		} else {
+			airOddL += airFactorL; airEvenL -= airFactorL; airFactorL = airOddL;
+			airOddR += airFactorR; airEvenR -= airFactorR; airFactorR = airOddR;
+		}
+		
+		airOddL = (airOddL - ((airOddL - airEvenL)/256.0)) / 1.0001;
+		airOddR = (airOddR - ((airOddR - airEvenR)/256.0)) / 1.0001;
+		airEvenL = (airEvenL - ((airEvenL - airOddL)/256.0)) / 1.0001;
+		airEvenR = (airEvenR - ((airEvenR - airOddR)/256.0)) / 1.0001;
+		airPrevL = inputSampleL;
+		airPrevR = inputSampleR;
+		inputSampleL += airFactorL;
+		inputSampleR += airFactorR;
+		
+		flip = !flip;
+		//air, compensates for loss of highs in the interpolation
+		
+		if (gcount < 1 || gcount > 8192) {gcount = 8192;}
+		int count = gcount;
+		pL[count+8192] = pL[count] = inputSampleL;
+		pR[count+8192] = pR[count] = inputSampleR;
+		
+		double offset = depth + (depth * sin(sweep));
+		count += (int)floor(offset);
+		
+		inputSampleL = pL[count] * (1.0-(offset-floor(offset))); //less as value moves away from .0
+		inputSampleL += pL[count+1]; //we can assume always using this in one way or another?
+		inputSampleL += pL[count+2] * (offset-floor(offset)); //greater as value moves away from .0
+		inputSampleL -= ((pL[count]-pL[count+1])-(pL[count+1]-pL[count+2]))/50.0; //interpolation hacks 'r us
+		inputSampleL *= 0.5; // gain trim
+		
+		inputSampleR = pR[count] * (1.0-(offset-floor(offset))); //less as value moves away from .0
+		inputSampleR += pR[count+1]; //we can assume always using this in one way or another?
+		inputSampleR += pR[count+2] * (offset-floor(offset)); //greater as value moves away from .0
+		inputSampleR -= ((pR[count]-pR[count+1])-(pR[count+1]-pR[count+2]))/50.0; //interpolation hacks 'r us
+		inputSampleR *= 0.5; // gain trim
+		
+		sweep += (speed + (speedB * sin(sweepB) * depthB));
+		sweepB += speedB;
+		if (sweep > tupi){sweep -= tupi;}
+		if (sweep < 0.0){sweep += tupi;} //through zero FM
+		if (sweepB > tupi){sweepB -= tupi;}
+		gcount--;
+		//still scrolling through the samples, remember
+		
+		if (wet !=1.0) {
+			inputSampleL = (inputSampleL * wet) + (drySampleL * (1.0-fabs(wet)));
+			inputSampleR = (inputSampleR * wet) + (drySampleR * (1.0-fabs(wet)));
+		}
+		//Inv/Dry/Wet control
+		
+		
+		
+		*out1 = inputSampleL;
+		*out2 = inputSampleR;
+
+		*in1++;
+		*in2++;
+		*out1++;
+		*out2++;
+    }
+
+    }
+};
+
+// ---------------------------------------------------------------- Melt
+struct AwMelt
+{
+    // parameters A, B, C, D: 0..1, declared below as in the original
+    float dL[32002];
+    float dR[32002];
+    float combineL;
+    float combineR;
+    float scalefactorL;
+    float scalefactorR;
+    int minTap[32];
+    int maxTap[32];
+    int position[32];
+    int stepTap[32];
+    int stepCount;
+    int slowCount;
+    int gcount;
+    uint32_t fpdL;
+    uint32_t fpdR;
+    float A;
+    float B;
+    float C;
+    float D;
+    void reset()
+    {
+        A = 0.25;
+        B = 0.75;
+        C = 1.0;
+        D = 1.0;
+        for(int count = 0; count < 32001; count++) {dL[count] = 0;dR[count] = 0;}
+        combineL = 0; combineR = 0;
+        scalefactorL = 0.999; scalefactorR = 0.999;
+        for(int count = 0; count < 31; count++) {minTap[count] = 0; maxTap[count] = 0; position[count] = 1; stepTap[count] = 1;}
+        stepCount = 0;
+        slowCount = 0;
+        gcount = 0;
+        fpdL = 1.0; while (fpdL < 16386) fpdL = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+        fpdR = 1.0; while (fpdR < 16386) fpdR = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+    }
+    void process (float* L, float* R, int sampleFrames, double sr)
+    {
+        (void) sr;
+
+    float* in1 = L;
+    float* in2 = R;
+    float* out1 = L;
+    float* out2 = R;
+	
+	double rate = 1 / (pow(A,2) + 0.001);
+	double depthB = (B * 139.5)+2;
+	double depthA = depthB * (1.0 - A);
+	double output = C * 0.05;
+	double wet = D;
+	double dry = 1.0-wet;	
+
+
+	double inputSampleL;
+	double inputSampleR;
+	double drySampleL;
+	double drySampleR;
+	
+	minTap[0] = floor(2 * depthA); maxTap[0] = floor(2 * depthB);
+	minTap[1] = floor(3 * depthA); maxTap[1] = floor(3 * depthB);
+	minTap[2] = floor(5 * depthA); maxTap[2] = floor(5 * depthB);
+	minTap[3] = floor(7 * depthA); maxTap[3] = floor(7 * depthB);
+	minTap[4] = floor(11 * depthA); maxTap[4] = floor(11 * depthB);
+	minTap[5] = floor(13 * depthA); maxTap[5] = floor(13 * depthB);
+	minTap[6] = floor(17 * depthA); maxTap[6] = floor(17 * depthB);
+	minTap[7] = floor(19 * depthA); maxTap[7] = floor(19 * depthB);
+	minTap[8] = floor(23 * depthA); maxTap[8] = floor(23 * depthB);
+	minTap[9] = floor(29 * depthA); maxTap[9] = floor(29 * depthB);
+	minTap[10] = floor(31 * depthA); maxTap[10] = floor(31 * depthB);
+	minTap[11] = floor(37 * depthA); maxTap[11] = floor(37 * depthB);
+	minTap[12] = floor(41 * depthA); maxTap[12] = floor(41 * depthB);
+	minTap[13] = floor(43 * depthA); maxTap[13] = floor(43 * depthB);
+	minTap[14] = floor(47 * depthA); maxTap[14] = floor(47 * depthB);
+	minTap[15] = floor(53 * depthA); maxTap[15] = floor(53 * depthB);
+	minTap[16] = floor(59 * depthA); maxTap[16] = floor(59 * depthB);
+	minTap[17] = floor(61 * depthA); maxTap[17] = floor(61 * depthB);
+	minTap[18] = floor(67 * depthA); maxTap[18] = floor(67 * depthB);
+	minTap[19] = floor(71 * depthA); maxTap[19] = floor(71 * depthB);
+	minTap[20] = floor(73 * depthA); maxTap[20] = floor(73 * depthB);
+	minTap[21] = floor(79 * depthA); maxTap[21] = floor(79 * depthB);
+	minTap[22] = floor(83 * depthA); maxTap[22] = floor(83 * depthB);
+	minTap[23] = floor(89 * depthA); maxTap[23] = floor(89 * depthB);
+	minTap[24] = floor(97 * depthA); maxTap[24] = floor(97 * depthB);
+	minTap[25] = floor(101 * depthA); maxTap[25] = floor(101 * depthB);
+	minTap[26] = floor(103 * depthA); maxTap[26] = floor(103 * depthB);
+	minTap[27] = floor(107 * depthA); maxTap[27] = floor(107 * depthB);
+	minTap[28] = floor(109 * depthA); maxTap[28] = floor(109 * depthB);
+	minTap[29] = floor(113 * depthA); maxTap[29] = floor(113 * depthB);
+	minTap[30] = floor(117 * depthA); maxTap[30] = floor(117 * depthB);	
+    
+    while (--sampleFrames >= 0)
+    {
+		inputSampleL = *in1;
+		inputSampleR = *in2;
+		if (fabs(inputSampleL)<1.18e-23) inputSampleL = fpdL * 1.18e-17;
+		if (fabs(inputSampleR)<1.18e-23) inputSampleR = fpdR * 1.18e-17;
+		drySampleL = inputSampleL;
+		drySampleR = inputSampleR;
+
+		if (gcount < 0 || gcount > 16000) {gcount = 16000;}
+		dL[gcount+16000] = dL[gcount] = inputSampleL;
+		dR[gcount+16000] = dR[gcount] = inputSampleR;
+		
+		if (slowCount > rate || slowCount < 0) {
+			slowCount = 0;
+			stepCount++;
+			if (stepCount > 29 || stepCount < 0) {stepCount = 0;}
+			position[stepCount] += stepTap[stepCount];
+			if (position[stepCount] < minTap[stepCount]) {
+				position[stepCount] = minTap[stepCount];
+				stepTap[stepCount] = 1;
+			}
+			if (position[stepCount] > maxTap[stepCount]) {
+				position[stepCount] = maxTap[stepCount];
+				stepTap[stepCount] = -1;
+			}
+		}
+		
+		//begin L
+		scalefactorL *= 0.9999;
+		scalefactorL += (100.0 - fabs(combineL)) * 0.000001;
+		
+		combineL *= scalefactorL;
+		combineL -= (dL[gcount+position[29]]);
+		combineL += (dL[gcount+position[28]]);
+		
+		combineL *= scalefactorL;
+		combineL -= (dL[gcount+position[27]]);
+		combineL += (dL[gcount+position[26]]);
+		
+		combineL *= scalefactorL;
+		combineL -= (dL[gcount+position[25]]);
+		combineL += (dL[gcount+position[24]]);
+		
+		combineL *= scalefactorL;
+		combineL -= (dL[gcount+position[23]]);
+		combineL += (dL[gcount+position[22]]);
+		
+		combineL *= scalefactorL;
+		combineL -= (dL[gcount+position[21]]);
+		combineL += (dL[gcount+position[20]]);
+		
+		combineL *= scalefactorL;
+		combineL -= (dL[gcount+position[19]]);
+		combineL += (dL[gcount+position[18]]);
+		
+		combineL *= scalefactorL;
+		combineL -= (dL[gcount+position[17]]);
+		combineL += (dL[gcount+position[16]]);
+		
+		combineL *= scalefactorL;
+		combineL -= (dL[gcount+position[15]]);
+		combineL += (dL[gcount+position[14]]);
+		
+		combineL *= scalefactorL;
+		combineL -= (dL[gcount+position[13]]);
+		combineL += (dL[gcount+position[12]]);
+		
+		combineL *= scalefactorL;
+		combineL -= (dL[gcount+position[11]]);
+		combineL += (dL[gcount+position[10]]);
+		
+		combineL *= scalefactorL;
+		combineL -= (dL[gcount+position[9]]);
+		combineL += (dL[gcount+position[8]]);
+		
+		combineL *= scalefactorL;
+		combineL -= (dL[gcount+position[7]]);
+		combineL += (dL[gcount+position[6]]);
+		
+		combineL *= scalefactorL;
+		combineL -= (dL[gcount+position[5]]);
+		combineL += (dL[gcount+position[4]]);
+		
+		combineL *= scalefactorL;
+		combineL -= (dL[gcount+position[3]]);
+		combineL += (dL[gcount+position[2]]);
+		
+		combineL *= scalefactorL;
+		combineL -= (dL[gcount+position[1]]);
+		combineL += (dL[gcount+position[0]]);
+		
+		inputSampleL = combineL;
+		//done with L
+		
+		//begin R
+		scalefactorR *= 0.9999;
+		scalefactorR += (100.0 - fabs(combineR)) * 0.000001;
+		
+		combineR *= scalefactorR;
+		combineR -= (dR[gcount+position[29]]);
+		combineR += (dR[gcount+position[28]]);
+		
+		combineR *= scalefactorR;
+		combineR -= (dR[gcount+position[27]]);
+		combineR += (dR[gcount+position[26]]);
+		
+		combineR *= scalefactorR;
+		combineR -= (dR[gcount+position[25]]);
+		combineR += (dR[gcount+position[24]]);
+		
+		combineR *= scalefactorR;
+		combineR -= (dR[gcount+position[23]]);
+		combineR += (dR[gcount+position[22]]);
+		
+		combineR *= scalefactorR;
+		combineR -= (dR[gcount+position[21]]);
+		combineR += (dR[gcount+position[20]]);
+		
+		combineR *= scalefactorR;
+		combineR -= (dR[gcount+position[19]]);
+		combineR += (dR[gcount+position[18]]);
+		
+		combineR *= scalefactorR;
+		combineR -= (dR[gcount+position[17]]);
+		combineR += (dR[gcount+position[16]]);
+		
+		combineR *= scalefactorR;
+		combineR -= (dR[gcount+position[15]]);
+		combineR += (dR[gcount+position[14]]);
+		
+		combineR *= scalefactorR;
+		combineR -= (dR[gcount+position[13]]);
+		combineR += (dR[gcount+position[12]]);
+		
+		combineR *= scalefactorR;
+		combineR -= (dR[gcount+position[11]]);
+		combineR += (dR[gcount+position[10]]);
+		
+		combineR *= scalefactorR;
+		combineR -= (dR[gcount+position[9]]);
+		combineR += (dR[gcount+position[8]]);
+		
+		combineR *= scalefactorR;
+		combineR -= (dR[gcount+position[7]]);
+		combineR += (dR[gcount+position[6]]);
+		
+		combineR *= scalefactorR;
+		combineR -= (dR[gcount+position[5]]);
+		combineR += (dR[gcount+position[4]]);
+		
+		combineR *= scalefactorR;
+		combineR -= (dR[gcount+position[3]]);
+		combineR += (dR[gcount+position[2]]);
+		
+		combineR *= scalefactorR;
+		combineR -= (dR[gcount+position[1]]);
+		combineR += (dR[gcount+position[0]]);
+		
+		inputSampleR = combineR;
+		//done with R
+		
+		gcount--;
+		slowCount++;
+
+		if (output < 1.0) {inputSampleL *= output; inputSampleR *= output;}
+		if (wet < 1.0) {
+			inputSampleL = (drySampleL * dry)+(inputSampleL*wet);
+			inputSampleR = (drySampleR * dry)+(inputSampleR*wet);
+		}
+		//nice little output stage template: if we have another scale of floating point
+		//number, we really don't want to meaninglessly multiply that by 1.0.
+				
+		
+
+		*out1 = inputSampleL;
+		*out2 = inputSampleR;
+
+		*in1++;
+		*in2++;
+		*out1++;
+		*out2++;
+    }
+
+    }
+};
+
+// ---------------------------------------------------------------- MatrixVerb
+struct AwMatrixVerb
+{
+    // parameters A, B, C, D, E, F, G: 0..1, declared below as in the original
+    double biquadA[11];
+    double biquadB[11];
+    double biquadC[11];
+    double aAL[8111];
+    double aBL[7511];
+    double aCL[7311];
+    double aDL[6911];
+    double aEL[6311];
+    double aFL[6111];
+    double aGL[5511];
+    double aHL[4911];
+    double aIL[4511];
+    double aJL[4311];
+    double aKL[3911];
+    double aLL[3311];
+    double aML[3111];
+    double aAR[8111];
+    double aBR[7511];
+    double aCR[7311];
+    double aDR[6911];
+    double aER[6311];
+    double aFR[6111];
+    double aGR[5511];
+    double aHR[4911];
+    double aIR[4511];
+    double aJR[4311];
+    double aKR[3911];
+    double aLR[3311];
+    double aMR[3111];
+    int countA, delayA;
+    int countB, delayB;
+    int countC, delayC;
+    int countD, delayD;
+    int countE, delayE;
+    int countF, delayF;
+    int countG, delayG;
+    int countH, delayH;
+    int countI, delayI;
+    int countJ, delayJ;
+    int countK, delayK;
+    int countL, delayL;
+    int countM, delayM;
+    double feedbackAL, vibAL, depthA;
+    double feedbackBL, vibBL, depthB;
+    double feedbackCL, vibCL, depthC;
+    double feedbackDL, vibDL, depthD;
+    double feedbackEL, vibEL, depthE;
+    double feedbackFL, vibFL, depthF;
+    double feedbackGL, vibGL, depthG;
+    double feedbackHL, vibHL, depthH;
+    double feedbackAR, vibAR;
+    double feedbackBR, vibBR;
+    double feedbackCR, vibCR;
+    double feedbackDR, vibDR;
+    double feedbackER, vibER;
+    double feedbackFR, vibFR;
+    double feedbackGR, vibGR;
+    double feedbackHR, vibHR;
+    uint32_t fpdL;
+    uint32_t fpdR;
+    float A;
+    float B;
+    float C;
+    float D;
+    float E;
+    float F;
+    float G;
+    void reset()
+    {
+        for (int x = 0; x < 11; x++) {biquadA[x] = 0.0;biquadB[x] = 0.0;biquadC[x] = 0.0;}
+        feedbackAL = feedbackAR = 0.0;
+        feedbackBL = feedbackBR = 0.0;
+        feedbackCL = feedbackCR = 0.0;
+        feedbackDL = feedbackDR = 0.0;
+        feedbackEL = feedbackER = 0.0;
+        feedbackFL = feedbackFR = 0.0;
+        feedbackGL = feedbackGR = 0.0;
+        feedbackHL = feedbackHR = 0.0;
+        int count;
+        for(count = 0; count < 8110; count++) {aAL[count] = aAR[count] = 0.0;}
+        for(count = 0; count < 7510; count++) {aBL[count] = aBR[count] = 0.0;}
+        for(count = 0; count < 7310; count++) {aCL[count] = aCR[count] = 0.0;}
+        for(count = 0; count < 6910; count++) {aDL[count] = aDR[count] = 0.0;}
+        for(count = 0; count < 6310; count++) {aEL[count] = aER[count] = 0.0;}
+        for(count = 0; count < 6110; count++) {aFL[count] = aFR[count] = 0.0;}
+        for(count = 0; count < 5510; count++) {aGL[count] = aGR[count] = 0.0;}
+        for(count = 0; count < 4910; count++) {aHL[count] = aHR[count] = 0.0;}
+        for(count = 0; count < 4510; count++) {aIL[count] = aIR[count] = 0.0;}
+        for(count = 0; count < 4310; count++) {aJL[count] = aJR[count] = 0.0;}
+        for(count = 0; count < 3910; count++) {aKL[count] = aKR[count] = 0.0;}
+        for(count = 0; count < 3310; count++) {aLL[count] = aLR[count] = 0.0;}
+        for(count = 0; count < 3110; count++) {aML[count] = aMR[count] = 0.0;}
+        countA = 1; delayA = 79;
+        countB = 1; delayB = 73;
+        countC = 1; delayC = 71;
+        countD = 1; delayD = 67;
+        countE = 1; delayE = 61;
+        countF = 1; delayF = 59;
+        countG = 1; delayG = 53;
+        countH = 1; delayH = 47;
+        countI = 1; delayI = 43;
+        countJ = 1; delayJ = 41;
+        countK = 1; delayK = 37;
+        countL = 1; delayL = 31;
+        countM = 1; delayM = 29;
+        depthA = 0.003251;
+        depthB = 0.002999;
+        depthC = 0.002917;
+        depthD = 0.002749;
+        depthE = 0.002503;
+        depthF = 0.002423;
+        depthG = 0.002146;
+        depthH = 0.002088;
+        vibAL = rand()*-2147483647;
+        vibBL = rand()*-2147483647;
+        vibCL = rand()*-2147483647;
+        vibDL = rand()*-2147483647;
+        vibEL = rand()*-2147483647;
+        vibFL = rand()*-2147483647;
+        vibGL = rand()*-2147483647;
+        vibHL = rand()*-2147483647;
+        vibAR = rand()*-2147483647;
+        vibBR = rand()*-2147483647;
+        vibCR = rand()*-2147483647;
+        vibDR = rand()*-2147483647;
+        vibER = rand()*-2147483647;
+        vibFR = rand()*-2147483647;
+        vibGR = rand()*-2147483647;
+        vibHR = rand()*-2147483647;
+        A = 1.0;
+        B = 0.0;
+        C = 0.0;
+        D = 0.0;
+        E = 0.5;
+        F = 0.5;
+        G = 1.0;
+        fpdL = 1.0; while (fpdL < 16386) fpdL = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+        fpdR = 1.0; while (fpdR < 16386) fpdR = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+    }
+    void process (float* L, float* R, int sampleFrames, double sr)
+    {
+        (void) sr;
+
+    float* in1 = L;
+    float* in2 = R;
+    float* out1 = L;
+    float* out2 = R;
+
+	double overallscale = 1.0;
+	overallscale /= 44100.0;
+	overallscale *= sr;
+	
+	biquadC[0] = biquadB[0] = biquadA[0] = ((A*9000.0)+1000.0) / sr;
+	biquadA[1] = 1.618033988749894848204586;
+	biquadB[1] = 0.618033988749894848204586;
+    biquadC[1] = 0.5;
+	
+	double K = tan(M_PI * biquadA[0]); //lowpass
+	double norm = 1.0 / (1.0 + K / biquadA[1] + K * K);
+	biquadA[2] = K * K * norm;
+	biquadA[3] = 2.0 * biquadA[2];
+	biquadA[4] = biquadA[2];
+	biquadA[5] = 2.0 * (K * K - 1.0) * norm;
+	biquadA[6] = (1.0 - K / biquadA[1] + K * K) * norm;
+	
+	K = tan(M_PI * biquadA[0]);
+	norm = 1.0 / (1.0 + K / biquadB[1] + K * K);
+	biquadB[2] = K * K * norm;
+	biquadB[3] = 2.0 * biquadB[2];
+	biquadB[4] = biquadB[2];
+	biquadB[5] = 2.0 * (K * K - 1.0) * norm;
+	biquadB[6] = (1.0 - K / biquadB[1] + K * K) * norm;
+	
+	K = tan(M_PI * biquadC[0]);
+	norm = 1.0 / (1.0 + K / biquadC[1] + K * K);
+	biquadC[2] = K * K * norm;
+	biquadC[3] = 2.0 * biquadC[2];
+	biquadC[4] = biquadC[2];
+	biquadC[5] = 2.0 * (K * K - 1.0) * norm;
+	biquadC[6] = (1.0 - K / biquadC[1] + K * K) * norm;
+	
+	double vibSpeed = 0.06+C;
+	double vibDepth = (0.027+pow(D,3))*100.0;
+	double size = (pow(E,2)*90.0)+10.0;
+	double depthFactor = 1.0-pow((1.0-(0.82-((B*0.5)+(size*0.002)))),4);
+	double blend = 0.955-(size*0.007);
+	double crossmod = (F-0.5)*2.0;
+	crossmod = pow(crossmod,3)*0.5;
+	double regen = depthFactor * (0.5 - (fabs(crossmod)*0.031));
+	double wet = G;
+	
+	
+	delayA = 79*size;
+	delayB = 73*size;
+	delayC = 71*size;
+	delayD = 67*size;
+	delayE = 61*size;
+	delayF = 59*size;
+	delayG = 53*size;
+	delayH = 47*size;
+	
+	delayI = 43*size;
+	delayJ = 41*size;
+	delayK = 37*size;
+	delayL = 31*size;
+	
+	delayM = (29*size)-(56*size*fabs(crossmod));
+	//predelay for natural spaces, gets cut back for heavily artificial spaces
+	
+    while (--sampleFrames >= 0)
+    {
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
+		if (fabs(inputSampleL)<1.18e-23) inputSampleL = fpdL * 1.18e-17;
+		if (fabs(inputSampleR)<1.18e-23) inputSampleR = fpdR * 1.18e-17;
+		double drySampleL = inputSampleL;
+		double drySampleR = inputSampleR;
+		
+		aML[countM] = inputSampleL;
+		aMR[countM] = inputSampleR;
+		countM++; if (countM < 0 || countM > delayM) {countM = 0;}
+		inputSampleL = aML[countM];
+		inputSampleR = aMR[countM];
+		//predelay
+		
+		double tempSampleL = (inputSampleL * biquadA[2]) + biquadA[7];
+		biquadA[7] = (inputSampleL * biquadA[3]) - (tempSampleL * biquadA[5]) + biquadA[8];
+		biquadA[8] = (inputSampleL * biquadA[4]) - (tempSampleL * biquadA[6]);
+		inputSampleL = tempSampleL; //like mono AU, 7 and 8 store L channel
+		
+		double tempSampleR = (inputSampleR * biquadA[2]) + biquadA[9];
+		biquadA[9] = (inputSampleR * biquadA[3]) - (tempSampleR * biquadA[5]) + biquadA[10];
+		biquadA[10] = (inputSampleR * biquadA[4]) - (tempSampleR * biquadA[6]);
+		inputSampleR = tempSampleR; //note: 9 and 10 store the R channel
+		
+		inputSampleL *= wet;
+		inputSampleR *= wet;
+		//we're going to use this as a kind of balance since the reverb buildup can be so large
+		
+		inputSampleL = sin(inputSampleL);
+		inputSampleR = sin(inputSampleR);
+		
+		double allpassIL = inputSampleL;
+		double allpassJL = inputSampleL;
+		double allpassKL = inputSampleL;
+		double allpassLL = inputSampleL;
+		
+		double allpassIR = inputSampleR;
+		double allpassJR = inputSampleR;
+		double allpassKR = inputSampleR;
+		double allpassLR = inputSampleR;
+		
+		int allpasstemp = countI + 1;
+		if (allpasstemp < 0 || allpasstemp > delayI) {allpasstemp = 0;}
+		allpassIL -= aIL[allpasstemp]*0.5;
+		aIL[countI] = allpassIL;
+		allpassIL *= 0.5;
+		allpassIR -= aIR[allpasstemp]*0.5;
+		aIR[countI] = allpassIR;
+		allpassIR *= 0.5;
+		countI++; if (countI < 0 || countI > delayI) {countI = 0;}		
+		allpassIL += (aIL[countI]);
+		allpassIR += (aIR[countI]);
+		
+		allpasstemp = countJ + 1;
+		if (allpasstemp < 0 || allpasstemp > delayJ) {allpasstemp = 0;}
+		allpassJL -= aJL[allpasstemp]*0.5;
+		aJL[countJ] = allpassJL;
+		allpassJL *= 0.5;
+		allpassJR -= aJR[allpasstemp]*0.5;
+		aJR[countJ] = allpassJR;
+		allpassJR *= 0.5;
+		countJ++; if (countJ < 0 || countJ > delayJ) {countJ = 0;}		
+		allpassJL += (aJL[countJ]);
+		allpassJR += (aJR[countJ]);
+		
+		allpasstemp = countK + 1;
+		if (allpasstemp < 0 || allpasstemp > delayK) {allpasstemp = 0;}
+		allpassKL -= aKL[allpasstemp]*0.5;
+		aKL[countK] = allpassKL;
+		allpassKL *= 0.5;
+		allpassKR -= aKR[allpasstemp]*0.5;
+		aKR[countK] = allpassKR;
+		allpassKR *= 0.5;
+		countK++; if (countK < 0 || countK > delayK) {countK = 0;}		
+		allpassKL += (aKL[countK]);
+		allpassKR += (aKR[countK]);
+		
+		allpasstemp = countL + 1;
+		if (allpasstemp < 0 || allpasstemp > delayL) {allpasstemp = 0;}
+		allpassLL -= aLL[allpasstemp]*0.5;
+		aLL[countL] = allpassLL;
+		allpassLL *= 0.5;
+		allpassLR -= aLR[allpasstemp]*0.5;
+		aLR[countL] = allpassLR;
+		allpassLR *= 0.5;
+		countL++; if (countL < 0 || countL > delayL) {countL = 0;}		
+		allpassLL += (aLL[countL]);		
+		allpassLR += (aLR[countL]);		
+		//the big allpass in front of everything
+		
+		aAL[countA] = allpassLL + feedbackAL;
+		aBL[countB] = allpassKL + feedbackBL;
+		aCL[countC] = allpassJL + feedbackCL;
+		aDL[countD] = allpassIL + feedbackDL;
+		aEL[countE] = allpassIL + feedbackEL;
+		aFL[countF] = allpassJL + feedbackFL;
+		aGL[countG] = allpassKL + feedbackGL;
+		aHL[countH] = allpassLL + feedbackHL; //L
+		
+		aAR[countA] = allpassLR + feedbackAR;
+		aBR[countB] = allpassKR + feedbackBR;
+		aCR[countC] = allpassJR + feedbackCR;
+		aDR[countD] = allpassIR + feedbackDR;
+		aER[countE] = allpassIR + feedbackER;
+		aFR[countF] = allpassJR + feedbackFR;
+		aGR[countG] = allpassKR + feedbackGR;
+		aHR[countH] = allpassLR + feedbackHR; //R
+		
+		countA++; if (countA < 0 || countA > delayA) {countA = 0;}
+		countB++; if (countB < 0 || countB > delayB) {countB = 0;}
+		countC++; if (countC < 0 || countC > delayC) {countC = 0;}
+		countD++; if (countD < 0 || countD > delayD) {countD = 0;}
+		countE++; if (countE < 0 || countE > delayE) {countE = 0;}
+		countF++; if (countF < 0 || countF > delayF) {countF = 0;}
+		countG++; if (countG < 0 || countG > delayG) {countG = 0;}
+		countH++; if (countH < 0 || countH > delayH) {countH = 0;}
+		//the Householder matrices (shared between channels, offset is stereo)
+		
+		vibAL += (depthA * vibSpeed);
+		vibBL += (depthB * vibSpeed);
+		vibCL += (depthC * vibSpeed);
+		vibDL += (depthD * vibSpeed);
+		vibEL += (depthE * vibSpeed);
+		vibFL += (depthF * vibSpeed);
+		vibGL += (depthG * vibSpeed);
+		vibHL += (depthH * vibSpeed); //L
+
+		vibAR += (depthA * vibSpeed);
+		vibBR += (depthB * vibSpeed);
+		vibCR += (depthC * vibSpeed);
+		vibDR += (depthD * vibSpeed);
+		vibER += (depthE * vibSpeed);
+		vibFR += (depthF * vibSpeed);
+		vibGR += (depthG * vibSpeed);
+		vibHR += (depthH * vibSpeed); //R
+		//Depth is shared, but each started at a random position
+		
+		double offsetAL = (sin(vibAL)+1.0)*vibDepth;
+		double offsetBL = (sin(vibBL)+1.0)*vibDepth;
+		double offsetCL = (sin(vibCL)+1.0)*vibDepth;
+		double offsetDL = (sin(vibDL)+1.0)*vibDepth;
+		double offsetEL = (sin(vibEL)+1.0)*vibDepth;
+		double offsetFL = (sin(vibFL)+1.0)*vibDepth;
+		double offsetGL = (sin(vibGL)+1.0)*vibDepth;
+		double offsetHL = (sin(vibHL)+1.0)*vibDepth; //L
+		
+		double offsetAR = (sin(vibAR)+1.0)*vibDepth;
+		double offsetBR = (sin(vibBR)+1.0)*vibDepth;
+		double offsetCR = (sin(vibCR)+1.0)*vibDepth;
+		double offsetDR = (sin(vibDR)+1.0)*vibDepth;
+		double offsetER = (sin(vibER)+1.0)*vibDepth;
+		double offsetFR = (sin(vibFR)+1.0)*vibDepth;
+		double offsetGR = (sin(vibGR)+1.0)*vibDepth;
+		double offsetHR = (sin(vibHR)+1.0)*vibDepth; //R
+		
+		int workingAL = countA + offsetAL;
+		int workingBL = countB + offsetBL;
+		int workingCL = countC + offsetCL;
+		int workingDL = countD + offsetDL;
+		int workingEL = countE + offsetEL;
+		int workingFL = countF + offsetFL;
+		int workingGL = countG + offsetGL;
+		int workingHL = countH + offsetHL; //L
+		
+		int workingAR = countA + offsetAR;
+		int workingBR = countB + offsetBR;
+		int workingCR = countC + offsetCR;
+		int workingDR = countD + offsetDR;
+		int workingER = countE + offsetER;
+		int workingFR = countF + offsetFR;
+		int workingGR = countG + offsetGR;
+		int workingHR = countH + offsetHR; //R
+		
+		double interpolAL = (aAL[workingAL-((workingAL > delayA)?delayA+1:0)] * (1-(offsetAL-floor(offsetAL))) );
+		interpolAL += (aAL[workingAL+1-((workingAL+1 > delayA)?delayA+1:0)] * ((offsetAL-floor(offsetAL))) );
+		
+		double interpolBL = (aBL[workingBL-((workingBL > delayB)?delayB+1:0)] * (1-(offsetBL-floor(offsetBL))) );
+		interpolBL += (aBL[workingBL+1-((workingBL+1 > delayB)?delayB+1:0)] * ((offsetBL-floor(offsetBL))) );
+		
+		double interpolCL = (aCL[workingCL-((workingCL > delayC)?delayC+1:0)] * (1-(offsetCL-floor(offsetCL))) );
+		interpolCL += (aCL[workingCL+1-((workingCL+1 > delayC)?delayC+1:0)] * ((offsetCL-floor(offsetCL))) );
+		
+		double interpolDL = (aDL[workingDL-((workingDL > delayD)?delayD+1:0)] * (1-(offsetDL-floor(offsetDL))) );
+		interpolDL += (aDL[workingDL+1-((workingDL+1 > delayD)?delayD+1:0)] * ((offsetDL-floor(offsetDL))) );
+		
+		double interpolEL = (aEL[workingEL-((workingEL > delayE)?delayE+1:0)] * (1-(offsetEL-floor(offsetEL))) );
+		interpolEL += (aEL[workingEL+1-((workingEL+1 > delayE)?delayE+1:0)] * ((offsetEL-floor(offsetEL))) );
+		
+		double interpolFL = (aFL[workingFL-((workingFL > delayF)?delayF+1:0)] * (1-(offsetFL-floor(offsetFL))) );
+		interpolFL += (aFL[workingFL+1-((workingFL+1 > delayF)?delayF+1:0)] * ((offsetFL-floor(offsetFL))) );
+		
+		double interpolGL = (aGL[workingGL-((workingGL > delayG)?delayG+1:0)] * (1-(offsetGL-floor(offsetGL))) );
+		interpolGL += (aGL[workingGL+1-((workingGL+1 > delayG)?delayG+1:0)] * ((offsetGL-floor(offsetGL))) );
+		
+		double interpolHL = (aHL[workingHL-((workingHL > delayH)?delayH+1:0)] * (1-(offsetHL-floor(offsetHL))) );
+		interpolHL += (aHL[workingHL+1-((workingHL+1 > delayH)?delayH+1:0)] * ((offsetHL-floor(offsetHL))) );
+		//L
+		
+		double interpolAR = (aAR[workingAR-((workingAR > delayA)?delayA+1:0)] * (1-(offsetAR-floor(offsetAR))) );
+		interpolAR += (aAR[workingAR+1-((workingAR+1 > delayA)?delayA+1:0)] * ((offsetAR-floor(offsetAR))) );
+		
+		double interpolBR = (aBR[workingBR-((workingBR > delayB)?delayB+1:0)] * (1-(offsetBR-floor(offsetBR))) );
+		interpolBR += (aBR[workingBR+1-((workingBR+1 > delayB)?delayB+1:0)] * ((offsetBR-floor(offsetBR))) );
+		
+		double interpolCR = (aCR[workingCR-((workingCR > delayC)?delayC+1:0)] * (1-(offsetCR-floor(offsetCR))) );
+		interpolCR += (aCR[workingCR+1-((workingCR+1 > delayC)?delayC+1:0)] * ((offsetCR-floor(offsetCR))) );
+		
+		double interpolDR = (aDR[workingDR-((workingDR > delayD)?delayD+1:0)] * (1-(offsetDR-floor(offsetDR))) );
+		interpolDR += (aDR[workingDR+1-((workingDR+1 > delayD)?delayD+1:0)] * ((offsetDR-floor(offsetDR))) );
+		
+		double interpolER = (aER[workingER-((workingER > delayE)?delayE+1:0)] * (1-(offsetER-floor(offsetER))) );
+		interpolER += (aER[workingER+1-((workingER+1 > delayE)?delayE+1:0)] * ((offsetER-floor(offsetER))) );
+		
+		double interpolFR = (aFR[workingFR-((workingFR > delayF)?delayF+1:0)] * (1-(offsetFR-floor(offsetFR))) );
+		interpolFR += (aFR[workingFR+1-((workingFR+1 > delayF)?delayF+1:0)] * ((offsetFR-floor(offsetFR))) );
+		
+		double interpolGR = (aGR[workingGR-((workingGR > delayG)?delayG+1:0)] * (1-(offsetGR-floor(offsetGR))) );
+		interpolGR += (aGR[workingGR+1-((workingGR+1 > delayG)?delayG+1:0)] * ((offsetGR-floor(offsetGR))) );
+		
+		double interpolHR = (aHR[workingHR-((workingHR > delayH)?delayH+1:0)] * (1-(offsetHR-floor(offsetHR))) );
+		interpolHR += (aHR[workingHR+1-((workingHR+1 > delayH)?delayH+1:0)] * ((offsetHR-floor(offsetHR))) );
+		//R
+		
+		interpolAL = ((1.0-blend)*interpolAL)+(aAL[workingAL-((workingAL > delayA)?delayA+1:0)]*blend);
+		interpolBL = ((1.0-blend)*interpolBL)+(aBL[workingBL-((workingBL > delayB)?delayB+1:0)]*blend);
+		interpolCL = ((1.0-blend)*interpolCL)+(aCL[workingCL-((workingCL > delayC)?delayC+1:0)]*blend);
+		interpolDL = ((1.0-blend)*interpolDL)+(aDL[workingDL-((workingDL > delayD)?delayD+1:0)]*blend);
+		interpolEL = ((1.0-blend)*interpolEL)+(aEL[workingEL-((workingEL > delayE)?delayE+1:0)]*blend);
+		interpolFL = ((1.0-blend)*interpolFL)+(aFL[workingFL-((workingFL > delayF)?delayF+1:0)]*blend);
+		interpolGL = ((1.0-blend)*interpolGL)+(aGL[workingGL-((workingGL > delayG)?delayG+1:0)]*blend);
+		interpolHL = ((1.0-blend)*interpolHL)+(aHL[workingHL-((workingHL > delayH)?delayH+1:0)]*blend); //L
+		
+		interpolAR = ((1.0-blend)*interpolAR)+(aAR[workingAR-((workingAR > delayA)?delayA+1:0)]*blend);
+		interpolBR = ((1.0-blend)*interpolBR)+(aBR[workingBR-((workingBR > delayB)?delayB+1:0)]*blend);
+		interpolCR = ((1.0-blend)*interpolCR)+(aCR[workingCR-((workingCR > delayC)?delayC+1:0)]*blend);
+		interpolDR = ((1.0-blend)*interpolDR)+(aDR[workingDR-((workingDR > delayD)?delayD+1:0)]*blend);
+		interpolER = ((1.0-blend)*interpolER)+(aER[workingER-((workingER > delayE)?delayE+1:0)]*blend);
+		interpolFR = ((1.0-blend)*interpolFR)+(aFR[workingFR-((workingFR > delayF)?delayF+1:0)]*blend);
+		interpolGR = ((1.0-blend)*interpolGR)+(aGR[workingGR-((workingGR > delayG)?delayG+1:0)]*blend);
+		interpolHR = ((1.0-blend)*interpolHR)+(aHR[workingHR-((workingHR > delayH)?delayH+1:0)]*blend); //R
+		
+		interpolAL = (interpolAL * (1.0-fabs(crossmod))) + (interpolEL * crossmod);
+		interpolEL = (interpolEL * (1.0-fabs(crossmod))) + (interpolAL * crossmod); //L
+		
+		interpolAR = (interpolAR * (1.0-fabs(crossmod))) + (interpolER * crossmod);
+		interpolER = (interpolER * (1.0-fabs(crossmod))) + (interpolAR * crossmod); //R
+		
+		feedbackAL = (interpolAL - (interpolBL + interpolCL + interpolDL)) * regen;
+		feedbackBL = (interpolBL - (interpolAL + interpolCL + interpolDL)) * regen;
+		feedbackCL = (interpolCL - (interpolAL + interpolBL + interpolDL)) * regen;
+		feedbackDL = (interpolDL - (interpolAL + interpolBL + interpolCL)) * regen; //Householder feedback matrix, L
+		
+		feedbackEL = (interpolEL - (interpolFL + interpolGL + interpolHL)) * regen;
+		feedbackFL = (interpolFL - (interpolEL + interpolGL + interpolHL)) * regen;
+		feedbackGL = (interpolGL - (interpolEL + interpolFL + interpolHL)) * regen;
+		feedbackHL = (interpolHL - (interpolEL + interpolFL + interpolGL)) * regen; //Householder feedback matrix, L
+		
+		feedbackAR = (interpolAR - (interpolBR + interpolCR + interpolDR)) * regen;
+		feedbackBR = (interpolBR - (interpolAR + interpolCR + interpolDR)) * regen;
+		feedbackCR = (interpolCR - (interpolAR + interpolBR + interpolDR)) * regen;
+		feedbackDR = (interpolDR - (interpolAR + interpolBR + interpolCR)) * regen; //Householder feedback matrix, R
+		
+		feedbackER = (interpolER - (interpolFR + interpolGR + interpolHR)) * regen;
+		feedbackFR = (interpolFR - (interpolER + interpolGR + interpolHR)) * regen;
+		feedbackGR = (interpolGR - (interpolER + interpolFR + interpolHR)) * regen;
+		feedbackHR = (interpolHR - (interpolER + interpolFR + interpolGR)) * regen; //Householder feedback matrix, R
+		
+		inputSampleL = (interpolAL + interpolBL + interpolCL + interpolDL + interpolEL + interpolFL + interpolGL + interpolHL)/8.0;
+		inputSampleR = (interpolAR + interpolBR + interpolCR + interpolDR + interpolER + interpolFR + interpolGR + interpolHR)/8.0;
+
+		tempSampleL = (inputSampleL * biquadB[2]) + biquadB[7];
+		biquadB[7] = (inputSampleL * biquadB[3]) - (tempSampleL * biquadB[5]) + biquadB[8];
+		biquadB[8] = (inputSampleL * biquadB[4]) - (tempSampleL * biquadB[6]);
+		inputSampleL = tempSampleL; //like mono AU, 7 and 8 store L channel
+		
+		tempSampleR = (inputSampleR * biquadB[2]) + biquadB[9];
+		biquadB[9] = (inputSampleR * biquadB[3]) - (tempSampleR * biquadB[5]) + biquadB[10];
+		biquadB[10] = (inputSampleR * biquadB[4]) - (tempSampleR * biquadB[6]);
+		inputSampleR = tempSampleR; //note: 9 and 10 store the R channel
+		
+		if (inputSampleL > 1.0) inputSampleL = 1.0;
+		if (inputSampleL < -1.0) inputSampleL = -1.0;
+		if (inputSampleR > 1.0) inputSampleR = 1.0;
+		if (inputSampleR < -1.0) inputSampleR = -1.0;
+		//without this, you can get a NaN condition where it spits out DC offset at full blast!
+		
+		inputSampleL = asin(inputSampleL);
+		inputSampleR = asin(inputSampleR);
+		
+		tempSampleL = (inputSampleL * biquadC[2]) + biquadC[7];
+		biquadC[7] = (inputSampleL * biquadC[3]) - (tempSampleL * biquadC[5]) + biquadC[8];
+		biquadC[8] = (inputSampleL * biquadC[4]) - (tempSampleL * biquadC[6]);
+		inputSampleL = tempSampleL; //like mono AU, 7 and 8 store L channel
+		
+		tempSampleR = (inputSampleR * biquadC[2]) + biquadC[9];
+		biquadC[9] = (inputSampleR * biquadC[3]) - (tempSampleR * biquadC[5]) + biquadC[10];
+		biquadC[10] = (inputSampleR * biquadC[4]) - (tempSampleR * biquadC[6]);
+		inputSampleR = tempSampleR; //note: 9 and 10 store the R channel
+		
+		if (wet !=1.0) {
+			inputSampleL += (drySampleL * (1.0-wet));
+			inputSampleR += (drySampleR * (1.0-wet));
+		}
+		
+		
+		
+		*out1 = inputSampleL;
+		*out2 = inputSampleR;
+
+		*in1++;
+		*in2++;
+		*out1++;
+		*out2++;
+    }
+
+    }
+};
+
+// ---------------------------------------------------------------- TapeDelay2
+struct AwTapeDelay2
+{
+    // parameters A, B, C, D, E, F: 0..1, declared below as in the original
+    double dL[88211];
+    double prevSampleL;
+    double delayL;
+    double sweepL;
+    double regenFilterL[9];
+    double outFilterL[9];
+    double lastRefL[10];
+    double dR[88211];
+    double prevSampleR;
+    double delayR;
+    double sweepR;
+    double regenFilterR[9];
+    double outFilterR[9];
+    double lastRefR[10];
+    int cycle;
+    uint32_t fpdL;
+    uint32_t fpdR;
+    float A;
+    float B;
+    float C;
+    float D;
+    float E;
+    float F;
+    void reset()
+    {
+        A = 1.0;
+        B = 0.0;
+        C = 0.5;
+        D = 0.0;
+        E = 0.0;
+        F = 1.0;
+        for(int x = 0; x < 88210; x++) {dL[x] = 0.0; dR[x] = 0.0;}
+        prevSampleL = 0.0; delayL = 0.0; sweepL = 0.0;
+        prevSampleR = 0.0; delayR = 0.0; sweepR = 0.0;
+        for (int x = 0; x < 9; x++) {
+        regenFilterL[x] = 0.0; outFilterL[x] = 0.0; lastRefL[x] = 0.0;
+        regenFilterR[x] = 0.0; outFilterR[x] = 0.0; lastRefR[x] = 0.0;
+        }
+        cycle = 0;
+        fpdL = 1.0; while (fpdL < 16386) fpdL = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+        fpdR = 1.0; while (fpdR < 16386) fpdR = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+    }
+    void process (float* L, float* R, int sampleFrames, double sr)
+    {
+        (void) sr;
+
+    float* in1 = L;
+    float* in2 = R;
+    float* out1 = L;
+    float* out2 = R;
+
+	double overallscale = 1.0;
+	overallscale /= 44100.0;
+	overallscale *= sr;
+	
+	int cycleEnd = floor(overallscale);
+	if (cycleEnd < 1) cycleEnd = 1;
+	if (cycleEnd > 4) cycleEnd = 4;
+	//this is going to be 2 for 88.1 or 96k, 3 for silly people, 4 for 176 or 192k
+	if (cycle > cycleEnd-1) cycle = cycleEnd-1; //sanity check	
+	
+	double baseSpeed = (pow(A,4)*25.0)+1.0;
+	double feedback = pow(B,2);
+	
+	//[0] is frequency: 0.000001 to 0.499999 is near-zero to near-Nyquist
+	//[1] is resonance, 0.7071 is Butterworth. Also can't be zero
+	regenFilterL[0] = regenFilterR[0] = ((pow(C,3)*0.4)+0.0001);
+	regenFilterL[1] = regenFilterR[1] = pow(D,2)+0.01; //resonance
+	double K = tan(M_PI * regenFilterR[0]);
+	double norm = 1.0 / (1.0 + K / regenFilterR[1] + K * K);
+	regenFilterL[2] = regenFilterR[2] = K / regenFilterR[1] * norm;
+	regenFilterL[4] = regenFilterR[4] = -regenFilterR[2];
+	regenFilterL[5] = regenFilterR[5] = 2.0 * (K * K - 1.0) * norm;
+	regenFilterL[6] = regenFilterR[6] = (1.0 - K / regenFilterR[1] + K * K) * norm;
+	
+	//[0] is frequency: 0.000001 to 0.499999 is near-zero to near-Nyquist
+	//[1] is resonance, 0.7071 is Butterworth. Also can't be zero
+	outFilterL[0] = outFilterR[0] = regenFilterR[0];
+	outFilterL[1] = outFilterR[1] = regenFilterR[1] * 1.618033988749894848204586; //resonance
+	K = tan(M_PI * outFilterR[0]);
+	norm = 1.0 / (1.0 + K / outFilterR[1] + K * K);
+	outFilterL[2] = outFilterR[2] = K / outFilterR[1] * norm;
+	outFilterL[4] = outFilterR[4] = -outFilterR[2];
+	outFilterL[5] = outFilterR[5] = 2.0 * (K * K - 1.0) * norm;
+	outFilterL[6] = outFilterR[6] = (1.0 - K / outFilterR[1] + K * K) * norm;
+	
+	double vibSpeed = pow(E,5) * baseSpeed * ((regenFilterR[0]*0.09)+0.025);//0.05
+	double wet = F*2.0;
+	double dry = 2.0 - wet;
+	if (wet > 1.0) wet = 1.0;
+	if (wet < 0.0) wet = 0.0;
+	if (dry > 1.0) dry = 1.0;
+	if (dry < 0.0) dry = 0.0;
+	//this echo makes 50% full dry AND full wet, not crossfaded.
+	//that's so it can be on submixes without cutting back dry channel when adjusted:
+	//unless you go super heavy, you are only adjusting the added echo loudness.
+	
+    while (--sampleFrames >= 0)
+    {
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
+		if (fabs(inputSampleL)<1.18e-23) inputSampleL = fpdL * 1.18e-17;
+		if (fabs(inputSampleR)<1.18e-23) inputSampleR = fpdR * 1.18e-17;
+		double drySampleL = inputSampleL;
+		double drySampleR = inputSampleR;
+		
+		cycle++;
+		if (cycle == cycleEnd) {
+			double speedL = baseSpeed + (vibSpeed * (sin(sweepL)+1.0));
+			double speedR = baseSpeed + (vibSpeed * (sin(sweepR)+1.0));
+			sweepL += (0.05*inputSampleL*inputSampleL); if (sweepL > 6.283185307179586) sweepL -= 6.283185307179586;
+			sweepR += (0.05*inputSampleR*inputSampleR); if (sweepR > 6.283185307179586) sweepR -= 6.283185307179586;
+			
+			//begin left channel
+			int pos = floor(delayL);
+			double newSample = inputSampleL + dL[pos]*feedback;
+			double tempSample = (newSample * regenFilterL[2]) + regenFilterL[7];
+			regenFilterL[7] = -(tempSample * regenFilterL[5]) + regenFilterL[8];
+			regenFilterL[8] = (newSample * regenFilterL[4]) - (tempSample * regenFilterL[6]);
+			newSample = tempSample;
+			
+			delayL -= speedL; if (delayL < 0) delayL += 88200.0;
+			double increment = (newSample - prevSampleL) / speedL;
+			dL[pos] = prevSampleL;
+			while (pos != floor(delayL)) {
+				dL[pos] = prevSampleL;
+				prevSampleL += increment;
+				pos--; if (pos < 0) pos += 88200;
+			}
+			prevSampleL = newSample;
+			pos = floor(delayL); inputSampleL = dL[pos];
+			tempSample = (inputSampleL * outFilterL[2]) + outFilterL[7];
+			outFilterL[7] = -(tempSample * outFilterL[5]) + outFilterL[8];
+			outFilterL[8] = (inputSampleL * outFilterL[4]) - (tempSample * outFilterL[6]);
+			inputSampleL = tempSample;
+			//end left channel
+			//begin right channel
+			pos = floor(delayR);
+			newSample = inputSampleR + dR[pos]*feedback;
+			tempSample = (newSample * regenFilterR[2]) + regenFilterR[7];
+			regenFilterR[7] = -(tempSample * regenFilterR[5]) + regenFilterR[8];
+			regenFilterR[8] = (newSample * regenFilterR[4]) - (tempSample * regenFilterR[6]);
+			newSample = tempSample;
+			
+			delayR -= speedR; if (delayR < 0) delayR += 88200.0;
+			increment = (newSample - prevSampleR) / speedR;
+			dR[pos] = prevSampleR;
+			while (pos != floor(delayR)) {
+				dR[pos] = prevSampleR;
+				prevSampleR += increment;
+				pos--; if (pos < 0) pos += 88200;
+			}
+			prevSampleR = newSample;
+			pos = floor(delayR); inputSampleR = dR[pos];
+			tempSample = (inputSampleR * outFilterR[2]) + outFilterR[7];
+			outFilterR[7] = -(tempSample * outFilterR[5]) + outFilterR[8];
+			outFilterR[8] = (inputSampleR * outFilterR[4]) - (tempSample * outFilterR[6]);
+			inputSampleR = tempSample;
+			//end right channel
+			
+			if (cycleEnd == 4) {
+				lastRefL[0] = lastRefL[4]; //start from previous last
+				lastRefL[2] = (lastRefL[0] + inputSampleL)/2; //half
+				lastRefL[1] = (lastRefL[0] + lastRefL[2])/2; //one quarter
+				lastRefL[3] = (lastRefL[2] + inputSampleL)/2; //three quarters
+				lastRefL[4] = inputSampleL; //full
+				lastRefR[0] = lastRefR[4]; //start from previous last
+				lastRefR[2] = (lastRefR[0] + inputSampleR)/2; //half
+				lastRefR[1] = (lastRefR[0] + lastRefR[2])/2; //one quarter
+				lastRefR[3] = (lastRefR[2] + inputSampleR)/2; //three quarters
+				lastRefR[4] = inputSampleR; //full
+			}
+			if (cycleEnd == 3) {
+				lastRefL[0] = lastRefL[3]; //start from previous last
+				lastRefL[2] = (lastRefL[0]+lastRefL[0]+inputSampleL)/3; //third
+				lastRefL[1] = (lastRefL[0]+inputSampleL+inputSampleL)/3; //two thirds
+				lastRefL[3] = inputSampleL; //full
+				lastRefR[0] = lastRefR[3]; //start from previous last
+				lastRefR[2] = (lastRefR[0]+lastRefR[0]+inputSampleR)/3; //third
+				lastRefR[1] = (lastRefR[0]+inputSampleR+inputSampleR)/3; //two thirds
+				lastRefR[3] = inputSampleR; //full
+			}
+			if (cycleEnd == 2) {
+				lastRefL[0] = lastRefL[2]; //start from previous last
+				lastRefL[1] = (lastRefL[0] + inputSampleL)/2; //half
+				lastRefL[2] = inputSampleL; //full
+				lastRefR[0] = lastRefR[2]; //start from previous last
+				lastRefR[1] = (lastRefR[0] + inputSampleR)/2; //half
+				lastRefR[2] = inputSampleR; //full
+			}
+			if (cycleEnd == 1) {
+				lastRefL[0] = inputSampleL;
+				lastRefR[0] = inputSampleR;
+			}
+			cycle = 0; //reset
+			inputSampleL = lastRefL[cycle];
+			inputSampleR = lastRefR[cycle];
+		} else {
+			inputSampleL = lastRefL[cycle];
+			inputSampleR = lastRefR[cycle];
+			//we are going through our references now
+		}
+		switch (cycleEnd) //multi-pole average using lastRef[] variables
+		{
+			case 4:
+				lastRefL[8] = inputSampleL; inputSampleL = (inputSampleL+lastRefL[7])*0.5;
+				lastRefL[7] = lastRefL[8]; //continue, do not break
+				lastRefR[8] = inputSampleR; inputSampleR = (inputSampleR+lastRefR[7])*0.5;
+				lastRefR[7] = lastRefR[8]; //continue, do not break
+			case 3:
+				lastRefL[8] = inputSampleL; inputSampleL = (inputSampleL+lastRefL[6])*0.5;
+				lastRefL[6] = lastRefL[8]; //continue, do not break
+				lastRefR[8] = inputSampleR; inputSampleR = (inputSampleR+lastRefR[6])*0.5;
+				lastRefR[6] = lastRefR[8]; //continue, do not break
+			case 2:
+				lastRefL[8] = inputSampleL; inputSampleL = (inputSampleL+lastRefL[5])*0.5;
+				lastRefL[5] = lastRefL[8]; //continue, do not break
+				lastRefR[8] = inputSampleR; inputSampleR = (inputSampleR+lastRefR[5])*0.5;
+				lastRefR[5] = lastRefR[8]; //continue, do not break
+			case 1:
+				break; //no further averaging
+		}
+		
+		if (wet < 1.0) {inputSampleL *= wet; inputSampleR *= wet;}
+		if (dry < 1.0) {drySampleL *= dry; drySampleR *= dry;}
+		inputSampleL += drySampleL; inputSampleR += drySampleR;
+		//this is our submix echo dry/wet: 0.5 is BOTH at FULL VOLUME
+		//purpose is that, if you're adding echo, you're not altering other balances
+
+		
+		
+		*out1 = inputSampleL;
+		*out2 = inputSampleR;
+
+		in1++;
+		in2++;
+		out1++;
+		out2++;
+    }
+
+    }
+};
+
+// ---------------------------------------------------------------- Air
+struct AwAir
+{
+    // parameters A, B, C, D, E, F: 0..1, declared below as in the original
+    double airPrevAL;
+    double airEvenAL;
+    double airOddAL;
+    double airFactorAL;
+    double airPrevBL;
+    double airEvenBL;
+    double airOddBL;
+    double airFactorBL;
+    double airPrevCL;
+    double airEvenCL;
+    double airOddCL;
+    double airFactorCL;
+    double tripletPrevL;
+    double tripletMidL;
+    double tripletAL;
+    double tripletBL;
+    double tripletCL;
+    double tripletFactorL;
+    double airPrevAR;
+    double airEvenAR;
+    double airOddAR;
+    double airFactorAR;
+    double airPrevBR;
+    double airEvenBR;
+    double airOddBR;
+    double airFactorBR;
+    double airPrevCR;
+    double airEvenCR;
+    double airOddCR;
+    double airFactorCR;
+    double tripletPrevR;
+    double tripletMidR;
+    double tripletAR;
+    double tripletBR;
+    double tripletCR;
+    double tripletFactorR;
+    bool flipA;
+    bool flipB;
+    bool flop;
+    int count;
+    uint32_t fpdL;
+    uint32_t fpdR;
+    float A;
+    float B;
+    float C;
+    float D;
+    float E;
+    float F;
+    void reset()
+    {
+        airPrevAL = 0.0;
+        airEvenAL = 0.0;
+        airOddAL = 0.0;
+        airFactorAL = 0.0;
+        airPrevBL = 0.0;
+        airEvenBL = 0.0;
+        airOddBL = 0.0;
+        airFactorBL = 0.0;
+        airPrevCL = 0.0;
+        airEvenCL = 0.0;
+        airOddCL = 0.0;
+        airFactorCL = 0.0;
+        tripletPrevL = 0.0;
+        tripletMidL = 0.0;
+        tripletAL = 0.0;
+        tripletBL = 0.0;
+        tripletCL = 0.0;
+        tripletFactorL = 0.0;
+        airPrevAR = 0.0;
+        airEvenAR = 0.0;
+        airOddAR = 0.0;
+        airFactorAR = 0.0;
+        airPrevBR = 0.0;
+        airEvenBR = 0.0;
+        airOddBR = 0.0;
+        airFactorBR = 0.0;
+        airPrevCR = 0.0;
+        airEvenCR = 0.0;
+        airOddCR = 0.0;
+        airFactorCR = 0.0;
+        tripletPrevR = 0.0;
+        tripletMidR = 0.0;
+        tripletAR = 0.0;
+        tripletBR = 0.0;
+        tripletCR = 0.0;
+        tripletFactorR = 0.0;
+        flipA = false;
+        flipB = false;
+        flop = false;
+        count = 1;
+        A = 0.5;
+        B = 0.5;
+        C = 0.5;
+        D = 0.0;
+        E = 1.0;
+        F = 1.0;
+        fpdL = 1.0; while (fpdL < 16386) fpdL = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+        fpdR = 1.0; while (fpdR < 16386) fpdR = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+    }
+    void process (float* L, float* R, int sampleFrames, double sr)
+    {
+        (void) sr;
+
+    float* in1 = L;
+    float* in2 = R;
+    float* out1 = L;
+    float* out2 = R;
+
+	double hiIntensity = -pow(((A*2.0)-1.0),3)*2;
+	double tripletintensity = -pow(((B*2.0)-1.0),3);
+	double airIntensity = -pow(((C*2.0)-1.0),3)/2;
+	double filterQ = 2.1-D;
+	double output = E;
+	double wet = F;
+	double dry = 1.0-wet;
+	
+
+	double inputSampleL;
+	double inputSampleR;
+	double drySampleL;
+	double drySampleR;
+	double correctionL;
+	double correctionR;
+    
+    while (--sampleFrames >= 0)
+    {
+		inputSampleL = *in1;
+		inputSampleR = *in2;
+		if (fabs(inputSampleL)<1.18e-23) inputSampleL = fpdL * 1.18e-17;
+		if (fabs(inputSampleR)<1.18e-23) inputSampleR = fpdR * 1.18e-17;
+		drySampleL = inputSampleL;
+		drySampleR = inputSampleR;
+		
+		correctionL = 0.0;
+		correctionR = 0.0;  //from here on down, please add L and R to the code
+		
+		if (count < 1 || count > 3) count = 1;
+		tripletFactorL = tripletPrevL - inputSampleL;
+		tripletFactorR = tripletPrevR - inputSampleR;
+		switch (count)
+		{
+			case 1:
+				tripletAL += tripletFactorL;
+				tripletCL -= tripletFactorL;
+				tripletFactorL = tripletAL * tripletintensity;
+				tripletPrevL = tripletMidL;
+				tripletMidL = inputSampleL;
+				
+				tripletAR += tripletFactorR;
+				tripletCR -= tripletFactorR;
+				tripletFactorR = tripletAR * tripletintensity;
+				tripletPrevR = tripletMidR;
+				tripletMidR = inputSampleR;
+				break;
+			case 2:
+				tripletBL += tripletFactorL;
+				tripletAL -= tripletFactorL;
+				tripletFactorL = tripletBL * tripletintensity;
+				tripletPrevL = tripletMidL;
+				tripletMidL = inputSampleL;
+				
+				tripletBR += tripletFactorR;
+				tripletAR -= tripletFactorR;
+				tripletFactorR = tripletBR * tripletintensity;
+				tripletPrevR = tripletMidR;
+				tripletMidR = inputSampleR;
+				break;
+			case 3:
+				tripletCL += tripletFactorL;
+				tripletBL -= tripletFactorL;
+				tripletFactorL = tripletCL * tripletintensity;
+				tripletPrevL = tripletMidL;
+				tripletMidL = inputSampleL;
+				
+				tripletCR += tripletFactorR;
+				tripletBR -= tripletFactorR;
+				tripletFactorR = tripletCR * tripletintensity;
+				tripletPrevR = tripletMidR;
+				tripletMidR = inputSampleR;
+				break;
+		}
+		tripletAL /= filterQ;
+		tripletBL /= filterQ;
+		tripletCL /= filterQ;
+		correctionL = correctionL + tripletFactorL;
+
+		tripletAR /= filterQ;
+		tripletBR /= filterQ;
+		tripletCR /= filterQ;
+		correctionR = correctionR + tripletFactorR;
+		
+		count++;
+		//finished Triplet section- 15K
+		
+		if (flop)
+		{
+			airFactorAL = airPrevAL - inputSampleL;
+			airFactorAR = airPrevAR - inputSampleR;
+			if (flipA)
+			{
+				airEvenAL += airFactorAL;
+				airOddAL -= airFactorAL;
+				airFactorAL = airEvenAL * airIntensity;
+
+				airEvenAR += airFactorAR;
+				airOddAR -= airFactorAR;
+				airFactorAR = airEvenAR * airIntensity;
+			}
+			else
+			{
+				airOddAL += airFactorAL;
+				airEvenAL -= airFactorAL;
+				airFactorAL = airOddAL * airIntensity;
+
+				airOddAR += airFactorAR;
+				airEvenAR -= airFactorAR;
+				airFactorAR = airOddAR * airIntensity;
+			}
+			airOddAL = (airOddAL - ((airOddAL - airEvenAL)/256.0)) / filterQ;
+			airEvenAL = (airEvenAL - ((airEvenAL - airOddAL)/256.0)) / filterQ;
+			airPrevAL = inputSampleL;
+			correctionL = correctionL + airFactorAL;
+
+			airOddAR = (airOddAR - ((airOddAR - airEvenAR)/256.0)) / filterQ;
+			airEvenAR = (airEvenAR - ((airEvenAR - airOddAR)/256.0)) / filterQ;
+			airPrevAR = inputSampleR;
+			correctionR = correctionR + airFactorAR;
+
+			flipA = !flipA;
+		}
+		else
+		{
+			airFactorBL = airPrevBL - inputSampleL;
+			airFactorBR = airPrevBR - inputSampleR;
+			if (flipB)
+			{
+				airEvenBL += airFactorBL;
+				airOddBL -= airFactorBL;
+				airFactorBL = airEvenBL * airIntensity;
+
+				airEvenBR += airFactorBR;
+				airOddBR -= airFactorBR;
+				airFactorBR = airEvenBR * airIntensity;
+			}
+			else
+			{
+				airOddBL += airFactorBL;
+				airEvenBL -= airFactorBL;
+				airFactorBL = airOddBL * airIntensity;
+
+				airOddBR += airFactorBR;
+				airEvenBR -= airFactorBR;
+				airFactorBR = airOddBR * airIntensity;
+			}
+			airOddBL = (airOddBL - ((airOddBL - airEvenBL)/256.0)) / filterQ;
+			airEvenBL = (airEvenBL - ((airEvenBL - airOddBL)/256.0)) / filterQ;
+			airPrevBL = inputSampleL;
+			correctionL = correctionL + airFactorBL;
+
+			airOddBR = (airOddBR - ((airOddBR - airEvenBR)/256.0)) / filterQ;
+			airEvenBR = (airEvenBR - ((airEvenBR - airOddBR)/256.0)) / filterQ;
+			airPrevBR = inputSampleR;
+			correctionR = correctionR + airFactorBR;
+
+			flipB = !flipB;
+		}
+		//11K one
+		airFactorCL = airPrevCL - inputSampleL;
+		airFactorCR = airPrevCR - inputSampleR;
+		if (flop)
+		{
+			airEvenCL += airFactorCL;
+			airOddCL -= airFactorCL;
+			airFactorCL = airEvenCL * hiIntensity;
+
+			airEvenCR += airFactorCR;
+			airOddCR -= airFactorCR;
+			airFactorCR = airEvenCR * hiIntensity;
+		}
+		else
+		{
+			airOddCL += airFactorCL;
+			airEvenCL -= airFactorCL;
+			airFactorCL = airOddCL * hiIntensity;
+
+			airOddCR += airFactorCR;
+			airEvenCR -= airFactorCR;
+			airFactorCR = airOddCR * hiIntensity;
+		}
+		airOddCL = (airOddCL - ((airOddCL - airEvenCL)/256.0)) / filterQ;
+		airEvenCL = (airEvenCL - ((airEvenCL - airOddCL)/256.0)) / filterQ;
+		airPrevCL = inputSampleL;
+		correctionL = correctionL + airFactorCL;
+
+		airOddCR = (airOddCR - ((airOddCR - airEvenCR)/256.0)) / filterQ;
+		airEvenCR = (airEvenCR - ((airEvenCR - airOddCR)/256.0)) / filterQ;
+		airPrevCR = inputSampleR;
+		correctionR = correctionR + airFactorCR;
+
+		flop = !flop;
+		
+		inputSampleL += correctionL;
+		inputSampleR += correctionR;
+		
+		if (output < 1.0) {
+			inputSampleL *= output;
+			inputSampleR *= output;
+		}
+		if (wet < 1.0) {
+			inputSampleL = (drySampleL*dry)+(inputSampleL*wet);
+			inputSampleR = (drySampleR*dry)+(inputSampleR*wet);
+		}
+		//nice little output stage template: if we have another scale of floating point
+		//number, we really don't want to meaninglessly multiply that by 1.0.
+		
+		
+
+		*out1 = inputSampleL;
+		*out2 = inputSampleR;
+
+		*in1++;
+		*in2++;
+		*out1++;
+		*out2++;
+    }
+
+    }
+};
+
 } // namespace detec::awfx

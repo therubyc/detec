@@ -6,7 +6,7 @@
 // originals), each with a plain-language explanation, so every one is a mod target.
 namespace detec
 {
-struct AwParam { const char* key; const char* name; float def; const char* tip; };
+struct AwParam { const char* key; const char* name; float def; const char* tip; const char* choices = nullptr; };   // choices: "A|B|C" 
 
 template <class Engine>
 class AwModule : public Module
@@ -24,6 +24,12 @@ public:
         for (auto& p : params)
         {
             ParamSpec s; s.key = p.key; s.name = p.name; s.lo = 0.f; s.hi = 1.f; s.def = p.def; s.tip = p.tip;
+            if (p.choices != nullptr)
+            {
+                s.kind = ParamSpec::Choice;
+                s.choices = juce::StringArray::fromTokens (p.choices, "|", "");
+                s.lo = 0.f; s.hi = (float) s.choices.size() - 1.f;
+            }
             v.push_back (s);
         }
         ParamSpec t; t.key = "trim"; t.name = "Trim"; t.lo = -12.f; t.hi = 12.f; t.def = 0.f; t.unit = "dB";
@@ -56,6 +62,18 @@ public:
 
 private:
     void apply();   // copies our parameters into the engine's A, B, C ...
+    // value as the original expects it (0..1). A choice index i of n becomes (i + 0.5) / n,
+    // which lands on step i in the original's (int)(A * (n - 0.001)) lookup
+    double v (const char* key) const
+    {
+        for (auto& prm : params)
+            if (juce::String (prm.key) == key && prm.choices != nullptr)
+            {
+                const int n = juce::StringArray::fromTokens (prm.choices, "|", "").size();
+                return (juce::jlimit (0, n - 1, (int) std::round (p (key))) + 0.5) / n;
+            }
+        return p (key);
+    }
     juce::String name, about;
     std::vector<AwParam> params;
     std::vector<Preset> presetList;
@@ -70,4 +88,21 @@ std::unique_ptr<Module> makePressure();
 std::unique_ptr<Module> makePoint();
 std::unique_ptr<Module> makeGalactic();
 std::unique_ptr<Module> makeToTape();
+// consoles
+std::unique_ptr<Module> makeConsoleChannel();
+std::unique_ptr<Module> makeConsoleBuss();
+std::unique_ptr<Module> makeChannel9();
+std::unique_ptr<Module> makeBussColors();
+// distortion
+std::unique_ptr<Module> makeTube2();
+std::unique_ptr<Module> makeMackity();
+std::unique_ptr<Module> makeDistortion();
+std::unique_ptr<Module> makeCabs();
+// fx
+std::unique_ptr<Module> makeChorusEnsemble();
+std::unique_ptr<Module> makeVibrato();
+std::unique_ptr<Module> makeMelt();
+std::unique_ptr<Module> makeMatrixVerb();
+std::unique_ptr<Module> makeTapeDelay2();
+std::unique_ptr<Module> makeAir();
 } // namespace detec

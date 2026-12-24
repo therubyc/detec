@@ -301,6 +301,19 @@ const std::vector<RackProcessor::RackPreset>& RackProcessor::rackPresets()
         { "SPLIT DELAYS",   { { { "drive", "tAPE" }, { "echo", "DOTTED LEAD" }, { "echo", "GALLOP RHYTHM" }, { "pan", "SLOW SWAY" } } }, { { false, false, true, false } } },
         { "FILTER | PUMP",  { { { "drive", "bASS" }, { "filter", "WOBBLE 8THS" }, { "gate", "OFFBEAT PUMP" }, { "echo", "SHORT ROOM" } } }, { { false, false, true, false } } },
         { "TREMOLO DREAM",  { { { "gate", "SOFT TREM" }, { "echo", "DARK HALLWAY" }, { "pan", "SLOW SWAY" }, { "", "" } } } },
+        // Airwindows racks, some with mod cables
+        { "CONSOLE STRIP",  { { { "channel9", "NEVE WARMTH" }, { "busscol", "DARK GLUE" }, { "air", "OPEN UP" }, { "", "" } } } },
+        { "AMP IN A BOX",   { { { "distort", "CLASSIC" }, { "cabs", "STACK" }, { "matrixverb", "ROOM" }, { "", "" } } }, {},
+          { { 1, "s1_distort_a", .35f } } },
+        { "DUB SIREN TAPE", { { { "tapedelay", "DUB" }, { "galactic", "DARK ROOM" }, { "", "" }, { "", "" } } }, {},
+          { { 0, "s1_tapedelay_c", .5f }, { 2, "s1_tapedelay_d", .35f } }, ModSetup { { { 0, 1, 0 }, { 1, 4, 0 }, { 2, 4, 0 }, { 3, 5, 0 } } } },
+        { "MELTING KEYS",   { { { "vibrato", "TAPE WARP" }, { "melt", "SOFT MELT" }, { "ensemble", "SUBTLE" }, { "", "" } } }, {},
+          { { 0, "s2_melt_a", .4f } }, ModSetup { { { 0, 0, 0 }, { 1, 4, 0 }, { 2, 6, 0 }, { 3, 5, 0 } } } },
+        { "TUBE PUMP",      { { { "tube2", "THICK" }, { "pressure", "PUMP" }, { "", "" }, { "", "" } } }, {},
+          { { 3, "s1_tube2_b", .5f } } },
+        { "SHIMMER WASH",   { { { "ensemble", "WIDE" }, { "matrixverb", "SHIMMER" }, { "", "" }, { "", "" } } }, {},
+          { { 0, "s2_matrixverb_g", .3f }, { 1, "s2_matrixverb_e", -.3f } }, ModSetup { { { 0, 2, 0 }, { 1, 4, 0 }, { 2, 6, 0 }, { 3, 5, 0 } } } },
+        { "GRIT AND AIR",   { { { "mackity", "GRIT" }, { "capacitor", "WARM TOP" }, { "air", "SPARKLE" }, { "", "" } } } },
     };
     return p;
 }
@@ -328,6 +341,21 @@ void RackProcessor::applyRackPreset (int i)
                 if (list[k].name == presetName) m.applyPreset (state, pre + modId + "_", (int) k);
         }
     }
+    // mod setup + cables travel with the rack preset
+    auto set = [this] (const String& id, float v) { if (auto* prm = state.getParameter (id)) { prm->beginChangeGesture(); prm->setValueNotifyingHost (prm->convertTo0to1 (v)); prm->endChangeGesture(); } };
+    mods->clearRoutes();
+    for (int r = 0; r < ModEngine::numRoutes; ++r) set ("r" + String (r + 1) + "_amt", 0.5f);
+    for (int m = 0; m < ModEngine::numMods; ++m)
+    {
+        const auto pre = "m" + String (m + 1) + "_";
+        set (pre + "type", (float) rp.mods[(size_t) m][0]); set (pre + "rate", (float) rp.mods[(size_t) m][1]); set (pre + "shape", (float) rp.mods[(size_t) m][2]);
+    }
+    for (auto& rd : rp.routes)
+    {
+        const int r = mods->addRoute (rd.src, rd.param);
+        jassert (r >= 0);
+        if (r >= 0) set ("r" + String (r + 1) + "_amt", rd.amount);
+    }
 }
 
 void RackProcessor::swapSlots (int a, int c)
@@ -345,6 +373,11 @@ void RackProcessor::swapSlots (int a, int c)
                     r->endChangeGesture(); other->endChangeGesture();
                 }
     pendingReset.fetch_or ((1 << a) | (1 << c));
+    // mod cables follow their module
+    mods->renameRoutes ([&] (const String& id) -> String {
+        if (id.startsWith (pa)) return pc + id.substring (pa.length());
+        if (id.startsWith (pc)) return pa + id.substring (pc.length());
+        return {}; });
 }
 } // namespace detec
 

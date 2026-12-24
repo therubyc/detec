@@ -403,11 +403,34 @@ void SevenSeg::paint (Graphics& g)
 }
 
 // =================================================================== VFD line
+void VfdLine::restart()
+{
+    const auto s = (text.isNotEmpty() ? text : dflt).toUpperCase();
+    overflow = GlyphArrangement::getStringWidth (vt (20.f), s) - ((float) getWidth() - 24.f);
+    offset = 0.f; hold = 45;
+    if (overflow > 0.f) startTimerHz (30); else stopTimer();
+    repaint();
+}
+
+void VfdLine::timerCallback()
+{
+    if (hold > 0) { --hold; return; }
+    if (offset >= overflow) { offset = 0.f; hold = 45; repaint(); return; }   // after the end pause: back to start
+    offset = jmin (overflow, offset + 1.3f);
+    if (offset >= overflow) hold = 60;                                        // pause at the end
+    repaint();
+}
+
 void VfdLine::paint (Graphics& g)
 {
     auto r = getLocalBounds().toFloat();
     paintVfd (g, r);
-    glowText (g, (text.isNotEmpty() ? text : dflt).toUpperCase(), r.reduced (12.f, 0.f), vt (20.f), col::teal, Justification::centredLeft);
+    auto inner = r.reduced (12.f, 0.f);
+    Graphics::ScopedSaveState ss (g);
+    g.reduceClipRegion (inner.toNearestInt());
+    const float x = jlimit (0.f, jmax (0.f, overflow), offset);
+    glowText (g, (text.isNotEmpty() ? text : dflt).toUpperCase(), inner.withTrimmedLeft (-x).withWidth (inner.getWidth() + jmax (0.f, overflow) + 40.f),
+              vt (20.f), col::teal, Justification::centredLeft);
 }
 
 // =================================================================== Step editor

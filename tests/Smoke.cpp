@@ -54,6 +54,27 @@ int main()
       jassert (r.mods->addRoute (0, "s4_galactic_b") >= 0);
       jassert (r.mods->addRoute (1, "s3_pressure_a") >= 0);
       run (r, "rack_aw"); }
+    { detec::RackProcessor r;   // every rack preset, then a swap must carry the mod cables along
+      for (int i = 0; i < (int) detec::RackProcessor::rackPresets().size(); ++i)
+      {
+          r.applyRackPreset (i);
+          int cables = 0; for (int k = 0; k < detec::ModEngine::numRoutes; ++k) cables += r.mods->routeActive (k) ? 1 : 0;
+          std::printf ("rack preset %s: %d cables\n", detec::RackProcessor::rackPresets()[(size_t) i].name, cables);
+      }
+      for (int i = 0; i < (int) detec::RackProcessor::rackPresets().size(); ++i)
+          if (String (detec::RackProcessor::rackPresets()[(size_t) i].name) == "AMP IN A BOX") r.applyRackPreset (i);
+      r.swapSlots (0, 1);
+      for (int k = 0; k < detec::ModEngine::numRoutes; ++k) if (r.mods->routeActive (k)) std::printf ("after swap: %s\n", r.mods->routeLabel (k).toRawUTF8());
+      r.swapSlots (0, 1);
+      run (r, "rack_amp"); }
+    { detec::RackProcessor r;
+      for (int i = 0; i < (int) detec::RackProcessor::rackPresets().size(); ++i)
+          if (String (detec::RackProcessor::rackPresets()[(size_t) i].name) == "CONSOLE STRIP") r.applyRackPreset (i);
+      run (r, "rack_console"); }
+    { detec::RackProcessor r;
+      for (int i = 0; i < (int) detec::RackProcessor::rackPresets().size(); ++i)
+          if (String (detec::RackProcessor::rackPresets()[(size_t) i].name) == "SHIMMER WASH") r.applyRackPreset (i);
+      run (r, "rack_fx"); }
     for (int i = 0; i < (int) detec::PatchProcessor::patchPresets().size(); ++i)
     {
         detec::PatchProcessor pp; pp.applyPatchPreset (i);

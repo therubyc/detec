@@ -117,15 +117,21 @@ private:
 };
 
 // ---------------------------------------------------------------- VFD text line (tooltips)
-class VfdLine : public juce::Component
+// text display; text that does not fit scrolls slowly (after a short pause) so explanations are never cut
+class VfdLine : public juce::Component, private juce::Timer
 {
 public:
-    void setText (const juce::String& t) { text = t; repaint(); }
-    void setDefault (const juce::String& t) { dflt = t; repaint(); }
+    void setText (const juce::String& t) { if (t != text) { text = t; restart(); } }
+    void setDefault (const juce::String& t) { if (t != dflt) { dflt = t; restart(); } }
     void paint (juce::Graphics&) override;
+    void resized() override { restart(); }
 
 private:
+    void restart();
+    void timerCallback() override;
     juce::String text, dflt;
+    float offset = 0.f, overflow = 0.f;
+    int hold = 0;
 };
 
 // ---------------------------------------------------------------- 16-step editor for the Gate

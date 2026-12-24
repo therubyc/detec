@@ -18,6 +18,20 @@ const std::vector<ModuleType>& moduleTypes()
         { "point", "Point", [] { return makePoint(); } },
         { "galactic", "Galactic", [] { return makeGalactic(); } },
         { "totape", "ToTape", [] { return makeToTape(); } },
+        { "conch", "Console Ch", [] { return makeConsoleChannel(); } },
+        { "conbus", "Console Buss", [] { return makeConsoleBuss(); } },
+        { "channel9", "Channel9", [] { return makeChannel9(); } },
+        { "busscol", "Buss Colors", [] { return makeBussColors(); } },
+        { "tube2", "Tube2", [] { return makeTube2(); } },
+        { "mackity", "Mackity", [] { return makeMackity(); } },
+        { "distort", "Distortion", [] { return makeDistortion(); } },
+        { "cabs", "Cabs", [] { return makeCabs(); } },
+        { "ensemble", "Ensemble", [] { return makeChorusEnsemble(); } },
+        { "vibrato", "Vibrato", [] { return makeVibrato(); } },
+        { "melt", "Melt", [] { return makeMelt(); } },
+        { "matrixverb", "MatrixVerb", [] { return makeMatrixVerb(); } },
+        { "tapedelay", "TapeDelay", [] { return makeTapeDelay2(); } },
+        { "air", "Air", [] { return makeAir(); } },
     };
     return t;
 }

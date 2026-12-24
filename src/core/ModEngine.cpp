@@ -114,6 +114,24 @@ int ModEngine::addRoute (int src, const String& paramId)
 void ModEngine::removeRoute (int r) { routes[(size_t) r].src = -1; ids[(size_t) r].clear(); }
 void ModEngine::clearRoutes() { for (int r = 0; r < numRoutes; ++r) removeRoute (r); }
 
+void ModEngine::renameRoutes (const std::function<String (const String&)>& rename)
+{
+    for (int r = 0; r < numRoutes; ++r)
+    {
+        if (! routeActive (r)) continue;
+        const auto id = rename (ids[(size_t) r]);
+        if (id.isEmpty() || id == ids[(size_t) r]) continue;
+        const auto tgt = resolve (id);
+        if (tgt.slot < 0) continue;
+        auto& rt = routes[(size_t) r];
+        const int src = rt.src.load();
+        rt.src = -1;                     // audio thread skips it while we rewrite
+        rt.slot = tgt.slot; rt.type = tgt.type; rt.key = tgt.key;
+        ids[(size_t) r] = id;
+        rt.src = src;
+    }
+}
+
 String ModEngine::routeLabel (int r) const
 {
     if (! routeActive (r)) return {};

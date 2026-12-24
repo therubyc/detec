@@ -81,7 +81,7 @@ int main (int argc, char** argv)
     }
     const File src (argv[1]), dst (argv[2]);
     dst.createDirectory();
-    const std::map<String, String> sourceFor { { "drive", "drums_bass.wav" }, { "gate", "pad.wav" }, { "echo", "pluck.wav" }, { "pan", "mix.wav" }, { "filter", "mix.wav" }, { "filter2", "mix.wav" }, { "rack", "mix.wav" }, { "capacitor", "mix.wav" }, { "pressure", "drums_bass.wav" }, { "point", "drums_bass.wav" }, { "galactic", "pluck.wav" }, { "totape", "mix.wav" } };
+    const std::map<String, String> sourceFor { { "drive", "drums_bass.wav" }, { "gate", "pad.wav" }, { "echo", "pluck.wav" }, { "pan", "mix.wav" }, { "filter", "mix.wav" }, { "filter2", "mix.wav" }, { "rack", "mix.wav" }, { "capacitor", "mix.wav" }, { "pressure", "drums_bass.wav" }, { "point", "drums_bass.wav" }, { "galactic", "pluck.wav" }, { "totape", "mix.wav" }, { "conch", "mix.wav" }, { "conbus", "mix.wav" }, { "channel9", "mix.wav" }, { "busscol", "mix.wav" }, { "tube2", "drums_bass.wav" }, { "mackity", "drums_bass.wav" }, { "distort", "drums_bass.wav" }, { "cabs", "drums_bass.wav" }, { "ensemble", "pad.wav" }, { "vibrato", "pad.wav" }, { "melt", "pluck.wav" }, { "matrixverb", "pluck.wav" }, { "tapedelay", "pluck.wav" }, { "air", "mix.wav" } };
     String json = "{\n";
 
     for (size_t t = 0; t < detec::moduleTypes().size(); ++t)

@@ -18,6 +18,10 @@ def port(name):
     decls = []
     for line in priv.split(';'):
         line = ' '.join(line.split())
+        m = re.match(r'^const static int (\w+) = (\d+)$', line) or re.match(r'^static const int (\w+) = (\d+)$', line)
+        if m:
+            decls.append(f'static constexpr int {m.group(1)} = {m.group(2)};')
+            continue
         if re.match(r'^(double|float|int|bool|uint32_t|long double|long|unsigned)\b', line) and '(' not in line:
             if '_programName' in line or 'std::set' in line:
                 continue
@@ -35,7 +39,7 @@ def port(name):
     body = re.sub(r'float\*\s*(in2|inputR)\s*=\s*inputs\[1\];', r'float* \1 = R;', body)
     body = re.sub(r'float\*\s*(out1|outputL)\s*=\s*outputs\[0\];', r'float* \1 = L;', body)
     body = re.sub(r'float\*\s*(out2|outputR)\s*=\s*outputs\[1\];', r'float* \1 = R;', body)
-    body = body.replace('getSampleRate()', 'sr').replace('VstInt32 sampleFrames', 'int sampleFrames')
+    body = body.replace('getSampleRate()', 'sr').replace('VstInt32', 'int')
     params = sorted(set(re.findall(r'\bk(Param[A-J])\b', h)))
     pvars = ', '.join(p[-1] for p in params)
     return f'''
