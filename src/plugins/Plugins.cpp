@@ -107,8 +107,7 @@ static AudioProcessorValueTreeState::ParameterLayout rackLayout()
         l.add (std::make_unique<AudioParameterChoice> (ParameterID { pre + "type", 1 }, "Slot " + String (s + 1) + " Module", typeNames, defaults[s]));
         l.add (std::make_unique<AudioParameterBool> (ParameterID { pre + "on", 1 }, "Slot " + String (s + 1) + " On", true));
         l.add (std::make_unique<AudioParameterChoice> (ParameterID { pre + "route", 1 }, "Slot " + String (s + 1) + " Routing", StringArray { "Serial", "Parallel" }, 0));
-        for (auto& t : moduleTypes())
-            t.make()->addParams (l, pre + t.id + "_");
+        SlotParams::addMacros (l, pre, "S" + String (s + 1) + " ");   // the current module's controls
     }
     ModEngine::addParams (l);
     l.add (std::make_unique<AudioParameterFloat> (ParameterID { "rack_out", 1 }, "Rack Output", NormalisableRange<float> (-24.f, 12.f), 0.f,
@@ -118,25 +117,33 @@ static AudioProcessorValueTreeState::ParameterLayout rackLayout()
 
 RackProcessor::RackProcessor() : DetecProcessor (rackLayout())
 {
+    inner = std::make_unique<InnerState> ("s", numSlots);
     for (int s = 0; s < numSlots; ++s)
+    {
         for (auto& t : moduleTypes())
         {
             auto m = t.make();
-            m->bind (state, "s" + String (s + 1) + "_" + t.id + "_");
+            m->bind (inner->state, "s" + String (s + 1) + "_" + t.id + "_");
             slots[(size_t) s].push_back (std::move (m));
         }
+        slotParams[(size_t) s] = std::make_unique<SlotParams> ("s" + String (s + 1) + "_", state, inner->state);
+        slotParams[(size_t) s]->onInfoChanged = [this] { updateHostDisplay (ChangeDetails().withParameterInfoChanged (true)); };
+    }
     mods = std::make_unique<ModEngine> (state,
         [this] (const String& pid) { return resolveParam (pid, "s", numSlots, [this] (int k) -> std::vector<std::unique_ptr<Module>>& { return slots[(size_t) k]; }); },
         [this] (int slot, int type) -> Module* {
             const auto pre = "s" + String (slot + 1) + "_";
             if ((int) state.getRawParameterValue (pre + "type")->load() != type + 1) return nullptr;
             return slots[(size_t) slot][(size_t) type].get(); });
+    mods->names = &inner->state;
 }
 
 void RackProcessor::getStateInformation (MemoryBlock& dest)
 {
     auto st = state.copyState();
     mods->save (st);
+    st.removeChild (st.getChildWithName ("INNER"), nullptr);
+    st.appendChild (inner->state.copyState(), nullptr);
     if (auto xml = st.createXml()) copyXmlToBinary (*xml, dest);
 }
 
@@ -145,8 +152,12 @@ void RackProcessor::setStateInformation (const void* d, int n)
     if (auto xml = getXmlFromBinary (d, n))
     {
         auto st = ValueTree::fromXml (*xml);
+        auto in = st.getChildWithName ("INNER");
+        if (in.isValid()) inner->state.replaceState (in.createCopy());
+        else inner->loadLegacy (st);     // project saved before v0.12
         state.replaceState (st);
         mods->load (st);
+        for (auto& sp : slotParams) sp->refresh();
     }
 }
 
@@ -172,6 +183,8 @@ void RackProcessor::processBlock (AudioBuffer<float>& b, MidiBuffer&)
     if (const int r = pendingReset.exchange (0))
         for (int s = 0; s < numSlots; ++s)
             if (r & (1 << s)) for (auto& m : slots[(size_t) s]) m->reset();
+
+    for (auto& sp : slotParams) sp->process();   // host automation -> module controls
 
     // modulation first: every module starts clean, then the mod cables add their offsets
     for (auto& slot : slots) for (auto& m : slot) m->clearMod();
@@ -248,6 +261,70 @@ void RackProcessor::moveSlot (int from, int to)
     for (int s = from; s != to; s += dir) swapSlots (s, s + dir);
 }
 
+RackProcessor::ConsoleCheck RackProcessor::consoleCheck()
+{
+    ConsoleCheck c;
+    int chType = 0, bussType = 0;
+    for (size_t t = 0; t < moduleTypes().size(); ++t)
+    {
+        if (moduleTypes()[t].id == "conch") chType = (int) t + 1;
+        if (moduleTypes()[t].id == "conbus") bussType = (int) t + 1;
+    }
+    std::vector<int> active;   // slots that do something, in order
+    int ch = -1, buss = -1;
+    for (int s = 0; s < numSlots; ++s)
+    {
+        const auto pre = "s" + String (s + 1) + "_";
+        const int type = (int) state.getRawParameterValue (pre + "type")->load();
+        if (type <= 0 || state.getRawParameterValue (pre + "on")->load() < 0.5f) continue;
+        active.push_back (s);
+        if (type == chType && ch < 0) ch = s;
+        if (type == bussType && buss < 0) buss = s;
+    }
+    if (ch < 0 && buss < 0) return c;
+    c.present = true;
+    const float outDb = state.getRawParameterValue ("rack_out")->load();
+    auto setParam = [this] (const String& id, float v) { if (auto* p = state.getParameter (id)) { p->beginChangeGesture(); p->setValueNotifyingHost (p->convertTo0to1 (v)); p->endChangeGesture(); } };
+
+    if (buss >= 0 && buss != active.front())
+    {
+        const int first = active.front();
+        c.problem = true;
+        c.text = "CONSOLE BUSS MUST BE FIRST - SLOT " + String (first + 1) + " CHANGES THE SOUND BEFORE IT. PRESS FIX TO MOVE CONSOLE BUSS TO THE FRONT";
+        c.fix = [this, buss, first] { moveSlot (buss, first); };
+        return c;
+    }
+    if (ch >= 0 && ch != active.back())
+    {
+        const int last = active.back();
+        c.problem = true;
+        c.text = "CONSOLE CH MUST BE LAST - SLOT " + String (last + 1) + " COMES AFTER IT AND CHANGES THE LEVEL. PRESS FIX TO MOVE CONSOLE CH TO THE END";
+        c.fix = [this, ch, last] { moveSlot (ch, last); };
+        return c;
+    }
+    if (ch >= 0 && state.getRawParameterValue ("s" + String (ch + 1) + "_route")->load() > 0.5f)
+    {
+        c.problem = true;
+        c.text = "CONSOLE CH MUST NOT RUN IN PARALLEL - ITS OUTPUT HAS TO BE THE OUTPUT. PRESS FIX TO SET IT TO SERIAL";
+        c.fix = [setParam, ch] { setParam ("s" + String (ch + 1) + "_route", 0.f); };
+        return c;
+    }
+    if (ch >= 0 && std::abs (outDb) > 0.05f)
+    {
+        c.problem = true;
+        c.text = "RACK OUT IS AT " + String (outDb, 1) + " DB AFTER CONSOLE CH - THE LEVEL MAY NOT CHANGE AFTER CONSOLE. PRESS FIX FOR 0 DB, MIX WITH THE CONSOLE FADER";
+        c.fix = [setParam] { setParam ("rack_out", 0.f); };
+        return c;
+    }
+    if (ch >= 0 && buss >= 0)
+        c.text = "CONSOLE GROUP SETUP OK - BUSS FIRST, CH LAST. EVERY TRACK INTO THIS GROUP NEEDS CONSOLE CH, AND KEEP ALL DAW FADERS AT 0 DB";
+    else if (ch >= 0)
+        c.text = "CONSOLE CH OK - IT IS LAST. FROM HERE ON DO NOT CHANGE THE LEVEL: DAW FADER AND RACK OUT STAY AT 0 DB, MIX WITH THE CONSOLE FADER. CONSOLE BUSS GOES FIRST ON THE MASTER";
+    else
+        c.text = "CONSOLE BUSS OK - IT IS FIRST. PUT THIS RACK FIRST ON THE MASTER. EVERY TRACK NEEDS CONSOLE CH AS ITS LAST DEVICE, WITH ITS DAW FADER AT 0 DB";
+    return c;
+}
+
 String RackProcessor::chainText() const
 {
     String out;
@@ -314,6 +391,14 @@ const std::vector<RackProcessor::RackPreset>& RackProcessor::rackPresets()
         { "SHIMMER WASH",   { { { "ensemble", "WIDE" }, { "matrixverb", "SHIMMER" }, { "", "" }, { "", "" } } }, {},
           { { 0, "s2_matrixverb_g", .3f }, { 1, "s2_matrixverb_e", -.3f } }, ModSetup { { { 0, 2, 0 }, { 1, 4, 0 }, { 2, 6, 0 }, { 3, 5, 0 } } } },
         { "GRIT AND AIR",   { { { "mackity", "GRIT" }, { "capacitor", "WARM TOP" }, { "air", "SPARKLE" }, { "", "" } } } },
+        // Console system: CH presets go LAST on a track, BUSS presets FIRST on the master, GROUP on a group track
+        { "CONSOLE TRACK",  { { { "channel9", "NEVE WARMTH" }, { "conch", "UNITY" }, { "", "" }, { "", "" } } } },
+        { "CONSOLE DRUMS",  { { { "point", "SNAPPY DRUMS" }, { "channel9", "API PUNCH" }, { "conch", "UNITY" }, { "", "" } } } },
+        { "CONSOLE BASS",   { { { "tube2", "WARM" }, { "capacitor", "MUFFLED" }, { "conch", "UNITY" }, { "", "" } } } },
+        { "CONSOLE VOCAL",  { { { "pressure", "VOCAL LEVEL" }, { "air", "OPEN UP" }, { "conch", "UNITY" }, { "", "" } } } },
+        { "CONSOLE SYNTH",  { { { "ensemble", "SUBTLE" }, { "channel9", "SSL TIGHT" }, { "conch", "TUCKED IN" }, { "", "" } } } },
+        { "CONSOLE GROUP",  { { { "conbus", "UNITY" }, { "busscol", "DARK GLUE" }, { "conch", "UNITY" }, { "", "" } } } },
+        { "CONSOLE MASTER", { { { "conbus", "UNITY" }, { "busscol", "LUSH BUSS" }, { "totape", "CLEAN TAPE" }, { "", "" } } } },
     };
     return p;
 }
@@ -338,7 +423,7 @@ void RackProcessor::applyRackPreset (int i)
             auto& m = *slots[(size_t) s][(size_t) type - 1];
             const auto list = m.presets();
             for (size_t k = 0; k < list.size(); ++k)
-                if (list[k].name == presetName) m.applyPreset (state, pre + modId + "_", (int) k);
+                if (list[k].name == presetName) m.applyPreset (inner->state, pre + modId + "_", (int) k);
         }
     }
     // mod setup + cables travel with the rack preset
@@ -362,16 +447,24 @@ void RackProcessor::swapSlots (int a, int c)
 {
     if (a < 0 || c < 0 || a >= numSlots || c >= numSlots || a == c) return;
     const auto pa = "s" + String (a + 1) + "_", pc = "s" + String (c + 1) + "_";
-    for (auto* prm : getParameters())
-        if (auto* r = dynamic_cast<RangedAudioParameter*> (prm))
-            if (r->getParameterID().startsWith (pa))
-                if (auto* other = state.getParameter (pc + r->getParameterID().substring (pa.length())))
+    auto swapIn = [&] (AudioProcessor& proc, AudioProcessorValueTreeState& st, bool skipMacros) {
+        for (auto* prm : proc.getParameters())
+            if (auto* r = dynamic_cast<RangedAudioParameter*> (prm))
+            {
+                const auto id = r->getParameterID();
+                if (! id.startsWith (pa) || (skipMacros && dynamic_cast<MacroParam*> (r) != nullptr)) continue;
+                if (auto* other = st.getParameter (pc + id.substring (pa.length())))
                 {
                     const float va = r->getValue(), vc = other->getValue();
                     r->beginChangeGesture(); other->beginChangeGesture();
                     r->setValueNotifyingHost (vc); other->setValueNotifyingHost (va);
                     r->endChangeGesture(); other->endChangeGesture();
                 }
+            }
+    };
+    swapIn (inner->dummy, inner->state, false);   // module controls
+    swapIn (*this, state, true);                  // type, on, routing (macros refill themselves)
+    slotParams[(size_t) a]->refresh(); slotParams[(size_t) c]->refresh();
     pendingReset.fetch_or ((1 << a) | (1 << c));
     // mod cables follow their module
     mods->renameRoutes ([&] (const String& id) -> String {

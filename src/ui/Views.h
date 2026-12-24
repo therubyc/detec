@@ -46,7 +46,8 @@ private:
 class SlotView : public juce::Component, public juce::DragAndDropTarget, private juce::Timer
 {
 public:
-    SlotView (juce::AudioProcessorValueTreeState&, int slotIndex, std::vector<std::unique_ptr<Module>>& modules,
+    // host = slot type/on/route, inner = the modules' own controls
+    SlotView (juce::AudioProcessorValueTreeState& host, juce::AudioProcessorValueTreeState& inner, int slotIndex, std::vector<std::unique_ptr<Module>>& modules,
               std::function<void (int, int)> onSwap, std::function<float (const juce::String&)> modOffset = nullptr);
     std::function<void (int, int)> onMove;   // drag a slot by its SLOT label onto another slot
     void mouseDrag (const juce::MouseEvent&) override;
@@ -64,6 +65,7 @@ public:
 private:
     void rebuild (int type);
     juce::AudioProcessorValueTreeState& state;
+    juce::AudioProcessorValueTreeState& inner;
     int index;
     std::vector<std::unique_ptr<Module>>& modules;
     juce::ComboBox picker;

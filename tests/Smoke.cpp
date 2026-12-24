@@ -31,13 +31,71 @@ static void run (AudioProcessor& p, const char* name)
     p.editorBeingDeleted (ed); delete ed;
 }
 
+
+// v0.12: host only sees macros of the current module
+static void paramTest()
+{
+    auto pump = [] {};
+    auto setNorm = [] (AudioProcessorParameter* p, float v) { p->beginChangeGesture(); p->setValueNotifyingHost (v); p->endChangeGesture(); };
+    detec::RackProcessor r;
+    r.setPlayConfigDetails (2, 2, 48000, 512); r.prepareToPlay (48000, 512);
+    AudioBuffer<float> b (2, 512); MidiBuffer m;
+    std::printf ("rack host params: %d (macros per slot %d)\n", r.getParameters().size(), detec::SlotParams::numMacros());
+    { detec::PatchProcessor pp; std::printf ("patch host params: %d\n", pp.getParameters().size()); }
+    auto* type = r.state.getParameter ("s1_type");
+    int filterType = 0; for (size_t t = 0; t < detec::moduleTypes().size(); ++t) if (detec::moduleTypes()[t].id == "filter") filterType = (int) t + 1;
+    setNorm (type, type->convertTo0to1 ((float) filterType));
+    r.processBlock (b, m); r.slotParams[0]->flush();
+    auto* m1 = r.state.getParameter ("s1_p01");
+    std::printf ("after type=filter: macro1 name '%s' text '%s'\n", m1->getName (40).toRawUTF8(), m1->getCurrentValueAsText().toRawUTF8());
+    // host automation -> inner
+    auto* inner1 = r.inner->state.getParameter ("s1_filter_" + r.slots[0][(size_t) filterType - 1]->specs()[0].key);
+    setNorm (m1, 0.25f); r.processBlock (b, m);
+    std::printf ("host sets macro 0.25 -> inner %.3f %s\n", inner1->getValue(), std::abs (inner1->getValue() - 0.25f) < 1e-3f ? "OK" : "FAIL");
+    // knob -> host
+    setNorm (inner1, 0.8f); pump();
+    std::printf ("knob sets inner 0.8 -> macro %.3f %s\n", m1->getValue(), std::abs (m1->getValue() - 0.8f) < 1e-3f ? "OK" : "FAIL");
+    r.processBlock (b, m);
+    std::printf ("after block inner still %.3f %s\n", inner1->getValue(), std::abs (inner1->getValue() - 0.8f) < 1e-3f ? "OK" : "FAIL");
+    // state round trip
+    MemoryBlock mb; r.getStateInformation (mb);
+    detec::RackProcessor r2; r2.setStateInformation (mb.getData(), (int) mb.getSize()); r2.slotParams[0]->flush();
+    auto* inner2 = r2.inner->state.getParameter (inner1->getParameterID());
+    std::printf ("state roundtrip inner %.3f, macro %.3f, name '%s' %s\n", inner2->getValue(), r2.state.getParameter ("s1_p01")->getValue(),
+                 r2.state.getParameter ("s1_p01")->getName (40).toRawUTF8(), std::abs (inner2->getValue() - 0.8f) < 1e-3f ? "OK" : "FAIL");
+    // console rule check
+    {
+        detec::RackProcessor c;
+        auto byName = [&c] (const char* n) { for (int i = 0; i < (int) detec::RackProcessor::rackPresets().size(); ++i) if (String (detec::RackProcessor::rackPresets()[(size_t) i].name) == n) c.applyRackPreset (i); };
+        byName ("CONSOLE DRUMS");
+        auto k = c.consoleCheck(); std::printf ("console drums: problem %d  %s\n", (int) k.problem, k.text.substring (0, 60).toRawUTF8());
+        c.swapSlots (1, 2);   // put a slot after Console Ch
+        k = c.consoleCheck(); std::printf ("ch not last: problem %d  %s\n", (int) k.problem, k.text.substring (0, 70).toRawUTF8());
+        if (k.fix) k.fix();
+        k = c.consoleCheck(); std::printf ("after fix: problem %d  chain %s\n", (int) k.problem, c.chainText().toRawUTF8());
+        setNorm (c.state.getParameter ("rack_out"), c.state.getParameter ("rack_out")->convertTo0to1 (3.f));
+        k = c.consoleCheck(); std::printf ("out +3: problem %d  %s\n", (int) k.problem, k.text.substring (0, 50).toRawUTF8());
+        byName ("CONSOLE MASTER"); c.swapSlots (0, 1);
+        k = c.consoleCheck(); std::printf ("buss not first: problem %d  %s\n", (int) k.problem, k.text.substring (0, 50).toRawUTF8());
+    }
+    // legacy (v0.11) project: module params were host PARAM children
+    ValueTree legacy ("PARAMETERS");
+    legacy.appendChild (ValueTree ("PARAM", { { "id", "s1_type" }, { "value", filterType } }), nullptr);
+    legacy.appendChild (ValueTree ("PARAM", { { "id", inner1->getParameterID() }, { "value", inner1->convertFrom0to1 (0.6f) } }), nullptr);
+    MemoryBlock lb; AudioProcessor::copyXmlToBinary (*legacy.createXml(), lb);
+    detec::RackProcessor r3; r3.setStateInformation (lb.getData(), (int) lb.getSize()); r3.slotParams[0]->flush();
+    std::printf ("legacy load inner %.3f %s\n", r3.inner->state.getParameter (inner1->getParameterID())->getValue(),
+                 std::abs (r3.inner->state.getParameter (inner1->getParameterID())->getValue() - 0.6f) < 1e-3f ? "OK" : "FAIL");
+}
+
 int main()
 {
     ScopedJuceInitialiser_GUI gui;
+    paramTest();
     { detec::DriveProcessor d; run (d, "drive"); }
     { detec::RackProcessor r;
       // push feedback to max to check the echo loop stays bounded
-      r.state.getParameter ("s3_echo_feedback")->setValueNotifyingHost (1.f);
+      r.inner->state.getParameter ("s3_echo_feedback")->setValueNotifyingHost (1.f);
       r.applyRackPreset (1);
       r.state.getParameter ("s1_type")->setValueNotifyingHost (r.state.getParameter ("s1_type")->convertTo0to1 (5.f));
       r.state.getParameter ("s2_type")->setValueNotifyingHost (r.state.getParameter ("s2_type")->convertTo0to1 (6.f));
@@ -69,8 +127,13 @@ int main()
       run (r, "rack_amp"); }
     { detec::RackProcessor r;
       for (int i = 0; i < (int) detec::RackProcessor::rackPresets().size(); ++i)
-          if (String (detec::RackProcessor::rackPresets()[(size_t) i].name) == "CONSOLE STRIP") r.applyRackPreset (i);
+          if (String (detec::RackProcessor::rackPresets()[(size_t) i].name) == "CONSOLE DRUMS") r.applyRackPreset (i);
       run (r, "rack_console"); }
+    { detec::RackProcessor r;
+      for (int i = 0; i < (int) detec::RackProcessor::rackPresets().size(); ++i)
+          if (String (detec::RackProcessor::rackPresets()[(size_t) i].name) == "CONSOLE DRUMS") r.applyRackPreset (i);
+      r.swapSlots (1, 2);   // Console Ch no longer last -> amber warning
+      run (r, "rack_console_bad"); }
     { detec::RackProcessor r;
       for (int i = 0; i < (int) detec::RackProcessor::rackPresets().size(); ++i)
           if (String (detec::RackProcessor::rackPresets()[(size_t) i].name) == "SHIMMER WASH") r.applyRackPreset (i);

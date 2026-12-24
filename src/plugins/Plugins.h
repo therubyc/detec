@@ -2,6 +2,7 @@
 #include "../core/Modules.h"
 #include "../ui/Views.h"
 #include "../core/ModEngine.h"
+#include "../core/SlotParams.h"
 
 namespace detec
 {
@@ -61,6 +62,10 @@ public:
     void moveSlot (int from, int to);   // message thread: moves a slot, the others shift
     juce::String chainText() const;     // e.g. "1 DRIVE > ( 2 GATE | 3 ECHO ) > 4 PAN"
 
+    // Console rule check (Airwindows Console needs: Console Ch LAST, Console Buss FIRST, no level change in between/after)
+    struct ConsoleCheck { bool present = false, problem = false; juce::String text; std::function<void()> fix; };
+    ConsoleCheck consoleCheck();       // message thread
+
     struct ModRoute { int src; const char* param; float amount; };   // mod source 0-3 > parameter id ("s2_filter_cutoff")
     // mods per source: {type 0 LFO 1 Follow 2 Random 3 Steps, rate index (0 4/1 .. 4 1/4, 5 1/8, 6 1/16), shape}
     using ModSetup = std::array<std::array<int, 3>, 4>;
@@ -76,7 +81,9 @@ public:
     void applyRackPreset (int index);
     int currentRackPreset = -1;
 
+    std::unique_ptr<InnerState> inner;   // every module's controls (hidden from the host)
     std::array<std::vector<std::unique_ptr<Module>>, numSlots> slots;   // one instance per module type per slot
+    std::array<std::unique_ptr<SlotParams>, numSlots> slotParams;       // host macros per slot
     std::unique_ptr<ModEngine> mods;
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;

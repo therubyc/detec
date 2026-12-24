@@ -123,6 +123,7 @@ class VfdLine : public juce::Component, private juce::Timer
 public:
     void setText (const juce::String& t) { if (t != text) { text = t; restart(); } }
     void setDefault (const juce::String& t) { if (t != dflt) { dflt = t; restart(); } }
+    void setTextColour (juce::Colour c) { if (c != colour) { colour = c; repaint(); } }
     void paint (juce::Graphics&) override;
     void resized() override { restart(); }
 
@@ -132,6 +133,7 @@ private:
     juce::String text, dflt;
     float offset = 0.f, overflow = 0.f;
     int hold = 0;
+    juce::Colour colour { col::teal };
 };
 
 // ---------------------------------------------------------------- 16-step editor for the Gate

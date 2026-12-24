@@ -95,7 +95,7 @@ int main (int argc, char** argv)
             detec::RackProcessor rack;
             for (int s = 0; s < 4; ++s) set (rack, "s" + String (s + 1) + "_type", 0.f);
             set (rack, "s1_type", (float) t + 1);
-            rack.slots[0][t]->applyPreset (rack.state, "s1_" + type.id + "_", (int) i);
+            rack.slots[0][t]->applyPreset (rack.inner->state, "s1_" + type.id + "_", (int) i);
             const auto file = type.id + "_" + String ((int) i + 1).paddedLeft ('0', 2) + ".wav";
             save (run (rack, source), dst.getChildFile (file));
             json << (i ? ", " : "") << "[\"" << presets[i].name << "\", \"" << file.upToFirstOccurrenceOf (".", false, false) << "\"]";
@@ -126,7 +126,49 @@ int main (int argc, char** argv)
         save (run (pp, mix), dst.getChildFile (file));
         json << (i ? ", " : "") << "[\"" << detec::PatchProcessor::patchPresets()[i].name << "\", \"" << file.upToFirstOccurrenceOf (".", false, false) << "\"]";
     }
-    json << "]}\n}\n";
+    json << "]},\n";
+
+    // Console demo: three stems summed plainly vs. through the Console system (Ch on every stem, Buss on the sum)
+    {
+        auto rackWith = [] (const char* preset) {
+            auto r = std::make_unique<detec::RackProcessor>();
+            for (int i = 0; i < (int) detec::RackProcessor::rackPresets().size(); ++i)
+                if (String (detec::RackProcessor::rackPresets()[(size_t) i].name) == preset) r->applyRackPreset (i);
+            return r; };
+        auto onlyModule = [] (const char* id, const char* preset) {
+            auto r = std::make_unique<detec::RackProcessor>();
+            for (int s = 0; s < 4; ++s) set (*r, "s" + String (s + 1) + "_type", 0.f);
+            for (size_t t = 0; t < detec::moduleTypes().size(); ++t)
+                if (detec::moduleTypes()[t].id == id)
+                {
+                    set (*r, "s1_type", (float) t + 1);
+                    const auto ps = r->slots[0][t]->presets();
+                    for (size_t q = 0; q < ps.size(); ++q) if (ps[q].name == preset) r->slots[0][t]->applyPreset (r->inner->state, "s1_" + String (id) + "_", (int) q);
+                }
+            return r; };
+        const char* stems[] = { "drums_bass.wav", "pad.wav", "pluck.wav" };
+        auto sum = [&] (std::function<AudioBuffer<float> (int, const AudioBuffer<float>&)> perStem) {
+            AudioBuffer<float> out;
+            for (int i = 0; i < 3; ++i)
+            {
+                auto b = perStem (i, load (src.getChildFile (stems[i])));
+                if (out.getNumSamples() == 0) { out.setSize (2, b.getNumSamples()); out.clear(); }
+                for (int c = 0; c < 2; ++c) out.addFrom (c, 0, b, c, 0, jmin (b.getNumSamples(), out.getNumSamples()), 0.5f);
+            }
+            return out; };
+        auto plain = sum ([] (int, const AudioBuffer<float>& b) { return b; });
+        auto bare = sum ([&] (int, const AudioBuffer<float>& b) { auto r = onlyModule ("conch", "UNITY"); return run (*r, b); });
+        { auto r = onlyModule ("conbus", "UNITY"); bare = run (*r, bare); }
+        const char* trackPresets[] = { "CONSOLE DRUMS", "CONSOLE SYNTH", "CONSOLE TRACK" };
+        auto full = sum ([&] (int i, const AudioBuffer<float>& b) { auto r = rackWith (trackPresets[i]); return run (*r, b); });
+        { auto r = rackWith ("CONSOLE MASTER"); full = run (*r, full); }
+        save (plain, dst.getChildFile ("console_01.wav"));
+        save (bare, dst.getChildFile ("console_02.wav"));
+        save (full, dst.getChildFile ("console_03.wav"));
+        json << "  \"consoledemo\": {\"source\": \"mix\", \"presets\": [[\"PLAIN SUM (NO CONSOLE)\", \"console_01\"], "
+                "[\"CONSOLE CH ON EACH STEM + CONSOLE BUSS\", \"console_02\"], [\"CONSOLE TRACK PRESETS + CONSOLE MASTER\", \"console_03\"]]}\n";
+    }
+    json << "}\n";
     dst.getChildFile ("manifest.json").replaceWithText (json);
     printf ("rack: %d presets\n", (int) detec::RackProcessor::rackPresets().size());
     return 0;

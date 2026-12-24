@@ -139,7 +139,7 @@ String ModEngine::routeLabel (int r) const
     // "n3_galactic_b" -> "M1 > N3 GALACTIC BRIGHTNESS" (readable name from the parameter itself)
     const auto& id = ids[(size_t) r];
     String what = id.fromFirstOccurrenceOf ("_", false, false).replace ("_", " ");
-    if (auto* prm = state.getParameter (id)) what = prm->getName (64).fromFirstOccurrenceOf (" ", false, false);
+    if (auto* prm = (names != nullptr ? names : &state)->getParameter (id)) what = prm->getName (64).fromFirstOccurrenceOf (" ", false, false);
     return "M" + String (routeSource (r) + 1) + " > " + id.upToFirstOccurrenceOf ("_", false, false).toUpperCase() + " " + what.toUpperCase();
 }
 

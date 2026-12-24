@@ -15,6 +15,7 @@ public:
     AwModule (const char* type, const char* desc, std::vector<AwParam> ps, std::vector<Preset> pr, juce::String hero = {})
         : name (type), about (desc), params (std::move (ps)), presetList (std::move (pr)) { (void) hero; }
 
+    bool withTrim = true;
     juce::String typeName() const override { return name; }
     juce::String description() const override { return about; }
     std::vector<Preset> presets() const override { return presetList; }
@@ -32,6 +33,7 @@ public:
             }
             v.push_back (s);
         }
+        if (! withTrim) return v;   // consoles: no level control after the console stage, on purpose
         ParamSpec t; t.key = "trim"; t.name = "Trim"; t.lo = -12.f; t.hi = 12.f; t.def = 0.f; t.unit = "dB";
         t.tip = "TRIM - DETEC ADDITION: VOLUME AFTER THE EFFECT, SO YOU CAN COMPARE AT EQUAL LOUDNESS";
         v.push_back (t);
@@ -54,7 +56,7 @@ public:
         float* R = b.getNumChannels() > 1 ? b.getWritePointer (1) : scratch.getWritePointer (1);
         if (b.getNumChannels() < 2) juce::FloatVectorOperations::copy (R, L, n);
         engine->process (L, R, n, sr);
-        const float g = juce::Decibels::decibelsToGain (p ("trim"));
+        const float g = withTrim ? juce::Decibels::decibelsToGain (p ("trim")) : 1.f;
         b.applyGainRamp (0, n, lastTrim < 0.f ? g : lastTrim, g);
         lastTrim = g;
         updateMeter (b);

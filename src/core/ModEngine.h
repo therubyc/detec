@@ -27,6 +27,7 @@ public:
     int addRoute (int source, const juce::String& paramId);
     void removeRoute (int r);
     void clearRoutes();
+    juce::AudioProcessorValueTreeState* names = nullptr;   // where target parameters live (for readable labels)
     // re-point cables after slots were swapped: rename(id) returns the new id ("" = keep)
     void renameRoutes (const std::function<juce::String (const juce::String&)>& rename);
     juce::String routeLabel (int r) const;

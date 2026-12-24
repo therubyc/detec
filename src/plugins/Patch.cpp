@@ -18,7 +18,7 @@ static AudioProcessorValueTreeState::ParameterLayout patchLayout()
         l.add (std::make_unique<AudioParameterFloat> (ParameterID { pre + "level", 1 }, nm + "Level", NormalisableRange<float> (-24.f, 12.f), 0.f,
                                                       AudioParameterFloatAttributes().withLabel ("dB")));
         l.add (std::make_unique<AudioParameterFloat> (ParameterID { pre + "pan", 1 }, nm + "Pan", NormalisableRange<float> (-1.f, 1.f), 0.f));
-        for (auto& t : moduleTypes()) t.make()->addParams (l, pre + t.id + "_");
+        SlotParams::addMacros (l, pre, "N" + String (k + 1) + " ");   // the current module's controls
     }
     ModEngine::addParams (l);
     l.add (std::make_unique<AudioParameterFloat> (ParameterID { "patch_in", 1 }, "Patch Input", NormalisableRange<float> (-24.f, 12.f), 0.f,
@@ -31,19 +31,23 @@ static AudioProcessorValueTreeState::ParameterLayout patchLayout()
 
 PatchProcessor::PatchProcessor() : DetecProcessor (patchLayout())
 {
+    inner = std::make_unique<InnerState> ("n", numNodes);
     for (int k = 0; k < numNodes; ++k)
     {
         for (auto& t : moduleTypes())
         {
             auto m = t.make();
-            m->bind (state, "n" + String (k + 1) + "_" + t.id + "_");
+            m->bind (inner->state, "n" + String (k + 1) + "_" + t.id + "_");
             nodes[(size_t) k].push_back (std::move (m));
         }
         inMask[(size_t) k] = 0;
+        nodeParams[(size_t) k] = std::make_unique<SlotParams> ("n" + String (k + 1) + "_", state, inner->state);
+        nodeParams[(size_t) k]->onInfoChanged = [this] { updateHostDisplay (ChangeDetails().withParameterInfoChanged (true)); };
     }
     mods = std::make_unique<ModEngine> (state,
         [this] (const String& pid) { return resolveParam (pid, "n", numNodes, [this] (int k) -> std::vector<std::unique_ptr<Module>>& { return nodes[(size_t) k]; }); },
         [this] (int node, int type) -> Module* { return nodeType (node) == type + 1 ? nodes[(size_t) node][(size_t) type].get() : nullptr; });
+    mods->names = &inner->state;
     applyPatchPreset (0);
 }
 
@@ -108,6 +112,7 @@ void PatchProcessor::processBlock (AudioBuffer<float>& b, MidiBuffer&)
     float level = 0.f;
     for (int c = 0; c < chans; ++c) level = jmax (level, inCopy.getMagnitude (c, 0, n));
 
+    for (auto& np : nodeParams) np->process();   // host automation -> module controls
     for (auto& node : nodes) for (auto& m : node) m->clearMod();
     mods->process (n, t, level);
 
@@ -181,6 +186,8 @@ void PatchProcessor::getStateInformation (MemoryBlock& dest)
     st.removeChild (st.getChildWithName ("graph"), nullptr);
     st.appendChild (g, nullptr);
     mods->save (st);
+    st.removeChild (st.getChildWithName ("INNER"), nullptr);
+    st.appendChild (inner->state.copyState(), nullptr);
     if (auto xml = st.createXml()) copyXmlToBinary (*xml, dest);
 }
 
@@ -189,6 +196,9 @@ void PatchProcessor::setStateInformation (const void* d, int size)
     auto xml = getXmlFromBinary (d, size);
     if (xml == nullptr) return;
     auto st = ValueTree::fromXml (*xml);
+    auto in = st.getChildWithName ("INNER");
+    if (in.isValid()) inner->state.replaceState (in.createCopy());
+    else inner->loadLegacy (st);     // project saved before v0.12
     state.replaceState (st);
     auto g = st.getChildWithName ("graph");
     if (g.isValid())
@@ -197,6 +207,7 @@ void PatchProcessor::setStateInformation (const void* d, int size)
         outMask = (uint32_t) (int) g.getProperty ("out", 0);
     }
     mods->load (st);
+    for (auto& np : nodeParams) np->refresh();
 }
 
 // ------------------------------------------------------------------ presets, random, init
@@ -282,7 +293,7 @@ void PatchProcessor::applyPatchPreset (int i)
         {
             auto& m = *nodes[(size_t) k][(size_t) type - 1];
             const auto list = m.presets();
-            for (size_t q = 0; q < list.size(); ++q) if (list[q].name == presetName) m.applyPreset (state, "n" + String (k + 1) + "_" + modId + "_", (int) q);
+            for (size_t q = 0; q < list.size(); ++q) if (list[q].name == presetName) m.applyPreset (inner->state, "n" + String (k + 1) + "_" + modId + "_", (int) q);
         }
         inMask[(size_t) k] = pp.in[(size_t) k];
     }
@@ -313,7 +324,7 @@ void PatchProcessor::randomise()
         set ("n" + String (k + 1) + "_type", (float) type);
         auto& m = *nodes[(size_t) k][(size_t) type - 1];
         const auto list = m.presets();
-        if (! list.empty()) m.applyPreset (state, "n" + String (k + 1) + "_" + moduleTypes()[(size_t) type - 1].id + "_", rng.nextInt ((int) list.size()));
+        if (! list.empty()) m.applyPreset (inner->state, "n" + String (k + 1) + "_" + moduleTypes()[(size_t) type - 1].id + "_", rng.nextInt ((int) list.size()));
         set ("n" + String (k + 1) + "_pan", (rng.nextFloat() - 0.5f) * 0.6f);
     }
     inMask[0] = IN;

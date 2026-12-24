@@ -111,27 +111,31 @@ std::unique_ptr<Module> makeToTape()
 // Channel "encodes", Buss "decodes": together the tracks add up like on an analog desk.
 std::unique_ptr<Module> makeConsoleChannel()
 {
-    return std::make_unique<AwModule<AwConsole7Channel>> ("Console Ch",
-        "AIRWINDOWS CONSOLE7 CHANNEL - USE ON EVERY TRACK, WITH CONSOLE BUSS ON THE MASTER",
+    auto m = std::make_unique<AwModule<AwConsole7Channel>> ("Console Ch",
+        "AIRWINDOWS CONSOLE7 CHANNEL - LAST ON EVERY TRACK. NOTHING MAY CHANGE THE LEVEL AFTER IT: KEEP THE DAW FADER AT 0 DB AND MIX WITH THIS FADER. CONSOLE BUSS GOES ON THE MASTER",
         std::vector<AwParam> {
-            { "a", "Fader", 0.772f, "FADER - USE THIS INSTEAD OF YOUR DAW FADER. 0.772 = UNITY (NO CHANGE IN LEVEL)" } },
+            { "a", "Fader", 0.772f, "FADER - YOUR TRACK FADER NOW. 0.772 = UNITY. THIS IS THE LAST PLACE WHERE YOU CHANGE THE LEVEL" } },
         std::vector<Preset> {
             { "UNITY",     { { "a", .772f } } },
             { "PUSHED",    { { "a", .9f } } },
             { "HOT",       { { "a", 1.f } } },
             { "TUCKED IN", { { "a", .6f } } } });
+    m->withTrim = false;
+    return m;
 }
 
 std::unique_ptr<Module> makeConsoleBuss()
 {
-    return std::make_unique<AwModule<AwConsole7Buss>> ("Console Buss",
-        "AIRWINDOWS CONSOLE7 BUSS - ONCE ON THE MASTER. ADDS UP ALL CONSOLE CHANNELS LIKE A DESK",
+    auto m = std::make_unique<AwModule<AwConsole7Buss>> ("Console Buss",
+        "AIRWINDOWS CONSOLE7 BUSS - FIRST ON THE MASTER (OR A GROUP). NOTHING MAY CHANGE THE LEVEL BEFORE IT. EVERY TRACK GOING IN NEEDS CONSOLE CH AS ITS LAST DEVICE",
         std::vector<AwParam> {
-            { "a", "Master", 1.f, "MASTER - MASTER FADER OF THE CONSOLE. 1 = UNITY" } },
+            { "a", "Master", 1.f, "MASTER - MASTER FADER OF THE CONSOLE, 1 = UNITY. TURN DOWN HERE IF THE MIX IS TOO HOT, NOT BEFORE IT" } },
         std::vector<Preset> {
             { "UNITY",       { { "a", 1.f } } },
             { "LITTLE LESS", { { "a", .85f } } },
             { "QUIET MIX",   { { "a", .7f } } } });
+    m->withTrim = false;
+    return m;
 }
 
 std::unique_ptr<Module> makeChannel9()

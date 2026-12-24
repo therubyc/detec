@@ -59,6 +59,14 @@ einen Hilfetext im Display (Maus drüber).
   (mehr Tiefe, besserer Zusammenhalt). Eine Spur allein klingt fast unverändert, das ist Absicht.
   Gruppen: Console Ch auf die Spuren in der Gruppe, Console Buss auf die Gruppe, und die Gruppe selbst bekommt wieder ein Console Ch.
   Nicht mischen mit anderen Konsolen-Paaren auf denselben Spuren.
+  **Goldene Regel: nach Console Ch ändert nichts mehr den Pegel** (kein Effekt danach, Rack OUT 0 dB, Ableton-Fader 0 dB),
+  **vor Console Buss auch nicht.** Das Rack prüft das selbst: Sobald ein Console-Modul drin ist, erscheint unter dem Kopf eine
+  Zeile. Türkis = alles richtig (mit Erinnerung an die Regel), Amber = falsch (z. B. ein Slot nach Console Ch, Rack OUT nicht 0 dB,
+  Console Buss nicht vorne, Console Ch parallel). **FIX** stellt es mit einem Klick richtig. Console Ch und Buss haben deshalb
+  auch keinen TRIM-Regler. Nur den Ableton-Fader kann das Plugin nicht sehen, daran erinnert die Zeile.
+  Fertige Rack-Presets: CONSOLE TRACK, DRUMS, BASS, VOCAL, SYNTH (letztes Gerät auf der Spur), CONSOLE GROUP (Gruppe:
+  Buss vorne, Ch hinten), CONSOLE MASTER (erstes Gerät auf dem Master). Auf der Hörbeispiel-Seite gibt es einen Vergleich
+  „ohne Console / mit Console“ aus drei Spuren.
 - **Channel9**: Klang eines einzelnen Pult-Kanals, ohne Paar. CONSOLE wählt Neve (warm), API (punchy), SSL (straff),
   Teac (lofi), Mackie (hell); DRIVE = wie stark. Auf einzelne Spuren oder Gruppen.
 - **Buss Colors**: Farbe eines Summen-Busses (Dark, Rock, Lush, Vibe, Holo, Punch, Steel, Tube). Für Gruppen und Master;
@@ -83,6 +91,15 @@ einen Hilfetext im Display (Maus drüber).
 - **Air**: Höhen-EQ bei 22k/15k/11k, Mitte = neutral. Q = Bandbreite.
 
 Wählbare Modi (Konsole, Farbe, Box, Mode) sind Tasten statt Knöpfe. Lange Erklärungen laufen im Display durch.
+
+## Automation in Ableton (ab v0.12)
+Der Host sieht nicht mehr alle Regler aller Module (das waren tausende), sondern pro Slot bzw. Patch-Knoten:
+Modul, On, Routing (bzw. Level/Pan im Patch) und **S1 P1…P24**. Diese 24 stehen immer für die Regler des Moduls,
+das gerade im Slot ist, und heißen auch so (z. B. „S2 Filter Cutoff“, Wert „1200 Hz“). Rack: ca. 145 statt über 2000 Parameter.
+Wechselst du das Modul, zeigen dieselben Parameter die Regler des neuen Moduls; bestehende Automation auf P1…P24 steuert
+dann die neuen Regler (wie bei Hardware-Macros). Die Werte aller Module werden trotzdem komplett im Projekt gespeichert,
+alte Projekte (v0.11 und früher) werden beim Laden übernommen. Ob Ableton die Namen sofort aktualisiert, ist noch nicht
+auf Windows getestet; notfalls Gerät einmal ein-/ausklappen.
 
 ## Modulation (Rack und Patch)
 - 4 Quellen oben: **LFO** (Welle, synchron), **FOLLOW** (folgt der Lautstärke des Eingangs), **RANDOM** (neuer Wert pro Schritt),

@@ -197,6 +197,9 @@ public:
     {
         setLookAndFeel (&look);
         addAndMakeVisible (modStrip); addAndMakeVisible (routeList);
+        addChildComponent (consoleLine); addChildComponent (consoleFix);
+        consoleFix.setTooltip ("Puts the console back where it works");
+        consoleFix.onClick = [this] { if (consoleFixFn) consoleFixFn(); };
         modStrip.onDrag = [this] (int m, Point<int> scr) { dragMod = m; dragPt = getLocalPoint (nullptr, scr).toFloat(); repaint(); };
         modStrip.onDrop = [this] (int m, Point<int> scr) {
             dragMod = -1; repaint();
@@ -204,7 +207,7 @@ public:
             if (pid.isNotEmpty()) proc.mods->addRoute (m, pid);
         };
         for (int s = 0; s < RackProcessor::numSlots; ++s)
-            content.addAndMakeVisible (views.add (new SlotView (p.state, s, p.slots[(size_t) s],
+            content.addAndMakeVisible (views.add (new SlotView (p.state, p.inner->state, s, p.slots[(size_t) s],
                                        [this] (int a, int b) { proc.swapSlots (a, b); },
                                        [this] (const String& pid) { return proc.mods->liveOffset (pid); })));
         for (auto* v : views)
@@ -248,6 +251,12 @@ public:
     {
         const auto c = proc.chainText();
         if (c != chain) { chain = c; repaint (0, 0, getWidth(), 100); }
+        auto cc = proc.consoleCheck();
+        if (cc.present != consoleShown) { consoleShown = cc.present; consoleLine.setVisible (cc.present); resized(); }
+        consoleLine.setText (cc.text);
+        consoleLine.setTextColour (cc.problem ? col::amber : col::teal);
+        consoleFix.setVisible (cc.present && cc.problem);
+        consoleFixFn = cc.fix;
     }
 
     void showPreset()
@@ -264,6 +273,13 @@ public:
         prev.setBounds (pb.removeFromLeft (34));
         next.setBounds (pb.removeFromRight (34));
         seg.setBounds (pb.reduced (6, 0));
+        if (consoleShown)
+        {
+            auto line = r.removeFromTop (40).reduced (12, 4);
+            consoleFix.setBounds (line.removeFromRight (70));
+            line.removeFromRight (6);
+            consoleLine.setBounds (line);
+        }
         auto modRow = r.removeFromTop (124).reduced (12, 3);
         routeList.setBounds (modRow.removeFromRight (380));
         modRow.removeFromRight (8);
@@ -287,6 +303,10 @@ private:
     String chain;
     ModStrip modStrip;
     RouteList routeList;
+    VfdLine consoleLine;            // console rule: teal = fine, amber = broken
+    TextButton consoleFix { "FIX" };
+    std::function<void()> consoleFixFn;
+    bool consoleShown = false;
     int dragMod = -1;
     Point<float> dragPt;
 

@@ -26,7 +26,9 @@ public:
     juce::String sourcesText (int dest) const;   // "IN + N2"
     juce::String nodeName (int k) const;          // "N3 FILTER"
 
+    std::unique_ptr<InnerState> inner;   // every module's controls (hidden from the host)
     std::array<std::vector<std::unique_ptr<Module>>, numNodes> nodes;
+    std::array<std::unique_ptr<SlotParams>, numNodes> nodeParams;   // host macros per node
     std::unique_ptr<ModEngine> mods;
     int nodeType (int k) const { return (int) state.getRawParameterValue ("n" + juce::String (k + 1) + "_type")->load(); }
     Module* nodeModule (int k) const { const int t = nodeType (k); return t > 0 ? nodes[(size_t) k][(size_t) t - 1].get() : nullptr; }

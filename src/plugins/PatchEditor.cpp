@@ -290,7 +290,7 @@ private:
         if (type > 0)
         {
             auto& m = *proc.nodes[(size_t) selectedNode][(size_t) type - 1];
-            view = std::make_unique<ModuleView> (proc.state, m, proc.nodePrefix (selectedNode),
+            view = std::make_unique<ModuleView> (proc.inner->state, m, proc.nodePrefix (selectedNode),
                                                  [this] (const String& pid) { return proc.mods->liveOffset (pid); });
             viewHeight = m.uiHeight();
         }

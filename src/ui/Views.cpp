@@ -203,9 +203,9 @@ void ModuleView::resized()
 }
 
 // =================================================================== SlotView
-SlotView::SlotView (AudioProcessorValueTreeState& st, int idx, std::vector<std::unique_ptr<Module>>& mods,
+SlotView::SlotView (AudioProcessorValueTreeState& st, AudioProcessorValueTreeState& in, int idx, std::vector<std::unique_ptr<Module>>& mods,
                     std::function<void (int, int)> onSwap, std::function<float (const String&)> mo)
-    : state (st), index (idx), modules (mods), modFn (std::move (mo)),
+    : state (st), inner (in), index (idx), modules (mods), modFn (std::move (mo)),
       typeWatch (*st.getParameter ("s" + String (idx + 1) + "_type"), [this] (float v) { rebuild ((int) v); })
 {
     const auto pre = "s" + String (idx + 1) + "_";
@@ -232,7 +232,7 @@ void SlotView::rebuild (int type)
     if (type > 0 && type <= (int) modules.size())
     {
         const auto& t = moduleTypes()[(size_t) type - 1];
-        view = std::make_unique<ModuleView> (state, *modules[(size_t) type - 1], "s" + String (index + 1) + "_" + t.id + "_", modFn);
+        view = std::make_unique<ModuleView> (inner, *modules[(size_t) type - 1], "s" + String (index + 1) + "_" + t.id + "_", modFn);
         addAndMakeVisible (*view);
         jmaxHeight = modules[(size_t) type - 1]->uiHeight();
     }

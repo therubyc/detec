@@ -430,7 +430,7 @@ void VfdLine::paint (Graphics& g)
     g.reduceClipRegion (inner.toNearestInt());
     const float x = jlimit (0.f, jmax (0.f, overflow), offset);
     glowText (g, (text.isNotEmpty() ? text : dflt).toUpperCase(), inner.withTrimmedLeft (-x).withWidth (inner.getWidth() + jmax (0.f, overflow) + 40.f),
-              vt (20.f), col::teal, Justification::centredLeft);
+              vt (20.f), colour, Justification::centredLeft);
 }
 
 // =================================================================== Step editor
