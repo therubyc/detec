@@ -133,6 +133,17 @@ void Look::drawRotarySlider (Graphics& g, int x, int y, int w, int h, float pos,
         }
     }
 
+    // modulation ring: amber arc from the knob position to where the mod takes it right now
+    if (s.getProperties().contains ("mod"))
+    {
+        const float off = (float) s.getProperties()["mod"];
+        const float p2 = jlimit (0.f, 1.f, pos + off);
+        const float ringR = bodyR + (style == KnobStyle::Hero ? 6.f : 4.f);
+        Path arc; arc.addCentredArc (c.x, c.y, ringR, ringR, 0.f, a0 + pos * (a1 - a0), a0 + p2 * (a1 - a0), true);
+        g.setColour (col::amber.withAlpha (0.3f)); g.strokePath (arc, PathStrokeType (6.f));
+        g.setColour (col::amber); g.strokePath (arc, PathStrokeType (2.5f));
+        g.fillEllipse (Rectangle<float> (6.f, 6.f).withCentre (c.getPointOnCircumference (ringR, a0 + p2 * (a1 - a0))));
+    }
     auto body = Rectangle<float> (bodyR * 2, bodyR * 2).withCentre (c);
     // contact shadow
     g.setColour (Colours::black.withAlpha (0.45f));

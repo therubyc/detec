@@ -44,7 +44,16 @@ int main()
       r.slots[0][4]->applyPreset (r.state, "s1_filter_", 4);
       r.slots[1][5]->applyPreset (r.state, "s2_filter2_", 3);
       r.applyRackPreset (14);
+      r.mods->addRoute (0, "s2_filter_cutoff");
+      r.mods->addRoute (2, "s3_gate_depth");
       run (r, "rack"); }
+    { detec::RackProcessor r;   // Airwindows chain with mod cables
+      auto setType = [&r] (int s, float t) { auto* p = r.state.getParameter ("s" + String (s) + "_type"); p->setValueNotifyingHost (p->convertTo0to1 (t)); };
+      setType (1, 11.f); setType (2, 9.f); setType (3, 8.f); setType (4, 10.f);
+      for (int s = 0; s < 4; ++s) r.state.getParameter ("s" + String (s + 1) + "_on")->setValueNotifyingHost (1.f);
+      jassert (r.mods->addRoute (0, "s4_galactic_b") >= 0);
+      jassert (r.mods->addRoute (1, "s3_pressure_a") >= 0);
+      run (r, "rack_aw"); }
     for (int i = 0; i < (int) detec::PatchProcessor::patchPresets().size(); ++i)
     {
         detec::PatchProcessor pp; pp.applyPatchPreset (i);

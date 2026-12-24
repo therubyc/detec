@@ -1,5 +1,6 @@
 #include "Plugins.h"
 #include "../ui/DriveParts.h"
+#include "../ui/ModUI.h"
 
 namespace detec
 {
@@ -192,12 +193,20 @@ AudioProcessorEditor* DriveProcessor::createEditor() { return new DriveEditor (*
 class RackEditor : public AudioProcessorEditor, public DragAndDropContainer, private Timer
 {
 public:
-    explicit RackEditor (RackProcessor& p) : AudioProcessorEditor (p), proc (p)
+    explicit RackEditor (RackProcessor& p) : AudioProcessorEditor (p), proc (p), modStrip (p.state, *p.mods), routeList (p.state, *p.mods)
     {
         setLookAndFeel (&look);
+        addAndMakeVisible (modStrip); addAndMakeVisible (routeList);
+        modStrip.onDrag = [this] (int m, Point<int> scr) { dragMod = m; dragPt = getLocalPoint (nullptr, scr).toFloat(); repaint(); };
+        modStrip.onDrop = [this] (int m, Point<int> scr) {
+            dragMod = -1; repaint();
+            const auto pid = knobParamAt (scr);
+            if (pid.isNotEmpty()) proc.mods->addRoute (m, pid);
+        };
         for (int s = 0; s < RackProcessor::numSlots; ++s)
             content.addAndMakeVisible (views.add (new SlotView (p.state, s, p.slots[(size_t) s],
-                                       [this] (int a, int b) { proc.swapSlots (a, b); })));
+                                       [this] (int a, int b) { proc.swapSlots (a, b); },
+                                       [this] (const String& pid) { return proc.mods->liveOffset (pid); })));
         for (auto* v : views)
         {
             v->onHeightChange = [this] { if (getWidth() > 0) resized(); };
@@ -215,7 +224,7 @@ public:
         showPreset();
         timerCallback();
         startTimerHz (8);
-        setSize (1440, 900);
+        setSize (1440, 1020);
     }
     ~RackEditor() override { setLookAndFeel (nullptr); }
 
@@ -255,6 +264,10 @@ public:
         prev.setBounds (pb.removeFromLeft (34));
         next.setBounds (pb.removeFromRight (34));
         seg.setBounds (pb.reduced (6, 0));
+        auto modRow = r.removeFromTop (124).reduced (12, 3);
+        routeList.setBounds (modRow.removeFromRight (380));
+        modRow.removeFromRight (8);
+        modStrip.setBounds (modRow);
         viewport.setBounds (r.reduced (12, 4));
         const int w = viewport.getWidth() - viewport.getScrollBarThickness();
         int y = 0;
@@ -272,6 +285,19 @@ private:
     RubberKey prev { false }, next { true };
     VfdLine seg;
     String chain;
+    ModStrip modStrip;
+    RouteList routeList;
+    int dragMod = -1;
+    Point<float> dragPt;
+
+    void paintOverChildren (Graphics& g) override
+    {
+        if (dragMod < 0) return;
+        const auto a = getLocalPoint (&modStrip, modStrip.jack (dragMod));
+        Path p; p.startNewSubPath (a); p.cubicTo (a.translated (0, 80), dragPt.translated (0, -80), dragPt);
+        g.setColour (col::amber.withAlpha (0.35f)); g.strokePath (p, PathStrokeType (7.f));
+        g.setColour (col::amber); g.strokePath (p, PathStrokeType (3.f));
+    }
 };
 
 AudioProcessorEditor* RackProcessor::createEditor() { return new RackEditor (*this); }

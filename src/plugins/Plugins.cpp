@@ -18,6 +18,28 @@ TimeInfo readTime (AudioPlayHead* ph)
     return t;
 }
 
+ModEngine::Target resolveParam (const String& pid, const String& prefix, int count,
+                                const std::function<std::vector<std::unique_ptr<Module>>& (int)>& slotModules)
+{
+    ModEngine::Target t;
+    if (! pid.startsWith (prefix)) return t;
+    const int slot = pid.substring (prefix.length()).getIntValue() - 1;
+    if (slot < 0 || slot >= count) return t;
+    const auto rest = pid.fromFirstOccurrenceOf ("_", false, false);
+    for (size_t ty = 0; ty < moduleTypes().size(); ++ty)
+    {
+        const auto& id = moduleTypes()[ty].id;
+        if (! rest.startsWith (id + "_")) continue;
+        const auto key = rest.substring (id.length() + 1);
+        const auto& keys = slotModules (slot)[ty]->paramKeys();
+        const auto it = std::find (keys.begin(), keys.end(), key);
+        if (it == keys.end()) continue;
+        t.slot = slot; t.type = (int) ty; t.key = (int) (it - keys.begin());
+        return t;
+    }
+    return t;
+}
+
 DetecProcessor::DetecProcessor (AudioProcessorValueTreeState::ParameterLayout l)
     : AudioProcessor (BusesProperties().withInput ("Input", AudioChannelSet::stereo(), true)
                                        .withOutput ("Output", AudioChannelSet::stereo(), true)),
@@ -88,6 +110,7 @@ static AudioProcessorValueTreeState::ParameterLayout rackLayout()
         for (auto& t : moduleTypes())
             t.make()->addParams (l, pre + t.id + "_");
     }
+    ModEngine::addParams (l);
     l.add (std::make_unique<AudioParameterFloat> (ParameterID { "rack_out", 1 }, "Rack Output", NormalisableRange<float> (-24.f, 12.f), 0.f,
                                                   AudioParameterFloatAttributes().withLabel ("dB")));
     return l;
@@ -102,6 +125,29 @@ RackProcessor::RackProcessor() : DetecProcessor (rackLayout())
             m->bind (state, "s" + String (s + 1) + "_" + t.id + "_");
             slots[(size_t) s].push_back (std::move (m));
         }
+    mods = std::make_unique<ModEngine> (state,
+        [this] (const String& pid) { return resolveParam (pid, "s", numSlots, [this] (int k) -> std::vector<std::unique_ptr<Module>>& { return slots[(size_t) k]; }); },
+        [this] (int slot, int type) -> Module* {
+            const auto pre = "s" + String (slot + 1) + "_";
+            if ((int) state.getRawParameterValue (pre + "type")->load() != type + 1) return nullptr;
+            return slots[(size_t) slot][(size_t) type].get(); });
+}
+
+void RackProcessor::getStateInformation (MemoryBlock& dest)
+{
+    auto st = state.copyState();
+    mods->save (st);
+    if (auto xml = st.createXml()) copyXmlToBinary (*xml, dest);
+}
+
+void RackProcessor::setStateInformation (const void* d, int n)
+{
+    if (auto xml = getXmlFromBinary (d, n))
+    {
+        auto st = ValueTree::fromXml (*xml);
+        state.replaceState (st);
+        mods->load (st);
+    }
 }
 
 void RackProcessor::prepareToPlay (double sr, int block)
@@ -110,6 +156,7 @@ void RackProcessor::prepareToPlay (double sr, int block)
         for (auto& m : slot) m->prepare (specFor (sr, block, getTotalNumOutputChannels()));
     outGain.reset (sr, 0.02);
     lastLatency = -1;
+    mods->prepare (sr);
     const int ch = jmax (2, getTotalNumOutputChannels());
     groupIn.setSize (ch, block);
     for (auto& br : branch) br.setSize (ch, block);
@@ -125,6 +172,14 @@ void RackProcessor::processBlock (AudioBuffer<float>& b, MidiBuffer&)
     if (const int r = pendingReset.exchange (0))
         for (int s = 0; s < numSlots; ++s)
             if (r & (1 << s)) for (auto& m : slots[(size_t) s]) m->reset();
+
+    // modulation first: every module starts clean, then the mod cables add their offsets
+    for (auto& slot : slots) for (auto& m : slot) m->clearMod();
+    {
+        float level = 0.f;
+        for (int c = 0; c < chans; ++c) level = jmax (level, b.getMagnitude (c, 0, n));
+        mods->process (n, t, level);
+    }
 
     // Slots run top to bottom. A slot set to PARALLEL runs side by side with the slot(s) above it:
     // all get the same input, their outputs are averaged. Shorter branches are delayed to line up.

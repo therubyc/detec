@@ -1,10 +1,14 @@
 #pragma once
 #include "../core/Modules.h"
 #include "../ui/Views.h"
+#include "../core/ModEngine.h"
 
 namespace detec
 {
 TimeInfo readTime (juce::AudioPlayHead*);
+// resolves "s3_filter_cutoff" style ids (prefix letter + 1-based slot) to slot/type/key
+ModEngine::Target resolveParam (const juce::String& paramId, const juce::String& prefix, int count,
+                                const std::function<std::vector<std::unique_ptr<Module>>& (int)>& slotModules);
 
 // Base for both plugins: stereo in/out, APVTS state save/load.
 class DetecProcessor : public juce::AudioProcessor
@@ -63,6 +67,9 @@ public:
     int currentRackPreset = -1;
 
     std::array<std::vector<std::unique_ptr<Module>>, numSlots> slots;   // one instance per module type per slot
+    std::unique_ptr<ModEngine> mods;
+    void getStateInformation (juce::MemoryBlock&) override;
+    void setStateInformation (const void*, int) override;
 
 private:
     juce::SmoothedValue<float> outGain;

@@ -1,5 +1,6 @@
 #include "Modules.h"
 #include "../Saturation.h"
+#include "AirwindowsModules.h"
 
 namespace detec
 {
@@ -12,6 +13,11 @@ const std::vector<ModuleType>& moduleTypes()
         { "pan",   "Pan",   [] { return std::make_unique<PanModule>(); } },
         { "filter", "Filter",  [] { return std::make_unique<FilterModule>(); } },
         { "filter2", "Dual", [] { return std::make_unique<DualFilterModule>(); } },
+        { "capacitor", "Capacitor", [] { return makeCapacitor(); } },
+        { "pressure", "Pressure", [] { return makePressure(); } },
+        { "point", "Point", [] { return makePoint(); } },
+        { "galactic", "Galactic", [] { return makeGalactic(); } },
+        { "totape", "ToTape", [] { return makeToTape(); } },
     };
     return t;
 }

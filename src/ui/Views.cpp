@@ -11,6 +11,7 @@ Panel panelFor (const String& t)
     if (t == "Echo")  return Panel::Navy;
     if (t == "Pan")   return Panel::Black;
     if (t == "Filter" || t == "Dual Filter") return Panel::Grey;
+    if (t == "Capacitor" || t == "Pressure" || t == "Point" || t == "Galactic" || t == "ToTape") return Panel::Petrol;
     return Panel::Black;
 }
 
@@ -27,9 +28,10 @@ static std::pair<String, String> endsFor (const ParamSpec& s)
 }
 
 // =================================================================== ModuleView
-ModuleView::ModuleView (AudioProcessorValueTreeState& st, Module& m, const String& pre)
-    : module (m), panel (panelFor (m.typeName()))
+ModuleView::ModuleView (AudioProcessorValueTreeState& st, Module& m, const String& pre, std::function<float (const String&)> mo)
+    : modOffset (std::move (mo)), module (m), panel (panelFor (m.typeName()))
 {
+    if (modOffset) startTimerHz (20);
     auto tipFn = [this] (const String& t) { tip (t); };
     bool first = true;
     for (auto& s : m.specs())
@@ -99,8 +101,20 @@ ModuleView::ModuleView (AudioProcessorValueTreeState& st, Module& m, const Strin
         presetName.setDefault ("PRESETS  " + String ((int) m.presets().size()));
         for (auto* c : std::initializer_list<Component*> { &presetPrev, &presetNext, &presetName }) addAndMakeVisible (c);
     }
-    line.setDefault (m.typeName() + " - HOVER A CONTROL");
+    line.setDefault (m.description().isNotEmpty() ? m.description() : m.typeName() + " - HOVER A CONTROL");
     addAndMakeVisible (line);
+}
+
+void ModuleView::timerCallback()
+{
+    auto update = [this] (Knob* k) {
+        const float off = modOffset (k->slider.getProperties()["pid"].toString());
+        const var old = k->slider.getProperties()["mod"];
+        if (std::isnan (off)) { if (! old.isVoid()) { k->slider.getProperties().remove ("mod"); k->slider.repaint(); } return; }
+        if (old.isVoid() || std::abs ((float) old - off) > 0.002f) { k->slider.getProperties().set ("mod", off); k->slider.repaint(); }
+    };
+    if (hero) update (hero.get());
+    for (auto* k : knobs) update (k);
 }
 
 void ModuleView::paint (Graphics& g)
@@ -188,8 +202,8 @@ void ModuleView::resized()
 
 // =================================================================== SlotView
 SlotView::SlotView (AudioProcessorValueTreeState& st, int idx, std::vector<std::unique_ptr<Module>>& mods,
-                    std::function<void (int, int)> onSwap)
-    : state (st), index (idx), modules (mods),
+                    std::function<void (int, int)> onSwap, std::function<float (const String&)> mo)
+    : state (st), index (idx), modules (mods), modFn (std::move (mo)),
       typeWatch (*st.getParameter ("s" + String (idx + 1) + "_type"), [this] (float v) { rebuild ((int) v); })
 {
     const auto pre = "s" + String (idx + 1) + "_";
@@ -216,7 +230,7 @@ void SlotView::rebuild (int type)
     if (type > 0 && type <= (int) modules.size())
     {
         const auto& t = moduleTypes()[(size_t) type - 1];
-        view = std::make_unique<ModuleView> (state, *modules[(size_t) type - 1], "s" + String (index + 1) + "_" + t.id + "_");
+        view = std::make_unique<ModuleView> (state, *modules[(size_t) type - 1], "s" + String (index + 1) + "_" + t.id + "_", modFn);
         addAndMakeVisible (*view);
         jmaxHeight = modules[(size_t) type - 1]->uiHeight();
     }

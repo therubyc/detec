@@ -35,6 +35,7 @@ class Module
 public:
     virtual ~Module() = default;
     virtual juce::String typeName() const = 0;
+    virtual juce::String description() const { return {}; }   // one line: what this module does
     virtual std::vector<ParamSpec> specs() const = 0;
 
     virtual std::vector<Preset> presets() const { return {}; }

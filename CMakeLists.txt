@@ -22,9 +22,12 @@ juce_add_binary_data(DetecAssets SOURCES assets/Jost.ttf assets/VT323.ttf)
 set(DETEC_SOURCES
     src/core/Module.cpp
     src/core/Modules.cpp
+    src/core/AirwindowsModules.cpp
+    src/core/ModEngine.cpp
     src/ui/Look.cpp
     src/ui/Views.cpp
     src/ui/DriveParts.cpp
+    src/ui/ModUI.cpp
     src/plugins/Plugins.cpp
     src/plugins/Editors.cpp
     src/plugins/Patch.cpp

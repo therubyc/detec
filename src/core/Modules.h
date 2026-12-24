@@ -9,6 +9,7 @@ namespace detec
 class DriveModule : public Module
 {
 public:
+    juce::String description() const override { return "DRIVE - SATURATION: PUSH THE SIGNAL INTO A CIRCUIT UNTIL IT GROWLS"; }
     std::vector<Preset> presets() const override;
     static constexpr int numCharacters = 8;
     struct CharInfo { const char* name; const char* desc; const char* source; const char* a; const char* b; };
@@ -38,6 +39,7 @@ private:
 class GateModule : public Module
 {
 public:
+    juce::String description() const override { return "GATE - RHYTHMIC VOLUME, TREMOLO OR PAN STEPS, LOCKED TO THE BEAT"; }
     static constexpr int numSteps = 16;
     static const float patterns[4][numSteps];
     struct Pattern { const char* name; int rate, mode; float length, attack, release, swing; float steps[numSteps]; };
@@ -61,6 +63,7 @@ private:
 class PanModule : public Module
 {
 public:
+    juce::String description() const override { return "PAN - MOVES THE SOUND LEFT AND RIGHT, IN TIME OR ON EVERY HIT"; }
     std::vector<Preset> presets() const override;
     juce::String typeName() const override { return "Pan"; }
     std::vector<ParamSpec> specs() const override;
@@ -94,6 +97,7 @@ struct FilterMod
 class FilterModule : public Module
 {
 public:
+    juce::String description() const override { return "FILTER - ANALOG-STYLE FILTER THAT MOVES BY ITSELF (LFO, PLAYING OR STEPS)"; }
     std::vector<Preset> presets() const override;
     juce::String typeName() const override { return "Filter"; }
     int uiHeight() const override { return 300; }
@@ -117,6 +121,7 @@ private:
 class DualFilterModule : public Module
 {
 public:
+    juce::String description() const override { return "DUAL FILTER - TWO FILTERS IN A ROW OR SIDE BY SIDE, MOVING TOGETHER OR OPPOSITE"; }
     std::vector<Preset> presets() const override;
     juce::String typeName() const override { return "Dual Filter"; }
     int uiHeight() const override { return 300; }
@@ -141,6 +146,7 @@ private:
 class EchoModule : public Module
 {
 public:
+    juce::String description() const override { return "ECHO - REPEATS FROM TAPE, CHIP OR DIGITAL MACHINES, IN TIME OR FREE"; }
     static constexpr int maxTaps = 8;
     struct Style { const char* name; const char* desc; float lp, hp, wow, flutter, noise; int sat; float bits, srDiv, smear; };
     static const Style styles[];
@@ -150,7 +156,7 @@ public:
 
     explicit EchoModule (bool classicEcho = false) : classic (classicEcho) {}
     std::vector<Preset> presets() const override;
-    juce::String typeName() const override { return classic ? "Echo" : "Echo Lab"; }
+    juce::String typeName() const override { return "Echo"; }
     int uiHeight() const override { return classic ? 290 : 340; }
     std::vector<ParamSpec> specs() const override;
     void prepare (const juce::dsp::ProcessSpec&) override;

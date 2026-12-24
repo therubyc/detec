@@ -11,15 +11,19 @@ class EchoScope;
 // Builds a hardware front panel for any module from its parameter specs:
 // first knob = hero, choices = VFD chips, bools = lit keys, the rest = small knobs.
 // The Gate gets its step editor in the display.
-class ModuleView : public juce::Component
+class ModuleView : public juce::Component, private juce::Timer
 {
 public:
-    ModuleView (juce::AudioProcessorValueTreeState&, Module&, const juce::String& prefix);
+    // modOffset (optional): live modulation of a parameter id in knob travel, NaN if none -> amber ring
+    ModuleView (juce::AudioProcessorValueTreeState&, Module&, const juce::String& prefix,
+                std::function<float (const juce::String&)> modOffset = nullptr);
     void paint (juce::Graphics&) override;
     void resized() override;
 
 private:
     void tip (const juce::String& t) { line.setText (t); }
+    void timerCallback() override;
+    std::function<float (const juce::String&)> modOffset;
     Module& module;
     Panel panel;
     std::unique_ptr<Knob> hero;
@@ -43,7 +47,7 @@ class SlotView : public juce::Component, public juce::DragAndDropTarget, private
 {
 public:
     SlotView (juce::AudioProcessorValueTreeState&, int slotIndex, std::vector<std::unique_ptr<Module>>& modules,
-              std::function<void (int, int)> onSwap);
+              std::function<void (int, int)> onSwap, std::function<float (const juce::String&)> modOffset = nullptr);
     std::function<void (int, int)> onMove;   // drag a slot by its SLOT label onto another slot
     void mouseDrag (const juce::MouseEvent&) override;
     bool isInterestedInDragSource (const SourceDetails&) override;
@@ -72,6 +76,7 @@ private:
     std::unique_ptr<ModuleView> view;
     juce::ParameterAttachment typeWatch;
     int currentType = -1, jmaxHeight = 252;
+    std::function<float (const juce::String&)> modFn;
 };
 
 // VFD display of the echo: taps left above the line, right below, time and style as text
