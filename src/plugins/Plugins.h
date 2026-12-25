@@ -77,7 +77,9 @@ public:
         std::vector<ModRoute> routes {};
         ModSetup mods { { { 0, 4, 0 }, { 1, 4, 0 }, { 2, 6, 0 }, { 3, 5, 0 } } };
         float outDb = 0.f;   // rack OUT for this preset (level match)
+        const char* category = nullptr;   // "BANK/SUB"; empty = derived from position (see rackPresetCategory)
     };
+    static juce::String rackPresetCategory (int index);   // e.g. "DDS CLAUDE MIX/VOCALS"
     static const std::vector<RackPreset>& rackPresets();
     void applyRackPreset (int index);
     int currentRackPreset = -1;

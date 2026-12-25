@@ -1,4 +1,6 @@
 #include "Views.h"
+#include "../core/MixTools.h"
+#include "../core/DetecFx.h"
 
 namespace detec::ui
 {
@@ -16,7 +18,8 @@ Panel panelFor (const String& t)
     if (t == "Ensemble" || t == "Vibrato" || t == "Melt" || t == "MatrixVerb" || t == "TapeDelay" || t == "Air") return Panel::Navy;   // fx
     if (t == "Prism" || t == "Phase" || t == "Shift" || t == "Plate" || t == "Chamber" || t == "Verbity"
         || t == "Flutter" || t == "Chorus" || t == "Taps") return Panel::Navy;
-    if (t == "Righteous" || t == "Desk" || t == "Coils" || t == "Interstage") return Panel::Grey;
+    if (t == "Righteous" || t == "Desk" || t == "Coils" || t == "Interstage" || t == "EQ") return Panel::Grey;
+    if (t == "Comp") return Panel::Black;
     if (t == "Alter" || t == "DeEss") return Panel::Petrol;
     return Panel::Black;
 }
@@ -34,6 +37,75 @@ static std::pair<String, String> endsFor (const ParamSpec& s)
 }
 
 // =================================================================== ModuleView
+// EQ: the frequency response, drawn like a VFD trace
+class EqCurve : public Component, private Timer
+{
+public:
+    explicit EqCurve (EqModule& m) : eq (m) { startTimerHz (15); }
+    void paint (Graphics& g) override
+    {
+        auto r = getLocalBounds().toFloat();
+        paintVfd (g, r);
+        auto a = r.reduced (10.f, 8.f);
+        auto xOf = [&a] (double hz) { return a.getX() + (float) (std::log (hz / 20.0) / std::log (1000.0)) * a.getWidth(); };
+        auto yOf = [&a] (double db) { return a.getCentreY() - (float) juce::jlimit (-15.0, 15.0, db) / 15.f * a.getHeight() * 0.5f; };
+        g.setColour (col::teal.withAlpha (0.12f));
+        for (double hz : { 100.0, 1000.0, 10000.0 }) g.drawVerticalLine ((int) xOf (hz), a.getY(), a.getBottom());
+        g.drawHorizontalLine ((int) yOf (0.0), a.getX(), a.getRight());
+        Path p;
+        for (int i = 0; i <= 160; ++i)
+        {
+            const double hz = 20.0 * std::pow (1000.0, i / 160.0);
+            const float x = xOf (hz), y = yOf (eq.responseDb (hz));
+            if (i == 0) p.startNewSubPath (x, y); else p.lineTo (x, y);
+        }
+        g.setColour (col::teal.withAlpha (0.3f)); g.strokePath (p, PathStrokeType (5.f));
+        g.setColour (col::teal); g.strokePath (p, PathStrokeType (1.8f));
+        g.setFont (vt (14.f)); g.setColour (col::teal.withAlpha (0.6f));
+        g.drawText ("100", Rectangle<float> (xOf (100) + 3, a.getBottom() - 14, 40, 14), Justification::left, false);
+        g.drawText ("1K", Rectangle<float> (xOf (1000) + 3, a.getBottom() - 14, 40, 14), Justification::left, false);
+        g.drawText ("10K", Rectangle<float> (xOf (10000) + 3, a.getBottom() - 14, 40, 14), Justification::left, false);
+    }
+private:
+    void timerCallback() override { repaint(); }
+    EqModule& eq;
+};
+
+// compressors: gain reduction bar (amber) under the output level (teal)
+class GrMeter : public Component, private Timer
+{
+public:
+    GrMeter (std::atomic<float>& gr, std::atomic<float>& lvl) : reduction (gr), level (lvl) { startTimerHz (30); }
+    void paint (Graphics& g) override
+    {
+        auto r = getLocalBounds().toFloat();
+        paintVfd (g, r);
+        auto a = r.reduced (12.f, 10.f);
+        auto row = [&] (Rectangle<float> b, float frac, Colour c, const String& label, bool fromRight) {
+            glowText (g, label, b.removeFromLeft (52.f), vt (16.f), c, Justification::centredLeft);
+            g.setColour (c.withAlpha (0.12f)); g.fillRect (b.reduced (0, 4));
+            const float w = b.getWidth() * juce::jlimit (0.f, 1.f, frac);
+            g.setColour (c); g.fillRect (fromRight ? b.reduced (0, 4).removeFromRight (w) : b.reduced (0, 4).removeFromLeft (w));
+        };
+        const float h = a.getHeight() / 2.f;
+        row (a.removeFromTop (h), shownGr / 20.f, col::amber, "GR", true);
+        const float lvlDb = juce::Decibels::gainToDecibels (shownLvl, -60.f);
+        row (a, (lvlDb + 60.f) / 60.f, col::teal, "OUT", false);
+        glowText (g, "-" + String (shownGr, 1) + " DB", getLocalBounds().toFloat().reduced (14.f, 6.f).removeFromTop (18.f), vt (16.f), col::amber, Justification::centredRight);
+    }
+private:
+    void timerCallback() override
+    {
+        const float gr = reduction.load(), lv = level.load();
+        shownGr = gr > shownGr ? gr : shownGr * 0.9f + gr * 0.1f;
+        shownLvl = lv > shownLvl ? lv : shownLvl * 0.85f + lv * 0.15f;
+        repaint();
+    }
+    std::atomic<float>& reduction;
+    std::atomic<float>& level;
+    float shownGr = 0.f, shownLvl = 0.f;
+};
+
 ModuleView::ModuleView (AudioProcessorValueTreeState& st, Module& m, const String& pre, std::function<float (const String&)> mo)
     : modOffset (std::move (mo)), module (m), panel (panelFor (m.typeName()))
 {
@@ -87,6 +159,21 @@ ModuleView::ModuleView (AudioProcessorValueTreeState& st, Module& m, const Strin
     {
         scope = std::make_unique<PanScope> (pan->position);
         addAndMakeVisible (*scope);
+    }
+    else if (auto* eq = dynamic_cast<EqModule*> (&m))
+    {
+        custom = std::make_unique<EqCurve> (*eq);
+        addAndMakeVisible (*custom);
+    }
+    else if (auto* comp = dynamic_cast<CompModule*> (&m))
+    {
+        custom = std::make_unique<GrMeter> (comp->reduction, m.meter);
+        addAndMakeVisible (*custom);
+    }
+    else if (auto* crush = dynamic_cast<CrushModule*> (&m))
+    {
+        custom = std::make_unique<GrMeter> (crush->reduction, m.meter);
+        addAndMakeVisible (*custom);
     }
     else
     {
@@ -194,6 +281,11 @@ void ModuleView::resized()
         scope->setBounds (mid);
     else if (escope)
         escope->setBounds (mid);
+    else if (custom)
+    {
+        custom->setVisible (mid.getHeight() >= 40);
+        custom->setBounds (mid);
+    }
     else if (fscope)
     {
         fscope->setVisible (mid.getHeight() >= 40);

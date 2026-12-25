@@ -26,6 +26,7 @@ set(DETEC_SOURCES
     src/core/ModEngine.cpp
     src/core/SlotParams.cpp
     src/core/DetecFx.cpp
+    src/core/MixTools.cpp
     src/ui/Look.cpp
     src/ui/Views.cpp
     src/ui/DriveParts.cpp

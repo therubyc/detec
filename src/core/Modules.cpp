@@ -2,6 +2,7 @@
 #include "../Saturation.h"
 #include "AirwindowsModules.h"
 #include "DetecFx.h"
+#include "MixTools.h"
 
 namespace detec
 {
@@ -53,6 +54,9 @@ const std::vector<ModuleType>& moduleTypes()
         { "flutter", "Flutter", [] { return makeFlutter(); } },
         { "chorus", "Chorus", [] { return makeStereoChorus(); } },
         { "taps", "Taps", [] { return makePurestEcho(); } },
+        // v0.14: mixing tools
+        { "eq", "EQ", [] { return makeEq(); } },
+        { "comp", "Comp", [] { return makeComp(); } },
     };
     return t;
 }
@@ -69,6 +73,7 @@ juce::String moduleCategory (const juce::String& id)
     static const std::map<juce::String, juce::String> m {
         { "drive", "DRIVE & DIRT" }, { "tube2", "DRIVE & DIRT" }, { "mackity", "DRIVE & DIRT" }, { "distort", "DRIVE & DIRT" },
         { "cabs", "DRIVE & DIRT" }, { "totape", "DRIVE & DIRT" }, { "huge", "DRIVE & DIRT" }, { "gringer", "DRIVE & DIRT" },
+        { "eq", "FILTER & EQ" }, { "comp", "DYNAMICS" },
         { "filter", "FILTER & EQ" }, { "filter2", "FILTER & EQ" }, { "capacitor", "FILTER & EQ" }, { "air", "FILTER & EQ" },
         { "pressure", "DYNAMICS" }, { "point", "DYNAMICS" }, { "crush", "DYNAMICS" }, { "deess", "DYNAMICS" }, { "gate", "DYNAMICS" },
         { "pan", "MODULATION" }, { "phaser", "MODULATION" }, { "shift", "MODULATION" }, { "ensemble", "MODULATION" },

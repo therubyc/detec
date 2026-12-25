@@ -224,6 +224,8 @@ public:
         prev.onClick = [this] { proc.applyRackPreset (proc.currentRackPreset - 1); showPreset(); };
         next.onClick = [this] { proc.applyRackPreset (proc.currentRackPreset + 1); showPreset(); };
         for (auto* c : std::initializer_list<Component*> { &prev, &next, &seg }) addAndMakeVisible (c);
+        seg.addMouseListener (this, false);   // click the preset name -> browser menu
+        seg.setMouseCursor (MouseCursor::PointingHandCursor);
         showPreset();
         timerCallback();
         startTimerHz (8);
@@ -259,9 +261,45 @@ public:
         consoleFixFn = cc.fix;
     }
 
+    // preset browser: banks with sub-menus ("DDS CLAUDE MIX" > "VOCALS" > "POP LEAD")
+    void mouseUp (const MouseEvent& e) override
+    {
+        if (e.eventComponent != &seg) return;
+        std::map<String, std::map<String, PopupMenu>> tree;   // bank -> sub -> items
+        StringArray bankOrder;
+        std::map<String, StringArray> subOrder;
+        const auto& list = RackProcessor::rackPresets();
+        for (int i = 0; i < (int) list.size(); ++i)
+        {
+            const auto cat = RackProcessor::rackPresetCategory (i);
+            const auto bank = cat.upToFirstOccurrenceOf ("/", false, false), sub = cat.fromFirstOccurrenceOf ("/", false, false);
+            if (! bankOrder.contains (bank)) bankOrder.add (bank);
+            if (! subOrder[bank].contains (sub)) subOrder[bank].add (sub);
+            tree[bank][sub].addItem (i + 1, String (list[(size_t) i].name), true, i == proc.currentRackPreset);
+        }
+        // the new mixing bank first: it is the one you reach for most
+        if (bankOrder.contains ("DDS CLAUDE MIX")) { bankOrder.removeString ("DDS CLAUDE MIX"); bankOrder.insert (0, "DDS CLAUDE MIX"); }
+        PopupMenu menu;
+        menu.addSectionHeader ("RACK PRESETS");
+        for (auto& bank : bankOrder)
+        {
+            if (subOrder[bank].size() == 1 && subOrder[bank][0].isEmpty()) { menu.addSubMenu (bank, tree[bank][""]); continue; }
+            PopupMenu bm;
+            for (auto& sub : subOrder[bank]) bm.addSubMenu (sub, tree[bank][sub]);
+            menu.addSubMenu (bank, bm);
+        }
+        menu.showMenuAsync (PopupMenu::Options().withTargetComponent (&seg), [this] (int r) {
+            if (r > 0) { proc.applyRackPreset (r - 1); showPreset(); } });
+    }
+
     void showPreset()
     {
-        seg.setText (proc.currentRackPreset < 0 ? String ("RACK PRESETS  -  PRESS >") : String (proc.currentRackPreset + 1).paddedLeft ('0', 2) + "  " + RackProcessor::rackPresets()[(size_t) proc.currentRackPreset].name);
+        if (proc.currentRackPreset < 0) seg.setText ("RACK PRESETS  -  CLICK HERE TO BROWSE");
+        else
+        {
+            const auto cat = RackProcessor::rackPresetCategory (proc.currentRackPreset).replace ("/", " > ");
+            seg.setText (String (RackProcessor::rackPresets()[(size_t) proc.currentRackPreset].name) + "   (" + cat + ")");
+        }
     }
 
     void resized() override

@@ -146,6 +146,10 @@ int main()
       for (int i = 0; i < (int) detec::RackProcessor::rackPresets().size(); ++i)
           if (String (detec::RackProcessor::rackPresets()[(size_t) i].name) == "HARMONY CLOUD") r.applyRackPreset (i);
       run (r, "rack_new"); }
+    { detec::RackProcessor r;
+      for (int i = 0; i < (int) detec::RackProcessor::rackPresets().size(); ++i)
+          if (String (detec::RackProcessor::rackPresets()[(size_t) i].name) == "POP LEAD") r.applyRackPreset (i);
+      run (r, "rack_mix"); }
     for (int i = 0; i < (int) detec::PatchProcessor::patchPresets().size(); ++i)
     {
         detec::PatchProcessor pp; pp.applyPatchPreset (i);

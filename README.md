@@ -35,6 +35,29 @@ Danach in Ableton: Einstellungen → Plug-ins → "VST3 Custom Folder" auf
   Feedback bis 115 %, Saturation, Wobble, Diffuse (Richtung Hall), Groove (Shuffle), Feel (rush/drag), Low/High Cut im Loop,
   Duck, Freeze, Mix. 28 Presets. Höhere Frontplatte mit Tap-Display.
 
+## DDs Claude Mix (v0.14): fertige Channel-Strips
+73 Rack-Presets zum Draufziehen und Loslegen, nach Instrument sortiert und gleich laut wie das Original
+(damit du fair vergleichst). Klick auf den Preset-Namen im Rack öffnet den Browser:
+**DDS CLAUDE MIX** > Vocals (16), Drums (18), Bass (9), Gitarren (8), Keys und Synths (10), Busse und Master (10), FX Returns (2).
+Danach die älteren Bänke: Detec Classics, Airwindows Racks, Console, Themed.
+So benutzt du sie: Preset auf die passende Spur, dann nur noch zwei Dinge nachstellen:
+1. **Comp THRESHOLD**, bis die GR-Anzeige bei lauten Stellen etwa 3-6 dB zeigt (deine Spur ist lauter oder leiser als unsere Testspur).
+2. **RACK OUT** oder den Ableton-Fader für die Balance.
+FX Returns gehören auf einen Return-Kanal (100 % nass). ANALOG SUM nutzt Console Buss: dann Console Ch als letztes auf die Spuren.
+
+### EQ
+LOW CUT (20 = aus), LOW (Shelf) + LOW FREQ, LOW MID / HIGH MID (Glocken) mit FREQ und Q, HIGH (Shelf) + HIGH FREQ,
+HIGH CUT (22k = aus), OUTPUT. CHARACTER: Clean (neutral), British (weich, warm), American (punchy, Glocken werden schmaler,
+je mehr du drehst), Tube (breite Shelves, Röhrenwärme; der Trick „Bass gleichzeitig boosten und knapp darüber absenken“
+ist das Preset TUBE LOW TRICK). Die Kurve ist im Display zu sehen. 34 Presets nach Instrument.
+
+### Comp
+THRESHOLD (wo er anfängt), STYLE, RATIO, ATTACK (langsam = Schlag kommt durch = Punch), RELEASE (schnell = Energie,
+langsam = ruhig), MAKEUP, KNEE, SC LOW CUT (Bass löst nicht aus, kein Pumpen), MIX (Parallel-Kompression).
+STYLE: **VCA** sauber und punchy (Busse, Drums), **FET** schnell und aggressiv (Vocals, Rooms), **Opto** weich, lässt nach
+starker Kompression langsamer los (Vocals, Bass), **Vari-Mu** sanft, wird mit mehr Pegel stärker, warm (Mix-Bus).
+Display: GR = wie viel er gerade wegnimmt, OUT = Ausgangspegel. Crush hat dieselbe Anzeige. 26 Presets.
+
 ## Eigene Effekte (v0.13)
 - **Prism** (Kristall-Echo): schneidet den Klang in Stücke und schickt sie zurück.
   PITCH = Verschiebung in Halbtönen, SPLICE = Stücklänge (kurz = Glitzern, lang = Phrasen), DELAY frei oder im Takt,
@@ -157,7 +180,7 @@ So einfach wie möglich, ohne Kabelsalat:
 
 ## Presets
 Drive 14, Gate 16, Echo 28, Pan 12, Filter 22, Dual 16, dazu 3–6 Presets pro Airwindows-Modul (19 Module),
-65 Rack-Presets (ab Nr. 31 nach Thema: Vocals, Drums, Bass, Synth/Keys, Gitarre, Ambient, Mixbus; teils mit Mod-Kabeln;
+138 Rack-Presets: 73 im DDs Claude Mix, dazu 65 ältere (ab Nr. 31 nach Thema: Vocals, Drums, Bass, Synth/Keys, Gitarre, Ambient, Mixbus; teils mit Mod-Kabeln;
 leise Presets heben RACK OUT selbst an) und 12 Patch-Presets. Detec Patch gleicht jetzt die Latenz von Alter aus
 (das trockene Signal wartet; Wege mit und ohne Alter, die sich mischen, laufen aber weiterhin versetzt). `tests/Render.cpp` + `tests/make_sources.py` rendern jedes Preset als Hörbeispiel.
 

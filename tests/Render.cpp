@@ -81,7 +81,7 @@ int main (int argc, char** argv)
     }
     const File src (argv[1]), dst (argv[2]);
     dst.createDirectory();
-    const std::map<String, String> sourceFor { { "drive", "drums_bass.wav" }, { "gate", "pad.wav" }, { "echo", "pluck.wav" }, { "pan", "mix.wav" }, { "filter", "mix.wav" }, { "filter2", "mix.wav" }, { "rack", "mix.wav" }, { "capacitor", "mix.wav" }, { "pressure", "drums_bass.wav" }, { "point", "drums_bass.wav" }, { "galactic", "pluck.wav" }, { "totape", "mix.wav" }, { "conch", "mix.wav" }, { "conbus", "mix.wav" }, { "channel9", "mix.wav" }, { "busscol", "mix.wav" }, { "tube2", "drums_bass.wav" }, { "mackity", "drums_bass.wav" }, { "distort", "drums_bass.wav" }, { "cabs", "drums_bass.wav" }, { "ensemble", "pad.wav" }, { "vibrato", "pad.wav" }, { "melt", "pluck.wav" }, { "matrixverb", "pluck.wav" }, { "tapedelay", "pluck.wav" }, { "air", "mix.wav" }, { "prism", "pluck.wav" }, { "phaser", "pad.wav" }, { "shift", "pluck.wav" }, { "plate", "pluck.wav" }, { "crush", "drums_bass.wav" }, { "alter", "voice.wav" }, { "righteous", "mix.wav" }, { "desk", "mix.wav" }, { "coils", "mix.wav" }, { "interstage", "mix.wav" }, { "huge", "drums_bass.wav" }, { "gringer", "drums_bass.wav" }, { "chamber", "pluck.wav" }, { "verbity", "pluck.wav" }, { "deess", "voice.wav" }, { "flutter", "pad.wav" }, { "chorus", "pad.wav" }, { "taps", "pluck.wav" } };
+    const std::map<String, String> sourceFor { { "drive", "drums_bass.wav" }, { "gate", "pad.wav" }, { "echo", "pluck.wav" }, { "pan", "mix.wav" }, { "filter", "mix.wav" }, { "filter2", "mix.wav" }, { "rack", "mix.wav" }, { "capacitor", "mix.wav" }, { "pressure", "drums_bass.wav" }, { "point", "drums_bass.wav" }, { "galactic", "pluck.wav" }, { "totape", "mix.wav" }, { "conch", "mix.wav" }, { "conbus", "mix.wav" }, { "channel9", "mix.wav" }, { "busscol", "mix.wav" }, { "tube2", "drums_bass.wav" }, { "mackity", "drums_bass.wav" }, { "distort", "drums_bass.wav" }, { "cabs", "drums_bass.wav" }, { "ensemble", "pad.wav" }, { "vibrato", "pad.wav" }, { "melt", "pluck.wav" }, { "matrixverb", "pluck.wav" }, { "tapedelay", "pluck.wav" }, { "air", "mix.wav" }, { "prism", "pluck.wav" }, { "phaser", "pad.wav" }, { "shift", "pluck.wav" }, { "plate", "pluck.wav" }, { "crush", "drums_bass.wav" }, { "alter", "voice.wav" }, { "righteous", "mix.wav" }, { "desk", "mix.wav" }, { "coils", "mix.wav" }, { "interstage", "mix.wav" }, { "huge", "drums_bass.wav" }, { "gringer", "drums_bass.wav" }, { "chamber", "pluck.wav" }, { "verbity", "pluck.wav" }, { "deess", "voice.wav" }, { "flutter", "pad.wav" }, { "chorus", "pad.wav" }, { "taps", "pluck.wav" }, { "eq", "mix.wav" }, { "comp", "drums_bass.wav" } };
     String json = "{\n";
 
     for (size_t t = 0; t < detec::moduleTypes().size(); ++t)
@@ -106,18 +106,44 @@ int main (int argc, char** argv)
 
     const auto mix = load (src.getChildFile ("mix.wav"));
     json << "  \"rack\": {\"source\": \"mix\", \"presets\": [";
+    auto descOf = [] (size_t i) {
+        String desc;
+        for (auto& sl : detec::RackProcessor::rackPresets()[i].slots)
+            if (String (sl.first).isNotEmpty()) desc << (desc.isEmpty() ? "" : " > ") << String (sl.first).toUpperCase() << " " << String (sl.second).toUpperCase();
+        return desc; };
+    bool first = true;
     for (size_t i = 0; i < detec::RackProcessor::rackPresets().size(); ++i)
     {
+        if (detec::RackProcessor::rackPresetCategory ((int) i).startsWith ("DDS CLAUDE MIX")) continue;
         detec::RackProcessor rack;
         rack.applyRackPreset ((int) i);
         const auto file = "rack_" + String ((int) i + 1).paddedLeft ('0', 2) + ".wav";
         save (run (rack, mix), dst.getChildFile (file));
-        String desc;
-        for (auto& sl : detec::RackProcessor::rackPresets()[i].slots)
-            if (String (sl.first).isNotEmpty()) desc << (desc.isEmpty() ? "" : " > ") << String (sl.first).toUpperCase() << " " << String (sl.second).toUpperCase();
-        json << (i ? ", " : "") << "[\"" << detec::RackProcessor::rackPresets()[i].name << "\", \"" << file.upToFirstOccurrenceOf (".", false, false) << "\", \"" << desc << "\"]";
+        json << (first ? "" : ", ") << "[\"" << detec::RackProcessor::rackPresets()[i].name << "\", \"" << file.upToFirstOccurrenceOf (".", false, false) << "\", \"" << descOf (i) << "\"]";
+        first = false;
     }
-    json << "]},\n  \"patch\": {\"source\": \"mix\", \"presets\": [";
+    json << "]},\n";
+    // DDs Claude Mix bank: one section per instrument, each with a fitting source
+    const std::vector<std::pair<String, String>> banks { { "VOCALS", "voice" }, { "DRUMS", "drums_bass" }, { "BASS", "drums_bass" },
+        { "GUITARS", "pluck" }, { "KEYS AND SYNTHS", "pad" }, { "BUSSES AND MASTER", "mix" }, { "FX RETURNS", "pluck" } };
+    for (auto& [sub, source] : banks)
+    {
+        const auto srcBuf = load (src.getChildFile (source + ".wav"));
+        json << "  \"mix_" << sub.toLowerCase().replace (" ", "_") << "\": {\"source\": \"" << source << "\", \"presets\": [";
+        bool f = true;
+        for (size_t i = 0; i < detec::RackProcessor::rackPresets().size(); ++i)
+        {
+            if (detec::RackProcessor::rackPresetCategory ((int) i) != "DDS CLAUDE MIX/" + sub) continue;
+            detec::RackProcessor rack;
+            rack.applyRackPreset ((int) i);
+            const auto file = "mixbank_" + String ((int) i + 1).paddedLeft ('0', 3) + ".wav";
+            save (run (rack, srcBuf), dst.getChildFile (file));
+            json << (f ? "" : ", ") << "[\"" << detec::RackProcessor::rackPresets()[i].name << "\", \"" << file.upToFirstOccurrenceOf (".", false, false) << "\", \"" << descOf (i) << "\"]";
+            f = false;
+        }
+        json << "]},\n";
+    }
+    json << "  \"patch\": {\"source\": \"mix\", \"presets\": [";
     for (size_t i = 0; i < detec::PatchProcessor::patchPresets().size(); ++i)
     {
         detec::PatchProcessor pp;

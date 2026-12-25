@@ -261,6 +261,24 @@ void RackProcessor::moveSlot (int from, int to)
     for (int s = from; s != to; s += dir) swapSlots (s, s + dir);
 }
 
+String RackProcessor::rackPresetCategory (int i)
+{
+    const auto& list = rackPresets();
+    if (i < 0 || i >= (int) list.size()) return {};
+    if (list[(size_t) i].category != nullptr) return list[(size_t) i].category;
+    // the older presets, by their position in the list
+    if (i < 16) return "DETEC CLASSICS";
+    if (i < 23) return "AIRWINDOWS RACKS";
+    if (i < 30) return "CONSOLE";
+    if (i < 38) return "THEMED/VOCALS";
+    if (i < 44) return "THEMED/DRUMS";
+    if (i < 47) return "THEMED/BASS";
+    if (i < 53) return "THEMED/SYNTHS AND KEYS";
+    if (i < 56) return "THEMED/GUITAR";
+    if (i < 62) return "THEMED/AMBIENT AND CREATIVE";
+    return "THEMED/MIX BUS";
+}
+
 RackProcessor::ConsoleCheck RackProcessor::consoleCheck()
 {
     ConsoleCheck c;
@@ -359,6 +377,16 @@ String RackProcessor::chainText() const
     return count ? "IN > " + out + " > OUT" : "IN > OUT";
 }
 
+// a mixing channel strip for the DDs Claude Mix bank
+using Slots4 = std::array<std::pair<const char*, const char*>, RackProcessor::numSlots>;
+static RackProcessor::RackPreset mp (const char* category, const char* name, Slots4 slots, float outDb = 0.f)
+{
+    RackProcessor::RackPreset r { name, slots };
+    r.outDb = outDb;
+    r.category = category;
+    return r;
+}
+
 const std::vector<RackProcessor::RackPreset>& RackProcessor::rackPresets()
 {
     static const std::vector<RackPreset> p {
@@ -449,6 +477,80 @@ const std::vector<RackProcessor::RackPreset>& RackProcessor::rackPresets()
         { "MIX GLUE",       { { { "coils", "IRON" }, { "righteous", "GENTLE" }, { "air", "OPEN UP" }, { "", "" } } } },
         { "OLD DESK MIX",   { { { "desk", "WARM DESK" }, { "interstage", "ON" }, { "totape", "CLEAN TAPE" }, { "", "" } } } },
         { "LOUD MASTER",    { { { "busscol", "PUNCH BUSS" }, { "righteous", "HOT" }, { "air", "SPARKLE" }, { "", "" } } } },
+        // ---- v0.14 DDs Claude Mix: ready-to-use channel strips, by instrument
+        mp ("DDS CLAUDE MIX/VOCALS", "POP LEAD", { { { "eq", "VOCAL CLEAN UP" }, { "comp", "VOCAL FET GRAB" }, { "deess", "VOCAL" }, { "air", "OPEN UP" } } }, 4.5f),
+        mp ("DDS CLAUDE MIX/VOCALS", "POP LEAD SMOOTH", { { { "eq", "VOCAL WARM" }, { "comp", "VOCAL LEVELER" }, { "deess", "LIGHT" }, { "plate", "VOCAL PLATE" } } }, 3.0f),
+        mp ("DDS CLAUDE MIX/VOCALS", "RAP LEAD", { { { "eq", "RAP VOCAL" }, { "comp", "RAP VOCAL" }, { "deess", "STRONG" }, { "channel9", "SSL TIGHT" } } }, 4.0f),
+        mp ("DDS CLAUDE MIX/VOCALS", "RNB SILK", { { { "eq", "VOCAL AIR" }, { "comp", "VOCAL LEVELER" }, { "deess", "VOCAL" }, { "plate", "VOCAL PLATE" } } }, 4.0f),
+        mp ("DDS CLAUDE MIX/VOCALS", "INDIE VOCAL", { { { "tube2", "WARM" }, { "eq", "VOCAL PRESENCE" }, { "comp", "GENTLE OPTO" }, { "tapedelay", "SLAP" } } }, 1.5f),
+        mp ("DDS CLAUDE MIX/VOCALS", "ROCK VOCAL", { { { "channel9", "API PUNCH" }, { "comp", "VOCAL FET GRAB" }, { "eq", "VOCAL PRESENCE" }, { "echo", "SLAPBACK" } } }, 7.5f),
+        mp ("DDS CLAUDE MIX/VOCALS", "INTIMATE VOCAL", { { { "eq", "VOCAL WARM" }, { "comp", "GENTLE OPTO" }, { "deess", "LIGHT" }, { "verbity", "SMALL" } } }, 1.0f),
+        mp ("DDS CLAUDE MIX/VOCALS", "AIRY VOCAL", { { { "eq", "VOCAL AIR" }, { "comp", "VOCAL LEVELER" }, { "deess", "VOCAL" }, { "air", "SPARKLE" } } }, 3.5f),
+        mp ("DDS CLAUDE MIX/VOCALS", "DEEP VOICE", { { { "eq", "DEEP VOICE" }, { "comp", "VOCAL FET GRAB" }, { "deess", "DEEP VOICE" }, { "channel9", "NEVE WARMTH" } } }, 4.0f),
+        mp ("DDS CLAUDE MIX/VOCALS", "VINTAGE VOCAL", { { { "channel9", "NEVE WARMTH" }, { "comp", "VOCAL LEVELER" }, { "eq", "VOCAL WARM" }, { "totape", "CLEAN TAPE" } } }, 3.5f),
+        mp ("DDS CLAUDE MIX/VOCALS", "BACKING VOX", { { { "eq", "BACKING VOX" }, { "comp", "BACKING VOX GLUE" }, { "deess", "VOCAL" }, { "shift", "CLASSIC WIDE" } } }, 4.0f),
+        mp ("DDS CLAUDE MIX/VOCALS", "DOUBLES WIDE", { { { "eq", "BACKING VOX" }, { "comp", "VOCAL LEVELER" }, { "shift", "TIGHT DOUBLE" }, { "", "" } } }, 0.0f),
+        mp ("DDS CLAUDE MIX/VOCALS", "VOCAL BUS", { { { "comp", "BACKING VOX GLUE" }, { "eq", "VOCAL AIR" }, { "busscol", "LUSH BUSS" }, { "", "" } } }, 3.5f),
+        mp ("DDS CLAUDE MIX/VOCALS", "SPOKEN WORD", { { { "eq", "VOCAL CLEAN UP" }, { "comp", "VOCAL LEVELER" }, { "deess", "VOCAL" }, { "", "" } } }, 4.0f),
+        mp ("DDS CLAUDE MIX/VOCALS", "VOCAL THROW", { { { "eq", "VOCAL PRESENCE" }, { "comp", "VOCAL FET GRAB" }, { "echo", "DOTTED LEAD" }, { "plate", "VOCAL PLATE" } } }, 7.0f),
+        mp ("DDS CLAUDE MIX/VOCALS", "LOFI VOCAL", { { { "eq", "HIGH PASS 150" }, { "capacitor", "TELEPHONE" }, { "comp", "FAST FET" }, { "tapedelay", "WARBLE" } } }, 3.0f),
+        mp ("DDS CLAUDE MIX/DRUMS", "KICK PUNCH", { { { "eq", "KICK PUNCH" }, { "comp", "KICK PUNCH" }, { "point", "SNAPPY DRUMS" }, { "", "" } } }, 0.0f),
+        mp ("DDS CLAUDE MIX/DRUMS", "KICK SUB", { { { "eq", "KICK SUB" }, { "comp", "808 CONTROL" }, { "tube2", "WARM" }, { "", "" } } }, -2.5f),
+        mp ("DDS CLAUDE MIX/DRUMS", "KICK ROCK", { { { "channel9", "API PUNCH" }, { "eq", "KICK PUNCH" }, { "comp", "KICK PUNCH" }, { "", "" } } }, -2.0f),
+        mp ("DDS CLAUDE MIX/DRUMS", "SNARE CRACK", { { { "eq", "SNARE CRACK" }, { "comp", "SNARE SNAP" }, { "point", "SNAPPY DRUMS" }, { "", "" } } }, 0.0f),
+        mp ("DDS CLAUDE MIX/DRUMS", "SNARE FAT", { { { "eq", "SNARE FAT" }, { "comp", "SNARE FAT" }, { "tube2", "THICK" }, { "", "" } } }, 2.0f),
+        mp ("DDS CLAUDE MIX/DRUMS", "SNARE PLATE", { { { "eq", "SNARE CRACK" }, { "comp", "SNARE SNAP" }, { "plate", "SNARE PLATE" }, { "", "" } } }, 0.0f),
+        mp ("DDS CLAUDE MIX/DRUMS", "HATS CRISP", { { { "eq", "HATS CRISP" }, { "comp", "HATS TAME" }, { "", "" }, { "", "" } } }, 7.0f),
+        mp ("DDS CLAUDE MIX/DRUMS", "HATS SOFT", { { { "eq", "HATS SOFT" }, { "comp", "HATS TAME" }, { "capacitor", "WARM TOP" }, { "", "" } } }, 9.5f),
+        mp ("DDS CLAUDE MIX/DRUMS", "OVERHEADS", { { { "eq", "OVERHEADS" }, { "comp", "DRUM BUS GLUE" }, { "channel9", "SSL TIGHT" }, { "", "" } } }, 1.5f),
+        mp ("DDS CLAUDE MIX/DRUMS", "ROOM MICS", { { { "eq", "ROOM DARK" }, { "comp", "ROOM SQUASH" }, { "", "" }, { "", "" } } }, 7.5f),
+        mp ("DDS CLAUDE MIX/DRUMS", "PERCUSSION", { { { "eq", "HIGH PASS 150" }, { "comp", "SNARE SNAP" }, { "shift", "SUBTLE" }, { "", "" } } }, 2.5f),
+        mp ("DDS CLAUDE MIX/DRUMS", "CLAPS", { { { "eq", "SNARE CRACK" }, { "comp", "FAST FET" }, { "plate", "SHORT BRIGHT" }, { "", "" } } }, 4.5f),
+        mp ("DDS CLAUDE MIX/DRUMS", "DRUM BUS GLUE", { { { "eq", "DRUM BUS EQ" }, { "comp", "DRUM BUS GLUE" }, { "busscol", "PUNCH BUSS" }, { "", "" } } }, -2.5f),
+        mp ("DDS CLAUDE MIX/DRUMS", "DRUM BUS PUNCH", { { { "point", "SNAPPY DRUMS" }, { "comp", "DRUM BUS GLUE" }, { "channel9", "API PUNCH" }, { "eq", "DRUM BUS EQ" } } }, -4.0f),
+        mp ("DDS CLAUDE MIX/DRUMS", "NY DRUMS", { { { "eq", "DRUM BUS EQ" }, { "comp", "DRUM SMASH" }, { "coils", "IRON" }, { "", "" } } }, 0.0f),
+        mp ("DDS CLAUDE MIX/DRUMS", "TRAP DRUMS", { { { "eq", "KICK SUB" }, { "comp", "808 CONTROL" }, { "point", "SNAPPY DRUMS" }, { "air", "OPEN UP" } } }, -3.0f),
+        mp ("DDS CLAUDE MIX/DRUMS", "LOFI DRUMS", { { { "eq", "ROOM DARK" }, { "comp", "PARALLEL CRUSH" }, { "totape", "WORN MACHINE" }, { "", "" } } }, 4.0f),
+        mp ("DDS CLAUDE MIX/DRUMS", "BREAKBEAT", { { { "eq", "DRUM BUS EQ" }, { "comp", "FAST FET" }, { "desk", "PUSHED" }, { "", "" } } }, 1.5f),
+        mp ("DDS CLAUDE MIX/BASS", "BASS DI CLEAN", { { { "eq", "BASS DEFINITION" }, { "comp", "BASS STEADY" }, { "", "" }, { "", "" } } }, 1.5f),
+        mp ("DDS CLAUDE MIX/BASS", "BASS DEFINED", { { { "eq", "BASS DEFINITION" }, { "comp", "BASS FET" }, { "channel9", "API PUNCH" }, { "", "" } } }, 1.0f),
+        mp ("DDS CLAUDE MIX/BASS", "BASS WARM TUBE", { { { "tube2", "WARM" }, { "eq", "BASS WARM" }, { "comp", "BASS STEADY" }, { "", "" } } }, 1.0f),
+        mp ("DDS CLAUDE MIX/BASS", "BASS GRIT", { { { "comp", "BASS FET" }, { "mackity", "EDGE" }, { "eq", "BASS DEFINITION" }, { "", "" } } }, 0.0f),
+        mp ("DDS CLAUDE MIX/BASS", "SYNTH BASS TIGHT", { { { "eq", "BASS DEFINITION" }, { "comp", "808 CONTROL" }, { "coils", "IRON" }, { "", "" } } }, -2.5f),
+        mp ("DDS CLAUDE MIX/BASS", "808 CLEAN", { { { "eq", "808 CLEAN" }, { "comp", "808 CONTROL" }, { "", "" }, { "", "" } } }, -1.0f),
+        mp ("DDS CLAUDE MIX/BASS", "808 DIRTY", { { { "eq", "808 CLEAN" }, { "comp", "808 CONTROL" }, { "huge", "FAT" }, { "", "" } } }, 0.0f),
+        mp ("DDS CLAUDE MIX/BASS", "SUB ONLY", { { { "eq", "SUB ONLY" }, { "comp", "BASS STEADY" }, { "", "" }, { "", "" } } }, 1.5f),
+        mp ("DDS CLAUDE MIX/BASS", "FUNK BASS", { { { "eq", "BASS DEFINITION" }, { "comp", "BASS FET" }, { "phaser", "SUBTLE 4" }, { "", "" } } }, 2.0f),
+        mp ("DDS CLAUDE MIX/GUITARS", "ACOUSTIC STRUM", { { { "eq", "ACOUSTIC SPARKLE" }, { "comp", "ACOUSTIC SMOOTH" }, { "shift", "SUBTLE" }, { "", "" } } }, 3.5f),
+        mp ("DDS CLAUDE MIX/GUITARS", "ACOUSTIC FINGER", { { { "eq", "ACOUSTIC SPARKLE" }, { "comp", "GENTLE OPTO" }, { "verbity", "SMALL" }, { "", "" } } }, 3.0f),
+        mp ("DDS CLAUDE MIX/GUITARS", "ELECTRIC RHYTHM", { { { "eq", "GUITAR MUD CUT" }, { "comp", "ELECTRIC EVEN" }, { "channel9", "API PUNCH" }, { "", "" } } }, 4.0f),
+        mp ("DDS CLAUDE MIX/GUITARS", "ELECTRIC LEAD", { { { "eq", "ELECTRIC BITE" }, { "comp", "ELECTRIC EVEN" }, { "echo", "DOTTED LEAD" }, { "plate", "SMALL ROOMY" } } }, 8.0f),
+        mp ("DDS CLAUDE MIX/GUITARS", "CLEAN GUITAR", { { { "eq", "GUITAR MUD CUT" }, { "comp", "ACOUSTIC SMOOTH" }, { "chorus", "SOFT" }, { "plate", "SMALL ROOMY" } } }, 5.0f),
+        mp ("DDS CLAUDE MIX/GUITARS", "GUITAR BUS", { { { "eq", "GUITAR MUD CUT" }, { "comp", "ELECTRIC EVEN" }, { "busscol", "STEEL EDGE" }, { "", "" } } }, 2.0f),
+        mp ("DDS CLAUDE MIX/GUITARS", "DI TO CRUNCH", { { { "tube2", "COOKED" }, { "cabs", "VINTAGE" }, { "eq", "ELECTRIC BITE" }, { "comp", "ELECTRIC EVEN" } } }, 5.5f),
+        mp ("DDS CLAUDE MIX/GUITARS", "WIDE STRUMS", { { { "eq", "ACOUSTIC SPARKLE" }, { "comp", "ACOUSTIC SMOOTH" }, { "shift", "CLASSIC WIDE" }, { "", "" } } }, 3.5f),
+        mp ("DDS CLAUDE MIX/KEYS AND SYNTHS", "PIANO POP", { { { "eq", "PIANO OPEN" }, { "comp", "PIANO GENTLE" }, { "air", "OPEN UP" }, { "", "" } } }, 4.0f),
+        mp ("DDS CLAUDE MIX/KEYS AND SYNTHS", "PIANO WARM", { { { "eq", "KEYS WARM" }, { "comp", "PIANO GENTLE" }, { "verbity", "MEDIUM" }, { "", "" } } }, 2.5f),
+        mp ("DDS CLAUDE MIX/KEYS AND SYNTHS", "ELECTRIC PIANO", { { { "eq", "KEYS WARM" }, { "comp", "PIANO GENTLE" }, { "tube2", "WARM" }, { "chorus", "SOFT" } } }, 2.5f),
+        mp ("DDS CLAUDE MIX/KEYS AND SYNTHS", "ORGAN", { { { "eq", "KEYS WARM" }, { "comp", "SYNTH TAME" }, { "desk", "WARM DESK" }, { "", "" } } }, 4.0f),
+        mp ("DDS CLAUDE MIX/KEYS AND SYNTHS", "PAD CLEAN", { { { "eq", "PAD SCOOP" }, { "comp", "PAD BREATHE" }, { "", "" }, { "", "" } } }, 5.0f),
+        mp ("DDS CLAUDE MIX/KEYS AND SYNTHS", "PAD WIDE", { { { "eq", "PAD SCOOP" }, { "comp", "PAD BREATHE" }, { "shift", "BREATHING" }, { "", "" } } }, 4.5f),
+        mp ("DDS CLAUDE MIX/KEYS AND SYNTHS", "SYNTH LEAD", { { { "eq", "SYNTH LEAD CUT" }, { "comp", "SYNTH TAME" }, { "echo", "PING 8THS" }, { "", "" } } }, 7.5f),
+        mp ("DDS CLAUDE MIX/KEYS AND SYNTHS", "PLUCK SYNTH", { { { "eq", "SYNTH LEAD CUT" }, { "comp", "SYNTH TAME" }, { "plate", "SHORT BRIGHT" }, { "", "" } } }, 5.0f),
+        mp ("DDS CLAUDE MIX/KEYS AND SYNTHS", "ARP", { { { "eq", "PAD SCOOP" }, { "comp", "FAST FET" }, { "echo", "TRIPLET BOUNCE" }, { "", "" } } }, 11.5f),
+        mp ("DDS CLAUDE MIX/KEYS AND SYNTHS", "STRINGS", { { { "eq", "KEYS WARM" }, { "comp", "PAD BREATHE" }, { "matrixverb", "HALL" }, { "", "" } } }, 4.0f),
+        mp ("DDS CLAUDE MIX/BUSSES AND MASTER", "MIX BUS GLUE", { { { "comp", "MIX BUS GLUE" }, { "eq", "MIX SMILE" }, { "", "" }, { "", "" } } }, -2.0f),
+        mp ("DDS CLAUDE MIX/BUSSES AND MASTER", "MIX BUS WARM", { { { "coils", "IRON" }, { "comp", "MIX BUS VARI" }, { "eq", "MIX WARM" }, { "", "" } } }, -3.0f),
+        mp ("DDS CLAUDE MIX/BUSSES AND MASTER", "MIX BUS PUNCH", { { { "busscol", "PUNCH BUSS" }, { "comp", "MIX BUS GLUE" }, { "eq", "MIX SMILE" }, { "", "" } } }, -2.0f),
+        mp ("DDS CLAUDE MIX/BUSSES AND MASTER", "ANALOG SUM", { { { "conbus", "UNITY" }, { "desk", "WARM DESK" }, { "comp", "MIX BUS VARI" }, { "", "" } } }, -1.5f),
+        mp ("DDS CLAUDE MIX/BUSSES AND MASTER", "MASTER POLISH", { { { "eq", "MASTER POLISH" }, { "comp", "MIX BUS GLUE" }, { "comp", "MASTER SAFETY" }, { "", "" } } }, -1.5f),
+        mp ("DDS CLAUDE MIX/BUSSES AND MASTER", "MASTER LOUD", { { { "eq", "MASTER POLISH" }, { "comp", "MIX BUS GLUE" }, { "righteous", "HOT" }, { "comp", "MASTER SAFETY" } } }, 0.0f),
+        mp ("DDS CLAUDE MIX/BUSSES AND MASTER", "MASTER TAPE", { { { "eq", "MIX WARM" }, { "comp", "MIX BUS VARI" }, { "totape", "CLEAN TAPE" }, { "", "" } } }, -2.5f),
+        mp ("DDS CLAUDE MIX/BUSSES AND MASTER", "INSTRUMENT BUS", { { { "eq", "GUITAR MUD CUT" }, { "comp", "MIX BUS GLUE" }, { "busscol", "LUSH BUSS" }, { "", "" } } }, 3.0f),
+        mp ("DDS CLAUDE MIX/BUSSES AND MASTER", "MUSIC BUS", { { { "comp", "MIX BUS VARI" }, { "eq", "MIX SMILE" }, { "", "" }, { "", "" } } }, -2.0f),
+        mp ("DDS CLAUDE MIX/BUSSES AND MASTER", "DRUMS TO TAPE", { { { "comp", "DRUM BUS GLUE" }, { "totape", "HOT TAPE" }, { "", "" }, { "", "" } } }, -1.5f),
+        mp ("DDS CLAUDE MIX/FX RETURNS", "PLATE RETURN", { { { "plate", "RETURN 100 WET" }, { "eq", "REVERB RETURN" }, { "", "" }, { "", "" } } }, 1.5f),
+        mp ("DDS CLAUDE MIX/FX RETURNS", "HALL RETURN", { { { "verbity", "RETURN 100 WET" }, { "eq", "REVERB RETURN" }, { "", "" }, { "", "" } } }, 4.0f),
     };
     return p;
 }

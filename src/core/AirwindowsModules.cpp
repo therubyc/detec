@@ -453,7 +453,8 @@ std::unique_ptr<Module> makeVerbity()
             { "SMALL", { { "a", .2f }, { "b", .1f }, { "d", .2f }, { "trim", -1.0f } } },
             { "MEDIUM", { { "a", .5f }, { "b", .4f }, { "d", .3f }, { "trim", -2.0f } } },
             { "LARGE", { { "a", .8f }, { "b", .7f }, { "d", .35f }, { "trim", -3.0f } } },
-            { "DARK", { { "a", .6f }, { "b", .6f }, { "c", .7f }, { "d", .35f }, { "trim", -2.5f } } } });
+            { "DARK", { { "a", .6f }, { "b", .6f }, { "c", .7f }, { "d", .35f }, { "trim", -2.5f } } },
+            { "RETURN 100 WET", { { "a", .6f }, { "b", .5f }, { "c", .3f }, { "d", 1.f } } } });
 }
 
 std::unique_ptr<Module> makeDeEss()

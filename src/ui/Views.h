@@ -39,6 +39,7 @@ private:
     std::unique_ptr<PanScope> scope;
     std::unique_ptr<FilterScope> fscope;
     std::unique_ptr<EchoScope> escope;
+    std::unique_ptr<juce::Component> custom;   // EQ curve, compressor meter
     VfdLine line;
 };
 

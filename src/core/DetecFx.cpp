@@ -307,6 +307,7 @@ std::vector<Preset> PlateModule::presets() const
         { "DARK LONG",    { { "decay", .85f }, { "damping", .7f }, { "tone", .5f }, { "predelay", 20.f }, { "mix", .3f } } },
         { "ENDLESS",      { { "decay", .98f }, { "damping", .4f }, { "mod", .6f }, { "mix", .4f } } },
         { "SMALL ROOMY",  { { "decay", .15f }, { "damping", .5f }, { "mix", .18f } } },
+        { "RETURN 100 WET", { { "decay", .6f }, { "predelay", 25.f }, { "damping", .35f }, { "lowcut", 200.f }, { "mix", 1.f } } },
     };
 }
 
