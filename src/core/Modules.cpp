@@ -1,6 +1,7 @@
 #include "Modules.h"
 #include "../Saturation.h"
 #include "AirwindowsModules.h"
+#include "DetecFx.h"
 
 namespace detec
 {
@@ -32,8 +33,54 @@ const std::vector<ModuleType>& moduleTypes()
         { "matrixverb", "MatrixVerb", [] { return makeMatrixVerb(); } },
         { "tapedelay", "TapeDelay", [] { return makeTapeDelay2(); } },
         { "air", "Air", [] { return makeAir(); } },
+        // v0.13: own effects
+        { "prism", "Prism", [] { return makePrism(); } },
+        { "phaser", "Phase", [] { return makePhaser(); } },
+        { "shift", "Shift", [] { return makeShift(); } },
+        { "plate", "Plate", [] { return makePlate(); } },
+        { "crush", "Crush", [] { return makeCrush(); } },
+        { "alter", "Alter", [] { return makeAlter(); } },
+        // v0.13: Airwindows round 3
+        { "righteous", "Righteous", [] { return makeRighteous(); } },
+        { "desk", "Desk", [] { return makeDesk(); } },
+        { "coils", "Coils", [] { return makeCoils(); } },
+        { "interstage", "Interstage", [] { return makeInterstage(); } },
+        { "huge", "Huge", [] { return makeHuge(); } },
+        { "gringer", "Gringer", [] { return makeGringer(); } },
+        { "chamber", "Chamber", [] { return makeChamber(); } },
+        { "verbity", "Verbity", [] { return makeVerbity(); } },
+        { "deess", "DeEss", [] { return makeDeEss(); } },
+        { "flutter", "Flutter", [] { return makeFlutter(); } },
+        { "chorus", "Chorus", [] { return makeStereoChorus(); } },
+        { "taps", "Taps", [] { return makePurestEcho(); } },
     };
     return t;
+}
+
+// categories for the module menu (order = menu order)
+const juce::StringArray& moduleCategories()
+{
+    static const juce::StringArray c { "DRIVE & DIRT", "FILTER & EQ", "DYNAMICS", "MODULATION", "DELAY & ECHO", "REVERB", "PITCH", "CONSOLE & COLOR" };
+    return c;
+}
+
+juce::String moduleCategory (const juce::String& id)
+{
+    static const std::map<juce::String, juce::String> m {
+        { "drive", "DRIVE & DIRT" }, { "tube2", "DRIVE & DIRT" }, { "mackity", "DRIVE & DIRT" }, { "distort", "DRIVE & DIRT" },
+        { "cabs", "DRIVE & DIRT" }, { "totape", "DRIVE & DIRT" }, { "huge", "DRIVE & DIRT" }, { "gringer", "DRIVE & DIRT" },
+        { "filter", "FILTER & EQ" }, { "filter2", "FILTER & EQ" }, { "capacitor", "FILTER & EQ" }, { "air", "FILTER & EQ" },
+        { "pressure", "DYNAMICS" }, { "point", "DYNAMICS" }, { "crush", "DYNAMICS" }, { "deess", "DYNAMICS" }, { "gate", "DYNAMICS" },
+        { "pan", "MODULATION" }, { "phaser", "MODULATION" }, { "shift", "MODULATION" }, { "ensemble", "MODULATION" },
+        { "vibrato", "MODULATION" }, { "flutter", "MODULATION" }, { "chorus", "MODULATION" },
+        { "echo", "DELAY & ECHO" }, { "tapedelay", "DELAY & ECHO" }, { "prism", "DELAY & ECHO" }, { "melt", "DELAY & ECHO" }, { "taps", "DELAY & ECHO" },
+        { "plate", "REVERB" }, { "matrixverb", "REVERB" }, { "galactic", "REVERB" }, { "chamber", "REVERB" }, { "verbity", "REVERB" },
+        { "alter", "PITCH" },
+        { "conch", "CONSOLE & COLOR" }, { "conbus", "CONSOLE & COLOR" }, { "channel9", "CONSOLE & COLOR" }, { "busscol", "CONSOLE & COLOR" },
+        { "righteous", "CONSOLE & COLOR" }, { "desk", "CONSOLE & COLOR" }, { "coils", "CONSOLE & COLOR" }, { "interstage", "CONSOLE & COLOR" },
+    };
+    const auto it = m.find (id);
+    return it != m.end() ? it->second : juce::String ("OTHER");
 }
 
 using PS = ParamSpec;

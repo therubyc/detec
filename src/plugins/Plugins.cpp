@@ -399,6 +399,56 @@ const std::vector<RackProcessor::RackPreset>& RackProcessor::rackPresets()
         { "CONSOLE SYNTH",  { { { "ensemble", "SUBTLE" }, { "channel9", "SSL TIGHT" }, { "conch", "TUCKED IN" }, { "", "" } } } },
         { "CONSOLE GROUP",  { { { "conbus", "UNITY" }, { "busscol", "DARK GLUE" }, { "conch", "UNITY" }, { "", "" } } } },
         { "CONSOLE MASTER", { { { "conbus", "UNITY" }, { "busscol", "LUSH BUSS" }, { "totape", "CLEAN TAPE" }, { "", "" } } } },
+        // ---- v0.13 effect-rack style presets, by theme
+        // vocals
+        { "VOCAL CHAIN",    { { { "deess", "VOCAL" }, { "pressure", "VOCAL LEVEL" }, { "air", "OPEN UP" }, { "plate", "VOCAL PLATE" } } } },
+        { "VOCAL DOUBLE",   { { { "shift", "HUGE VOCAL" }, { "echo", "DUCKED VOCAL" }, { "plate", "VOCAL PLATE" }, { "", "" } } }, {}, {}, ModSetup { { { 0, 4, 0 }, { 1, 4, 0 }, { 2, 6, 0 }, { 3, 5, 0 } } }, 4.5f },
+        { "RADIO VOICE",    { { { "filter", "TELEPHONE" }, { "mackity", "EDGE" }, { "echo", "SLAPBACK" }, { "", "" } } } },
+        { "MONSTER VOX",    { { { "alter", "MONSTER" }, { "crush", "ROOM SMASH" }, { "verbity", "DARK" }, { "", "" } } }, {},
+          { { 0, "s1_alter_formant", .15f } }, ModSetup { { { 0, 1, 0 }, { 1, 4, 0 }, { 2, 6, 0 }, { 3, 5, 0 } } } },
+        { "CHIPMUNK CHOIR", { { { "alter", "CHIPMUNK" }, { "ensemble", "WIDE" }, { "galactic", "SPACE PAD" }, { "", "" } } } },
+        { "ROBOT TALK",     { { { "alter", "ROBOT" }, { "phaser", "STEP PHASE" }, { "taps", "SLAP" }, { "", "" } } }, {}, {}, ModSetup { { { 0, 4, 0 }, { 1, 4, 0 }, { 2, 6, 0 }, { 3, 5, 0 } } }, 3.0f },
+        { "HARMONY CLOUD",  { { { "alter", "FIFTH HARMONY" }, { "prism", "OCTAVE GLASS" }, { "plate", "DARK LONG" }, { "", "" } } }, {}, {}, ModSetup { { { 0, 4, 0 }, { 1, 4, 0 }, { 2, 6, 0 }, { 3, 5, 0 } } }, 5.0f },
+        { "DUCKED PLATE",   { { { "shift", "BREATHING" }, { "plate", "DARK LONG" }, { "", "" }, { "", "" } } }, {},
+          { { 1, "s2_plate_mix", -.35f } } },
+        // drums
+        { "DRUM BUS",       { { { "point", "SNAPPY DRUMS" }, { "crush", "DRUM GLUE" }, { "busscol", "PUNCH BUSS" }, { "", "" } } } },
+        { "ROOM CRUSH",     { { { "crush", "ROOM SMASH" }, { "chamber", "STONE ROOM" }, { "", "" }, { "", "" } } } },
+        { "LOFI BEAT",      { { { "capacitor", "MUFFLED" }, { "drive", "tAPE" }, { "flutter", "WORN" }, { "crush", "LOFI CRUSHED" } } } },
+        { "SNARE SPACE",    { { { "point", "SNAPPY DRUMS" }, { "plate", "SNARE PLATE" }, { "", "" }, { "", "" } } } },
+        { "BREAK SMASH",    { { { "huge", "FAT" }, { "crush", "PARALLEL" }, { "gate", "STUTTER" }, { "", "" } } }, {}, {}, ModSetup { { { 0, 4, 0 }, { 1, 4, 0 }, { 2, 6, 0 }, { 3, 5, 0 } } }, 3.5f },
+        { "SMASH OR SPACE", { { { "crush", "ROOM SMASH" }, { "plate", "SHORT BRIGHT" }, { "", "" }, { "", "" } } }, { false, true, false, false } },
+        // bass
+        { "BASS GROWL",     { { { "tube2", "THICK" }, { "coils", "THICK" }, { "crush", "BASS LOCK" }, { "", "" } } } },
+        { "FUZZ BASS",      { { { "gringer", "OCTAVE FUZZ" }, { "filter", "DARK STATIC" }, { "cabs", "BASS CAB" }, { "", "" } } }, {}, {}, ModSetup { { { 0, 4, 0 }, { 1, 4, 0 }, { 2, 6, 0 }, { 3, 5, 0 } } }, 5.5f },
+        { "STEP BASS",      { { { "filter", "ACID SQUELCH" }, { "desk", "PUSHED" }, { "", "" }, { "", "" } } }, {},
+          { { 3, "s1_filter_cutoff", .4f } } },
+        // synths and keys
+        { "DREAM KEYS",     { { { "vibrato", "TAPE WARP" }, { "chorus", "LUSH" }, { "plate", "DARK LONG" }, { "", "" } } } },
+        { "JET SWEEP",      { { { "phaser", "JET" }, { "tapedelay", "DUB" }, { "", "" }, { "", "" } } }, {},
+          { { 0, "s1_phaser_feedback", .2f } }, ModSetup { { { 0, 0, 0 }, { 1, 4, 0 }, { 2, 6, 0 }, { 3, 5, 0 } } } },
+        { "CRYSTAL PAD",    { { { "prism", "SHIMMER CLIMB" }, { "galactic", "SPACE PAD" }, { "", "" }, { "", "" } } }, {},
+          { { 0, "s1_prism_mix", .3f } }, ModSetup { { { 0, 1, 0 }, { 1, 4, 0 }, { 2, 6, 0 }, { 3, 5, 0 } } } },
+        { "REVERSE BLOOM",  { { { "prism", "BACKWARDS" }, { "verbity", "LARGE" }, { "shift", "CLASSIC WIDE" }, { "", "" } } } },
+        { "STRING MACHINE", { { { "ensemble", "STRING MACHINE" }, { "phaser", "SLOW SWOOSH" }, { "matrixverb", "HALL" }, { "", "" } } } },
+        { "WIDE PLUCK",     { { { "shift", "CLASSIC WIDE" }, { "echo", "PING 8THS" }, { "plate", "SHORT BRIGHT" }, { "", "" } } } },
+        // guitar
+        { "CRUNCH AMP",     { { { "tube2", "COOKED" }, { "cabs", "VINTAGE" }, { "chamber", "STUDIO ROOM" }, { "", "" } } } },
+        { "FUZZ STACK",     { { { "huge", "NASTY" }, { "cabs", "STACK" }, { "tapedelay", "SLAP" }, { "", "" } } }, {}, {}, ModSetup { { { 0, 4, 0 }, { 1, 4, 0 }, { 2, 6, 0 }, { 3, 5, 0 } } }, 3.5f },
+        { "PHASE GUITAR",   { { { "phaser", "SLOW SWOOSH" }, { "mackity", "EDGE" }, { "cabs", "BOUTIQUE" }, { "plate", "SMALL ROOMY" } } }, {}, {}, ModSetup { { { 0, 4, 0 }, { 1, 4, 0 }, { 2, 6, 0 }, { 3, 5, 0 } } }, 7.5f },
+        // ambient and creative
+        { "GLITTER RAIN",   { { { "prism", "GLITTER" }, { "taps", "FADING 4" }, { "galactic", "BRIGHT HALL" }, { "", "" } } }, {},
+          { { 2, "s1_prism_pitch", .25f } }, ModSetup { { { 0, 4, 0 }, { 1, 4, 0 }, { 2, 5, 0 }, { 3, 5, 0 } } } },
+        { "UNDERWATER",     { { { "capacitor", "MUFFLED" }, { "melt", "PUDDLE" }, { "phaser", "HOLLOW" }, { "", "" } } }, {},
+          { { 0, "s1_capacitor_a", .3f } }, ModSetup { { { 0, 2, 0 }, { 1, 4, 0 }, { 2, 6, 0 }, { 3, 5, 0 } } } },
+        { "TAPE DREAMS",    { { { "totape", "WORN MACHINE" }, { "flutter", "OLD TAPE" }, { "tapedelay", "WARBLE" }, { "verbity", "MEDIUM" } } } },
+        { "CRYSTAL CAVE",   { { { "prism", "CRYSTAL CAVE" }, { "plate", "ENDLESS" }, { "", "" }, { "", "" } } } },
+        { "DYING TRANSISTOR", { { { "capacitor", "TELEPHONE" }, { "distort", "SPIKY" }, { "flutter", "BROKEN" }, { "gate", "BROKEN BEAT" } } }, {}, {}, ModSetup { { { 0, 4, 0 }, { 1, 4, 0 }, { 2, 6, 0 }, { 3, 5, 0 } } }, 4.0f },
+        { "STEP SWOOSH",    { { { "phaser", "STEP PHASE" }, { "filter", "STEP SEQUENCE" }, { "echo", "TRIPLET BOUNCE" }, { "", "" } } }, {}, {}, ModSetup { { { 0, 4, 0 }, { 1, 4, 0 }, { 2, 6, 0 }, { 3, 5, 0 } } }, 6.5f },
+        // mix bus
+        { "MIX GLUE",       { { { "coils", "IRON" }, { "righteous", "GENTLE" }, { "air", "OPEN UP" }, { "", "" } } } },
+        { "OLD DESK MIX",   { { { "desk", "WARM DESK" }, { "interstage", "ON" }, { "totape", "CLEAN TAPE" }, { "", "" } } } },
+        { "LOUD MASTER",    { { { "busscol", "PUNCH BUSS" }, { "righteous", "HOT" }, { "air", "SPARKLE" }, { "", "" } } } },
     };
     return p;
 }
@@ -428,6 +478,7 @@ void RackProcessor::applyRackPreset (int i)
     }
     // mod setup + cables travel with the rack preset
     auto set = [this] (const String& id, float v) { if (auto* prm = state.getParameter (id)) { prm->beginChangeGesture(); prm->setValueNotifyingHost (prm->convertTo0to1 (v)); prm->endChangeGesture(); } };
+    set ("rack_out", rp.outDb);
     mods->clearRoutes();
     for (int r = 0; r < ModEngine::numRoutes; ++r) set ("r" + String (r + 1) + "_amt", 0.5f);
     for (int m = 0; m < ModEngine::numMods; ++m)

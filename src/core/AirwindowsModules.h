@@ -107,4 +107,16 @@ std::unique_ptr<Module> makeMelt();
 std::unique_ptr<Module> makeMatrixVerb();
 std::unique_ptr<Module> makeTapeDelay2();
 std::unique_ptr<Module> makeAir();
+std::unique_ptr<Module> makeRighteous();
+std::unique_ptr<Module> makeDesk();
+std::unique_ptr<Module> makeCoils();
+std::unique_ptr<Module> makeInterstage();
+std::unique_ptr<Module> makeHuge();
+std::unique_ptr<Module> makeGringer();
+std::unique_ptr<Module> makeChamber();
+std::unique_ptr<Module> makeVerbity();
+std::unique_ptr<Module> makeDeEss();
+std::unique_ptr<Module> makeFlutter();
+std::unique_ptr<Module> makeStereoChorus();
+std::unique_ptr<Module> makePurestEcho();
 } // namespace detec

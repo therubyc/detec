@@ -71,5 +71,7 @@ protected:
 
 using ModuleFactory = std::function<std::unique_ptr<Module>()>;
 struct ModuleType { juce::String id, name; ModuleFactory make; };
-const std::vector<ModuleType>& moduleTypes();   // registry, see Modules.cpp
+const std::vector<ModuleType>& moduleTypes();   // registry, see Modules.cpp (append only: saved projects store the index)
+const juce::StringArray& moduleCategories();     // menu sections
+juce::String moduleCategory (const juce::String& id);
 } // namespace detec

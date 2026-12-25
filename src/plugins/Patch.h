@@ -1,5 +1,6 @@
 #pragma once
 #include "Plugins.h"
+#include "../core/DetecFx.h"
 
 // Detec Patch: a patchable effect network, kept simple.
 // 8 nodes (any Detec or Airwindows module), a click matrix that says which node feeds which
@@ -60,5 +61,8 @@ private:
     juce::SmoothedValue<float> inGain, outGain, mix;
     std::array<juce::SmoothedValue<float>, numNodes> lvlL, lvlR;
     juce::Random rng;
+    // latency: nodes like Alter run late; the dry input (IN on the OUT row and the MIX knob) waits for them
+    std::array<Ring, 2> dryDelay;
+    int latency = 0;
 };
 } // namespace detec

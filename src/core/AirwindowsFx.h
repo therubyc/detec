@@ -6224,4 +6224,2847 @@ struct AwAir
     }
 };
 
+// ---------------------------------------------------------------- Righteous4
+struct AwRighteous4
+{
+    // parameters A, B: 0..1, declared below as in the original
+    double leftSampleA;
+    double leftSampleB;
+    double leftSampleC;
+    double leftSampleD;
+    double leftSampleE;
+    double leftSampleF;
+    double leftSampleG;
+    double leftSampleH;
+    double leftSampleI;
+    double leftSampleJ;
+    double leftSampleK;
+    double leftSampleL;
+    double leftSampleM;
+    double leftSampleN;
+    double leftSampleO;
+    double leftSampleP;
+    double leftSampleQ;
+    double leftSampleR;
+    double leftSampleS;
+    double leftSampleT;
+    double leftSampleU;
+    double leftSampleV;
+    double leftSampleW;
+    double leftSampleX;
+    double leftSampleY;
+    double leftSampleZ;
+    double rightSampleA;
+    double rightSampleB;
+    double rightSampleC;
+    double rightSampleD;
+    double rightSampleE;
+    double rightSampleF;
+    double rightSampleG;
+    double rightSampleH;
+    double rightSampleI;
+    double rightSampleJ;
+    double rightSampleK;
+    double rightSampleL;
+    double rightSampleM;
+    double rightSampleN;
+    double rightSampleO;
+    double rightSampleP;
+    double rightSampleQ;
+    double rightSampleR;
+    double rightSampleS;
+    double rightSampleT;
+    double rightSampleU;
+    double rightSampleV;
+    double rightSampleW;
+    double rightSampleX;
+    double rightSampleY;
+    double rightSampleZ;
+    double bynL[13];
+    double noiseShapingL;
+    double lastSampleL;
+    double IIRsampleL;
+    double gwPrevL;
+    double gwAL;
+    double gwBL;
+    double bynR[13];
+    double noiseShapingR;
+    double lastSampleR;
+    double IIRsampleR;
+    double gwPrevR;
+    double gwAR;
+    double gwBR;
+    uint32_t fpdL;
+    uint32_t fpdR;
+    float A;
+    float B;
+    void reset()
+    {
+        A = 0.0;
+        B = 0.0;
+        leftSampleA = 0.0;
+        leftSampleB = 0.0;
+        leftSampleC = 0.0;
+        leftSampleD = 0.0;
+        leftSampleE = 0.0;
+        leftSampleF = 0.0;
+        leftSampleG = 0.0;
+        leftSampleH = 0.0;
+        leftSampleI = 0.0;
+        leftSampleJ = 0.0;
+        leftSampleK = 0.0;
+        leftSampleL = 0.0;
+        leftSampleM = 0.0;
+        leftSampleN = 0.0;
+        leftSampleO = 0.0;
+        leftSampleP = 0.0;
+        leftSampleQ = 0.0;
+        leftSampleR = 0.0;
+        leftSampleS = 0.0;
+        leftSampleT = 0.0;
+        leftSampleU = 0.0;
+        leftSampleV = 0.0;
+        leftSampleW = 0.0;
+        leftSampleX = 0.0;
+        leftSampleY = 0.0;
+        leftSampleZ = 0.0;
+        rightSampleA = 0.0;
+        rightSampleB = 0.0;
+        rightSampleC = 0.0;
+        rightSampleD = 0.0;
+        rightSampleE = 0.0;
+        rightSampleF = 0.0;
+        rightSampleG = 0.0;
+        rightSampleH = 0.0;
+        rightSampleI = 0.0;
+        rightSampleJ = 0.0;
+        rightSampleK = 0.0;
+        rightSampleL = 0.0;
+        rightSampleM = 0.0;
+        rightSampleN = 0.0;
+        rightSampleO = 0.0;
+        rightSampleP = 0.0;
+        rightSampleQ = 0.0;
+        rightSampleR = 0.0;
+        rightSampleS = 0.0;
+        rightSampleT = 0.0;
+        rightSampleU = 0.0;
+        rightSampleV = 0.0;
+        rightSampleW = 0.0;
+        rightSampleX = 0.0;
+        rightSampleY = 0.0;
+        rightSampleZ = 0.0;
+        bynL[0] = 1000;
+        bynL[1] = 301;
+        bynL[2] = 176;
+        bynL[3] = 125;
+        bynL[4] = 97;
+        bynL[5] = 79;
+        bynL[6] = 67;
+        bynL[7] = 58;
+        bynL[8] = 51;
+        bynL[9] = 46;
+        bynL[10] = 1000;
+        noiseShapingL = 0.0;
+        lastSampleL = 0.0;
+        IIRsampleL = 0.0;
+        gwPrevL = 0.0;
+        gwAL = 0.0;
+        gwBL = 0.0;
+        bynR[0] = 1000;
+        bynR[1] = 301;
+        bynR[2] = 176;
+        bynR[3] = 125;
+        bynR[4] = 97;
+        bynR[5] = 79;
+        bynR[6] = 67;
+        bynR[7] = 58;
+        bynR[8] = 51;
+        bynR[9] = 46;
+        bynR[10] = 1000;
+        noiseShapingR = 0.0;
+        lastSampleR = 0.0;
+        IIRsampleR = 0.0;
+        gwPrevR = 0.0;
+        gwAR = 0.0;
+        gwBR = 0.0;
+        fpdL = 1.0; while (fpdL < 16386) fpdL = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+        fpdR = 1.0; while (fpdR < 16386) fpdR = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+    }
+    void process (float* L, float* R, int sampleFrames, double sr)
+    {
+        (void) sr;
+
+    float* in1 = L;
+    float* in2 = R;
+    float* out1 = L;
+    float* out2 = R;
+	double fpOld = 0.618033988749894848204586; //golden ratio!
+	double fpNew = 1.0 - fpOld;
+	double overallscale = 1.0;
+	overallscale /= 44100.0;
+	overallscale *= sr;
+	double IIRscaleback = 0.0002597;//scaleback of harmonic avg
+	IIRscaleback /= overallscale;
+	IIRscaleback = 1.0 - IIRscaleback;
+	double target = (A*24.0)-28.0;
+	target += 17; //gives us scaled distortion factor based on test conditions
+	target = pow(10.0,target/20.0); //we will multiply and divide by this
+	//ShortBuss section
+	if (target == 0) target = 1; //insanity check
+	int bitDepth = (int)( B * 2.999 )+1; // +1 for Reaper bug workaround
+	double fusswithscale = 149940.0; //corrected
+	double cutofffreq = 20; //was 46/2.0
+	double midAmount = (cutofffreq)/fusswithscale;
+	midAmount /= overallscale;
+	double midaltAmount = 1.0 - midAmount;
+	double gwAfactor = 0.718;
+	gwAfactor -= (overallscale*0.05); //0.2 at 176K, 0.1 at 88.2K, 0.05 at 44.1K
+	//reduce slightly to not less than 0.5 to increase effect
+	double gwBfactor = 1.0 - gwAfactor;
+	double softness = 0.2135;
+	double hardness = 1.0 - softness;
+	double refclip = pow(10.0,-0.0058888);
+    
+    while (--sampleFrames >= 0)
+    {
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
+		if (fabs(inputSampleL)<1.18e-23) inputSampleL = fpdL * 1.18e-17;
+		if (fabs(inputSampleR)<1.18e-23) inputSampleR = fpdR * 1.18e-17;
+		double drySampleL = inputSampleL;
+		double drySampleR = inputSampleR;
+		//begin the whole distortion dealiebop
+		inputSampleL /= target;
+		inputSampleR /= target;
+		
+		//running shortbuss on direct sample
+		IIRsampleL *= IIRscaleback;
+		double secondharmonicL = sin((2.0 * inputSampleL * inputSampleL) * IIRsampleL);
+		IIRsampleR *= IIRscaleback;
+		double secondharmonicR = sin((2.0 * inputSampleR * inputSampleR) * IIRsampleR);
+		//secondharmonic is calculated before IIRsample is updated, to delay reaction
+		
+		double bridgerectifier = inputSampleL;
+		if (bridgerectifier > 1.2533141373155) bridgerectifier = 1.2533141373155;
+		if (bridgerectifier < -1.2533141373155) bridgerectifier = -1.2533141373155;
+		//clip to 1.2533141373155 to reach maximum output
+		bridgerectifier = sin(bridgerectifier * fabs(bridgerectifier)) / ((bridgerectifier == 0.0) ?1:fabs(bridgerectifier));
+		if (inputSampleL > bridgerectifier) IIRsampleL += ((inputSampleL - bridgerectifier)*0.0009);
+		if (inputSampleL < -bridgerectifier) IIRsampleL += ((inputSampleL + bridgerectifier)*0.0009);
+		//manipulate IIRSampleL
+		inputSampleL = bridgerectifier;
+		//apply the distortion transform for reals. Has been converted back to -1/1
+		
+		bridgerectifier = inputSampleR;
+		if (bridgerectifier > 1.2533141373155) bridgerectifier = 1.2533141373155;
+		if (bridgerectifier < -1.2533141373155) bridgerectifier = -1.2533141373155;
+		//clip to 1.2533141373155 to reach maximum output
+		bridgerectifier = sin(bridgerectifier * fabs(bridgerectifier)) / ((bridgerectifier == 0.0) ?1:fabs(bridgerectifier));
+		if (inputSampleR > bridgerectifier) IIRsampleR += ((inputSampleR - bridgerectifier)*0.0009);
+		if (inputSampleR < -bridgerectifier) IIRsampleR += ((inputSampleR + bridgerectifier)*0.0009);
+		//manipulate IIRSampleR
+		inputSampleR = bridgerectifier;
+		//apply the distortion transform for reals. Has been converted back to -1/1
+		
+		
+		//apply resonant highpass L
+		double tempSample = inputSampleL;
+		leftSampleA = (leftSampleA * midaltAmount) + (tempSample * midAmount); tempSample -= leftSampleA; double correction = leftSampleA;
+		leftSampleB = (leftSampleB * midaltAmount) + (tempSample * midAmount); tempSample -= leftSampleB; correction += leftSampleB;
+		leftSampleC = (leftSampleC * midaltAmount) + (tempSample * midAmount); tempSample -= leftSampleC; correction += leftSampleC;
+		leftSampleD = (leftSampleD * midaltAmount) + (tempSample * midAmount); tempSample -= leftSampleD; correction += leftSampleD;
+		leftSampleE = (leftSampleE * midaltAmount) + (tempSample * midAmount); tempSample -= leftSampleE; correction += leftSampleE;
+		leftSampleF = (leftSampleF * midaltAmount) + (tempSample * midAmount); tempSample -= leftSampleF; correction += leftSampleF;
+		leftSampleG = (leftSampleG * midaltAmount) + (tempSample * midAmount); tempSample -= leftSampleG; correction += leftSampleG;
+		leftSampleH = (leftSampleH * midaltAmount) + (tempSample * midAmount); tempSample -= leftSampleH; correction += leftSampleH;
+		leftSampleI = (leftSampleI * midaltAmount) + (tempSample * midAmount); tempSample -= leftSampleI; correction += leftSampleI;
+		leftSampleJ = (leftSampleJ * midaltAmount) + (tempSample * midAmount); tempSample -= leftSampleJ; correction += leftSampleJ;
+		leftSampleK = (leftSampleK * midaltAmount) + (tempSample * midAmount); tempSample -= leftSampleK; correction += leftSampleK;
+		leftSampleL = (leftSampleL * midaltAmount) + (tempSample * midAmount); tempSample -= leftSampleL; correction += leftSampleL;
+		leftSampleM = (leftSampleM * midaltAmount) + (tempSample * midAmount); tempSample -= leftSampleM; correction += leftSampleM;
+		leftSampleN = (leftSampleN * midaltAmount) + (tempSample * midAmount); tempSample -= leftSampleN; correction += leftSampleN;
+		leftSampleO = (leftSampleO * midaltAmount) + (tempSample * midAmount); tempSample -= leftSampleO; correction += leftSampleO;
+		leftSampleP = (leftSampleP * midaltAmount) + (tempSample * midAmount); tempSample -= leftSampleP; correction += leftSampleP;
+		leftSampleQ = (leftSampleQ * midaltAmount) + (tempSample * midAmount); tempSample -= leftSampleQ; correction += leftSampleQ;
+		leftSampleR = (leftSampleR * midaltAmount) + (tempSample * midAmount); tempSample -= leftSampleR; correction += leftSampleR;
+		leftSampleS = (leftSampleS * midaltAmount) + (tempSample * midAmount); tempSample -= leftSampleS; correction += leftSampleS;
+		leftSampleT = (leftSampleT * midaltAmount) + (tempSample * midAmount); tempSample -= leftSampleT; correction += leftSampleT;
+		leftSampleU = (leftSampleU * midaltAmount) + (tempSample * midAmount); tempSample -= leftSampleU; correction += leftSampleU;
+		leftSampleV = (leftSampleV * midaltAmount) + (tempSample * midAmount); tempSample -= leftSampleV; correction += leftSampleV;
+		leftSampleW = (leftSampleW * midaltAmount) + (tempSample * midAmount); tempSample -= leftSampleW; correction += leftSampleW;
+		leftSampleX = (leftSampleX * midaltAmount) + (tempSample * midAmount); tempSample -= leftSampleX; correction += leftSampleX;
+		leftSampleY = (leftSampleY * midaltAmount) + (tempSample * midAmount); tempSample -= leftSampleY; correction += leftSampleY;
+		leftSampleZ = (leftSampleZ * midaltAmount) + (tempSample * midAmount); tempSample -= leftSampleZ; correction += leftSampleZ;
+		correction *= fabs(secondharmonicL);
+		//scale it directly by second harmonic: DC block is now adding harmonics too
+		correction -= secondharmonicL*fpOld;
+		//apply the shortbuss processing to output DCblock by subtracting it 
+		//we are not a peak limiter! not using it to clip or nothin'
+		//adding it inversely, it's the same as adding to inputsample only we are accumulating 'stuff' in 'correction'
+		inputSampleL -= correction;
+		if (inputSampleL < 0) inputSampleL = (inputSampleL * fpNew) - (sin(-inputSampleL)*fpOld);
+		//lastly, class A clipping on the negative to combat the one-sidedness
+		//uses bloom/antibloom to dial in previous unconstrained behavior
+		//end the whole distortion dealiebop
+		inputSampleL *= target;
+		//begin simplified Groove Wear, outside the scaling
+		//varies depending on what sample rate you're at:
+		//high sample rate makes it more airy
+		gwBL = gwAL; gwAL = tempSample = (inputSampleL-gwPrevL);
+		tempSample *= gwAfactor;
+		tempSample += (gwBL * gwBfactor);
+		correction = (inputSampleL-gwPrevL) - tempSample;
+		gwPrevL = inputSampleL;		
+		inputSampleL -= correction;		
+		//simplified Groove Wear L
+
+		//apply resonant highpass R
+		tempSample = inputSampleR;
+		rightSampleA = (rightSampleA * midaltAmount) + (tempSample * midAmount); tempSample -= rightSampleA; correction = rightSampleA;
+		rightSampleB = (rightSampleB * midaltAmount) + (tempSample * midAmount); tempSample -= rightSampleB; correction += rightSampleB;
+		rightSampleC = (rightSampleC * midaltAmount) + (tempSample * midAmount); tempSample -= rightSampleC; correction += rightSampleC;
+		rightSampleD = (rightSampleD * midaltAmount) + (tempSample * midAmount); tempSample -= rightSampleD; correction += rightSampleD;
+		rightSampleE = (rightSampleE * midaltAmount) + (tempSample * midAmount); tempSample -= rightSampleE; correction += rightSampleE;
+		rightSampleF = (rightSampleF * midaltAmount) + (tempSample * midAmount); tempSample -= rightSampleF; correction += rightSampleF;
+		rightSampleG = (rightSampleG * midaltAmount) + (tempSample * midAmount); tempSample -= rightSampleG; correction += rightSampleG;
+		rightSampleH = (rightSampleH * midaltAmount) + (tempSample * midAmount); tempSample -= rightSampleH; correction += rightSampleH;
+		rightSampleI = (rightSampleI * midaltAmount) + (tempSample * midAmount); tempSample -= rightSampleI; correction += rightSampleI;
+		rightSampleJ = (rightSampleJ * midaltAmount) + (tempSample * midAmount); tempSample -= rightSampleJ; correction += rightSampleJ;
+		rightSampleK = (rightSampleK * midaltAmount) + (tempSample * midAmount); tempSample -= rightSampleK; correction += rightSampleK;
+		rightSampleL = (rightSampleL * midaltAmount) + (tempSample * midAmount); tempSample -= rightSampleL; correction += rightSampleL;
+		rightSampleM = (rightSampleM * midaltAmount) + (tempSample * midAmount); tempSample -= rightSampleM; correction += rightSampleM;
+		rightSampleN = (rightSampleN * midaltAmount) + (tempSample * midAmount); tempSample -= rightSampleN; correction += rightSampleN;
+		rightSampleO = (rightSampleO * midaltAmount) + (tempSample * midAmount); tempSample -= rightSampleO; correction += rightSampleO;
+		rightSampleP = (rightSampleP * midaltAmount) + (tempSample * midAmount); tempSample -= rightSampleP; correction += rightSampleP;
+		rightSampleQ = (rightSampleQ * midaltAmount) + (tempSample * midAmount); tempSample -= rightSampleQ; correction += rightSampleQ;
+		rightSampleR = (rightSampleR * midaltAmount) + (tempSample * midAmount); tempSample -= rightSampleR; correction += rightSampleR;
+		rightSampleS = (rightSampleS * midaltAmount) + (tempSample * midAmount); tempSample -= rightSampleS; correction += rightSampleS;
+		rightSampleT = (rightSampleT * midaltAmount) + (tempSample * midAmount); tempSample -= rightSampleT; correction += rightSampleT;
+		rightSampleU = (rightSampleU * midaltAmount) + (tempSample * midAmount); tempSample -= rightSampleU; correction += rightSampleU;
+		rightSampleV = (rightSampleV * midaltAmount) + (tempSample * midAmount); tempSample -= rightSampleV; correction += rightSampleV;
+		rightSampleW = (rightSampleW * midaltAmount) + (tempSample * midAmount); tempSample -= rightSampleW; correction += rightSampleW;
+		rightSampleX = (rightSampleX * midaltAmount) + (tempSample * midAmount); tempSample -= rightSampleX; correction += rightSampleX;
+		rightSampleY = (rightSampleY * midaltAmount) + (tempSample * midAmount); tempSample -= rightSampleY; correction += rightSampleY;
+		rightSampleZ = (rightSampleZ * midaltAmount) + (tempSample * midAmount); tempSample -= rightSampleZ; correction += rightSampleZ;
+		correction *= fabs(secondharmonicR);
+		//scale it directly by second harmonic: DC block is now adding harmonics too
+		correction -= secondharmonicR*fpOld;
+		//apply the shortbuss processing to output DCblock by subtracting it 
+		//we are not a peak limiter! not using it to clip or nothin'
+		//adding it inversely, it's the same as adding to inputsample only we are accumulating 'stuff' in 'correction'
+		inputSampleR -= correction;
+		if (inputSampleR < 0) inputSampleR = (inputSampleR * fpNew) - (sin(-inputSampleR)*fpOld);
+		//lastly, class A clipping on the negative to combat the one-sidedness
+		//uses bloom/antibloom to dial in previous unconstrained behavior
+		//end the whole distortion dealiebop
+		inputSampleR *= target;
+		//begin simplified Groove Wear, outside the scaling
+		//varies depending on what sample rate you're at:
+		//high sample rate makes it more airy
+		gwBR = gwAR; gwAR = tempSample = (inputSampleR-gwPrevR);
+		tempSample *= gwAfactor;
+		tempSample += (gwBR * gwBfactor);
+		correction = (inputSampleR-gwPrevR) - tempSample;
+		gwPrevR = inputSampleR;		
+		inputSampleR -= correction;		
+		//simplified Groove Wear R
+		
+		//begin simplified ADClip L
+		drySampleL = inputSampleL;
+		if (lastSampleL >= refclip)
+		{
+			if (inputSampleL < refclip)
+			{
+				lastSampleL = ((refclip*hardness) + (inputSampleL * softness));
+			}
+			else lastSampleL = refclip;
+		}
+		
+		if (lastSampleL <= -refclip)
+		{
+			if (inputSampleL > -refclip)
+			{
+				lastSampleL = ((-refclip*hardness) + (inputSampleL * softness));
+			}
+			else lastSampleL = -refclip;
+		}
+		
+		if (inputSampleL > refclip)
+		{
+			if (lastSampleL < refclip)
+			{
+				inputSampleL = ((refclip*hardness) + (lastSampleL * softness));
+			}
+			else inputSampleL = refclip;
+		}
+		
+		if (inputSampleL < -refclip)
+		{
+			if (lastSampleL > -refclip)
+			{
+				inputSampleL = ((-refclip*hardness) + (lastSampleL * softness));
+			}
+			else inputSampleL = -refclip;
+		}
+		lastSampleL = drySampleL;
+
+		//begin simplified ADClip R
+		drySampleR = inputSampleR;
+		if (lastSampleR >= refclip)
+		{
+			if (inputSampleR < refclip)
+			{
+				lastSampleR = ((refclip*hardness) + (inputSampleR * softness));
+			}
+			else lastSampleR = refclip;
+		}
+		
+		if (lastSampleR <= -refclip)
+		{
+			if (inputSampleR > -refclip)
+			{
+				lastSampleR = ((-refclip*hardness) + (inputSampleR * softness));
+			}
+			else lastSampleR = -refclip;
+		}
+		
+		if (inputSampleR > refclip)
+		{
+			if (lastSampleR < refclip)
+			{
+				inputSampleR = ((refclip*hardness) + (lastSampleR * softness));
+			}
+			else inputSampleR = refclip;
+		}
+		
+		if (inputSampleR < -refclip)
+		{
+			if (lastSampleR > -refclip)
+			{
+				inputSampleR = ((-refclip*hardness) + (lastSampleR * softness));
+			}
+			else inputSampleR = -refclip;
+		}
+		lastSampleR = drySampleR;
+		
+		//output dither section
+		if (bitDepth == 3) {
+		
+		} else {
+			//entire Naturalize section used when not on 32 bit out
+			
+			inputSampleL -= noiseShapingL;
+			inputSampleR -= noiseShapingR;
+			
+			if (bitDepth == 2) {
+				inputSampleL *= 8388608.0; //go to dither at 24 bit
+				inputSampleR *= 8388608.0; //go to dither at 24 bit
+			}
+			if (bitDepth == 1) {
+				inputSampleL *= 32768.0; //go to dither at 16 bit
+				inputSampleR *= 32768.0; //go to dither at 16 bit
+			}
+			
+			//begin L
+			double benfordize = floor(inputSampleL);
+			while (benfordize >= 1.0) {benfordize /= 10;}
+			if (benfordize < 1.0) {benfordize *= 10;}
+			if (benfordize < 1.0) {benfordize *= 10;}
+			if (benfordize < 1.0) {benfordize *= 10;}
+			if (benfordize < 1.0) {benfordize *= 10;}
+			if (benfordize < 1.0) {benfordize *= 10;}
+			int hotbinA = floor(benfordize);
+			//hotbin becomes the Benford bin value for this number floored
+			double totalA = 0;
+			if ((hotbinA > 0) && (hotbinA < 10))
+			{
+				bynL[hotbinA] += 1;
+				totalA += (301-bynL[1]);
+				totalA += (176-bynL[2]);
+				totalA += (125-bynL[3]);
+				totalA += (97-bynL[4]);
+				totalA += (79-bynL[5]);
+				totalA += (67-bynL[6]);
+				totalA += (58-bynL[7]);
+				totalA += (51-bynL[8]);
+				totalA += (46-bynL[9]);
+				bynL[hotbinA] -= 1;
+			} else {hotbinA = 10;}
+			//produce total number- smaller is closer to Benford real
+			
+			benfordize = ceil(inputSampleL);
+			while (benfordize >= 1.0) {benfordize /= 10;}
+			if (benfordize < 1.0) {benfordize *= 10;}
+			if (benfordize < 1.0) {benfordize *= 10;}
+			if (benfordize < 1.0) {benfordize *= 10;}
+			if (benfordize < 1.0) {benfordize *= 10;}
+			if (benfordize < 1.0) {benfordize *= 10;}
+			int hotbinB = floor(benfordize);
+			//hotbin becomes the Benford bin value for this number ceiled
+			double totalB = 0;
+			if ((hotbinB > 0) && (hotbinB < 10))
+			{
+				bynL[hotbinB] += 1;
+				totalB += (301-bynL[1]);
+				totalB += (176-bynL[2]);
+				totalB += (125-bynL[3]);
+				totalB += (97-bynL[4]);
+				totalB += (79-bynL[5]);
+				totalB += (67-bynL[6]);
+				totalB += (58-bynL[7]);
+				totalB += (51-bynL[8]);
+				totalB += (46-bynL[9]);
+				bynL[hotbinB] -= 1;
+			} else {hotbinB = 10;}
+			//produce total number- smaller is closer to Benford real
+			
+			if (totalA < totalB)
+			{
+				bynL[hotbinA] += 1;
+				inputSampleL = floor(inputSampleL);
+			}
+			else
+			{
+				bynL[hotbinB] += 1;
+				inputSampleL = ceil(inputSampleL);
+			}
+			//assign the relevant one to the delay line
+			//and floor/ceil signal accordingly
+			
+			totalA = bynL[1] + bynL[2] + bynL[3] + bynL[4] + bynL[5] + bynL[6] + bynL[7] + bynL[8] + bynL[9];
+			totalA /= 1000;
+			totalA = 1; // spotted by Laserbat: this 'scaling back' code doesn't. It always divides by the fallback of 1. Old NJAD doesn't scale back the things we're comparing against. Kept to retain known behavior, use the one in StudioTan and Monitoring for a tuned-as-intended NJAD.
+			bynL[1] /= totalA;
+			bynL[2] /= totalA;
+			bynL[3] /= totalA;
+			bynL[4] /= totalA;
+			bynL[5] /= totalA;
+			bynL[6] /= totalA;
+			bynL[7] /= totalA;
+			bynL[8] /= totalA;
+			bynL[9] /= totalA;
+			bynL[10] /= 2; //catchall for garbage data
+			//end L
+			
+			//begin R
+			benfordize = floor(inputSampleR);
+			while (benfordize >= 1.0) {benfordize /= 10;}
+			if (benfordize < 1.0) {benfordize *= 10;}
+			if (benfordize < 1.0) {benfordize *= 10;}
+			if (benfordize < 1.0) {benfordize *= 10;}
+			if (benfordize < 1.0) {benfordize *= 10;}
+			if (benfordize < 1.0) {benfordize *= 10;}
+			hotbinA = floor(benfordize);
+			//hotbin becomes the Benford bin value for this number floored
+			totalA = 0;
+			if ((hotbinA > 0) && (hotbinA < 10))
+			{
+				bynR[hotbinA] += 1;
+				totalA += (301-bynR[1]);
+				totalA += (176-bynR[2]);
+				totalA += (125-bynR[3]);
+				totalA += (97-bynR[4]);
+				totalA += (79-bynR[5]);
+				totalA += (67-bynR[6]);
+				totalA += (58-bynR[7]);
+				totalA += (51-bynR[8]);
+				totalA += (46-bynR[9]);
+				bynR[hotbinA] -= 1;
+			} else {hotbinA = 10;}
+			//produce total number- smaller is closer to Benford real
+			
+			benfordize = ceil(inputSampleR);
+			while (benfordize >= 1.0) {benfordize /= 10;}
+			if (benfordize < 1.0) {benfordize *= 10;}
+			if (benfordize < 1.0) {benfordize *= 10;}
+			if (benfordize < 1.0) {benfordize *= 10;}
+			if (benfordize < 1.0) {benfordize *= 10;}
+			if (benfordize < 1.0) {benfordize *= 10;}
+			hotbinB = floor(benfordize);
+			//hotbin becomes the Benford bin value for this number ceiled
+			totalB = 0;
+			if ((hotbinB > 0) && (hotbinB < 10))
+			{
+				bynR[hotbinB] += 1;
+				totalB += (301-bynR[1]);
+				totalB += (176-bynR[2]);
+				totalB += (125-bynR[3]);
+				totalB += (97-bynR[4]);
+				totalB += (79-bynR[5]);
+				totalB += (67-bynR[6]);
+				totalB += (58-bynR[7]);
+				totalB += (51-bynR[8]);
+				totalB += (46-bynR[9]);
+				bynR[hotbinB] -= 1;
+			} else {hotbinB = 10;}
+			//produce total number- smaller is closer to Benford real
+			
+			if (totalA < totalB)
+			{
+				bynR[hotbinA] += 1;
+				inputSampleR = floor(inputSampleR);
+			}
+			else
+			{
+				bynR[hotbinB] += 1;
+				inputSampleR = ceil(inputSampleR);
+			}
+			//assign the relevant one to the delay line
+			//and floor/ceil signal accordingly
+			
+			totalA = bynR[1] + bynR[2] + bynR[3] + bynR[4] + bynR[5] + bynR[6] + bynR[7] + bynR[8] + bynR[9];
+			totalA /= 1000;
+			totalA = 1; // spotted by Laserbat: this 'scaling back' code doesn't. It always divides by the fallback of 1. Old NJAD doesn't scale back the things we're comparing against. Kept to retain known behavior, use the one in StudioTan and Monitoring for a tuned-as-intended NJAD.
+			bynR[1] /= totalA;
+			bynR[2] /= totalA;
+			bynR[3] /= totalA;
+			bynR[4] /= totalA;
+			bynR[5] /= totalA;
+			bynR[6] /= totalA;
+			bynR[7] /= totalA;
+			bynR[8] /= totalA;
+			bynR[9] /= totalA;
+			bynR[10] /= 2; //catchall for garbage data
+			//end R
+			
+			if (bitDepth == 2) {
+				inputSampleL /= 8388608.0;
+				inputSampleR /= 8388608.0;
+			}
+			if (bitDepth == 1) {
+				inputSampleL /= 32768.0;
+				inputSampleR /= 32768.0;
+			}
+			noiseShapingL += inputSampleL - drySampleL;
+			noiseShapingR += inputSampleR - drySampleR;
+		}
+		
+		if (inputSampleL > refclip) inputSampleL = refclip;
+		if (inputSampleL < -refclip) inputSampleL = -refclip;
+		//iron bar prohibits any overs
+		if (inputSampleR > refclip) inputSampleR = refclip;
+		if (inputSampleR < -refclip) inputSampleR = -refclip;
+		//iron bar prohibits any overs
+		
+		*out1 = inputSampleL;
+		*out2 = inputSampleR;
+		
+		*in1++;
+		*in2++;
+		*out1++;
+		*out2++;
+	}
+
+    }
+};
+
+// ---------------------------------------------------------------- Desk4
+struct AwDesk4
+{
+    // parameters A, B, C, D, E, F: 0..1, declared below as in the original
+    double dL[10000];
+    double controlL;
+    double lastSampleL;
+    double lastOutSampleL;
+    double lastSlewL;
+    double dR[10000];
+    double controlR;
+    double lastSampleR;
+    double lastOutSampleR;
+    double lastSlewR;
+    int gcount;
+    uint32_t fpdL;
+    uint32_t fpdR;
+    float A;
+    float B;
+    float C;
+    float D;
+    float E;
+    float F;
+    void reset()
+    {
+        A = 0.27;
+        B = 0.18;
+        C = 0.26;
+        D = 0.54;
+        E = 0.84;
+        F = 1.0;
+        for(int count = 0; count < 9999; count++) {dL[count] = 0; dR[count] = 0;}
+        controlL = 0;
+        lastSampleL = 0.0;
+        lastOutSampleL = 0.0;
+        lastSlewL = 0.0;
+        controlR = 0;
+        lastSampleR = 0.0;
+        lastOutSampleR = 0.0;
+        lastSlewR = 0.0;
+        gcount = 0;
+        fpdL = 1.0; while (fpdL < 16386) fpdL = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+        fpdR = 1.0; while (fpdR < 16386) fpdR = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+    }
+    void process (float* L, float* R, int sampleFrames, double sr)
+    {
+        (void) sr;
+
+    float* in1 = L;
+    float* in2 = R;
+    float* out1 = L;
+    float* out2 = R;
+
+	double overallscale = 1.0;
+	overallscale /= 44100.0;
+	overallscale *= sr;
+	
+	double gain = (pow(A,2)*10)+0.0001;
+	double gaintrim = (pow(A,2)*2)+1.0;
+	double slewgain = (pow(B,3)*40)+0.0001;	
+	double prevslew = 0.105;
+	double intensity = (pow(C,6)*15)+0.0001;
+	double depthA = (pow(D,4)*940)+0.00001;
+	int offsetA = (int)(depthA * overallscale);
+	if (offsetA < 1) offsetA = 1;
+	if (offsetA > 4880) offsetA = 4880;
+	double balanceB = 0.0001;	
+	slewgain *= overallscale;
+	prevslew *= overallscale;
+	balanceB /= overallscale;
+	double outputgain = E;
+	double wet = F;
+	//removed extra dry variable
+	
+	double clampL;
+	double clampR;
+	double thicknessL;
+	double thicknessR;
+	double out;
+	double balanceA = 1.0 - balanceB;
+	double bridgerectifier;
+	double slewL;
+	double slewR;
+	double combSampleL;
+	double combSampleR;
+	double drySampleL;
+	double drySampleR;
+	double inputSampleL;
+	double inputSampleR;
+
+    while (--sampleFrames >= 0)
+    {
+		inputSampleL = *in1;
+		inputSampleR = *in2;
+		if (fabs(inputSampleL)<1.18e-23) inputSampleL = fpdL * 1.18e-17;
+		if (fabs(inputSampleR)<1.18e-23) inputSampleR = fpdR * 1.18e-17;
+		drySampleL = inputSampleL;
+		drySampleR = inputSampleR;
+
+		if (gcount < 0 || gcount > 4900) {gcount = 4900;}
+		
+		dL[gcount+4900] = dL[gcount] = fabs(inputSampleL)*intensity;
+		controlL += (dL[gcount] / offsetA);
+		controlL -= (dL[gcount+offsetA] / offsetA);
+		controlL -= 0.000001;
+		clampL = 1;
+		if (controlL < 0) {controlL = 0;}
+		if (controlL > 1) {clampL -= (controlL - 1); controlL = 1;}
+		if (clampL < 0.5) {clampL = 0.5;}
+		
+		dR[gcount+4900] = dR[gcount] = fabs(inputSampleR)*intensity;
+		controlR += (dR[gcount] / offsetA);
+		controlR -= (dR[gcount+offsetA] / offsetA);
+		controlR -= 0.000001;
+		clampR = 1;
+		if (controlR < 0) {controlR = 0;}
+		if (controlR > 1) {clampR -= (controlR - 1); controlR = 1;}
+		if (clampR < 0.5) {clampR = 0.5;}
+		
+		
+		gcount--;
+		//control = 0 to 1
+		thicknessL = ((1.0 - controlL) * 2.0) - 1.0;
+		thicknessR = ((1.0 - controlR) * 2.0) - 1.0;
+		
+		out = fabs(thicknessL);		
+		bridgerectifier = fabs(inputSampleL);
+		if (bridgerectifier > 1.57079633) bridgerectifier = 1.57079633;
+		//max value for sine function
+		if (thicknessL > 0) bridgerectifier = sin(bridgerectifier);
+		else bridgerectifier = 1-cos(bridgerectifier);
+		//produce either boosted or starved version
+		if (inputSampleL > 0) inputSampleL = (inputSampleL*(1-out))+(bridgerectifier*out);
+		else inputSampleL = (inputSampleL*(1-out))-(bridgerectifier*out);
+		//blend according to density control
+		
+		out = fabs(thicknessR);		
+		bridgerectifier = fabs(inputSampleR);
+		if (bridgerectifier > 1.57079633) bridgerectifier = 1.57079633;
+		//max value for sine function
+		if (thicknessR > 0) bridgerectifier = sin(bridgerectifier);
+		else bridgerectifier = 1-cos(bridgerectifier);
+		//produce either boosted or starved version
+		if (inputSampleR > 0) inputSampleR = (inputSampleR*(1-out))+(bridgerectifier*out);
+		else inputSampleR = (inputSampleR*(1-out))-(bridgerectifier*out);
+		//blend according to density control
+		
+		inputSampleL *= clampL;
+		inputSampleR *= clampR;
+		
+		slewL = inputSampleL - lastSampleL;
+		lastSampleL = inputSampleL;
+		//Set up direct reference for slew
+		
+		slewR = inputSampleR - lastSampleR;
+		lastSampleR = inputSampleR;
+		//Set up direct reference for slew
+		
+		bridgerectifier = fabs(slewL*slewgain);
+		if (bridgerectifier > 1.57079633) bridgerectifier = 1.0;
+		else bridgerectifier = sin(bridgerectifier);
+		if (slewL > 0) slewL = bridgerectifier/slewgain;
+		else slewL = -(bridgerectifier/slewgain);
+		
+		bridgerectifier = fabs(slewR*slewgain);
+		if (bridgerectifier > 1.57079633) bridgerectifier = 1.0;
+		else bridgerectifier = sin(bridgerectifier);
+		if (slewR > 0) slewR = bridgerectifier/slewgain;
+		else slewR = -(bridgerectifier/slewgain);
+		
+		inputSampleL = (lastOutSampleL*balanceA) + (lastSampleL*balanceB) + slewL;
+		//go from last slewed, but include some raw values
+		lastOutSampleL = inputSampleL;
+		//Set up slewed reference
+		
+		inputSampleR = (lastOutSampleR*balanceA) + (lastSampleR*balanceB) + slewR;
+		//go from last slewed, but include some raw values
+		lastOutSampleR = inputSampleR;
+		//Set up slewed reference
+		
+		combSampleL = fabs(drySampleL*lastSampleL);
+		if (combSampleL > 1.0) combSampleL = 1.0;
+		//bailout for very high input gains
+		
+		combSampleR = fabs(drySampleR*lastSampleR);
+		if (combSampleR > 1.0) combSampleR = 1.0;
+		//bailout for very high input gains
+		
+		inputSampleL -= (lastSlewL * combSampleL * prevslew);
+		lastSlewL = slewL;
+		//slew interaction with previous slew
+		
+		inputSampleR -= (lastSlewR * combSampleR * prevslew);
+		lastSlewR = slewR;
+		//slew interaction with previous slew
+		
+		inputSampleL *= gain;
+		bridgerectifier = fabs(inputSampleL);
+		if (bridgerectifier > 1.57079633) bridgerectifier = 1.0;
+		else bridgerectifier = sin(bridgerectifier);
+		if (inputSampleL > 0) inputSampleL = bridgerectifier;
+		else inputSampleL = -bridgerectifier;
+		//drive section
+		inputSampleL /= gain;
+		inputSampleL *= gaintrim;
+		//end of Desk section
+		
+		inputSampleR *= gain;
+		bridgerectifier = fabs(inputSampleR);
+		if (bridgerectifier > 1.57079633) bridgerectifier = 1.0;
+		else bridgerectifier = sin(bridgerectifier);
+		if (inputSampleR > 0) inputSampleR = bridgerectifier;
+		else inputSampleR = -bridgerectifier;
+		//drive section
+		inputSampleR /= gain;
+		inputSampleR *= gaintrim;
+		//end of Desk section
+		
+		if (outputgain != 1.0) {
+			inputSampleL *= outputgain;
+			inputSampleR *= outputgain;
+		}
+		
+		if (wet !=1.0) {
+			inputSampleL = (inputSampleL * wet) + (drySampleL * (1.0-wet));
+			inputSampleR = (inputSampleR * wet) + (drySampleR * (1.0-wet));
+		}
+		
+		
+		
+
+		*out1 = inputSampleL;
+		*out2 = inputSampleR;
+
+		*in1++;
+		*in2++;
+		*out1++;
+		*out2++;
+    }
+
+    }
+};
+
+// ---------------------------------------------------------------- Coils2
+struct AwCoils2
+{
+    // parameters A, B, C: 0..1, declared below as in the original
+    double biquadA[15];
+    double biquadB[15];
+    double hysteresisL;
+    double hysteresisR;
+    uint32_t fpdL;
+    uint32_t fpdR;
+    float A;
+    float B;
+    float C;
+    void reset()
+    {
+        A = 0.0;
+        B = 0.0;
+        C = 1.0;
+        for (int x = 0; x < 15; x++) {biquadA[x] = 0.0; biquadB[x] = 0.0;}
+        hysteresisL = hysteresisR = 0.0;
+        fpdL = 1.0; while (fpdL < 16386) fpdL = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+        fpdR = 1.0; while (fpdR < 16386) fpdR = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+    }
+    void process (float* L, float* R, int sampleFrames, double sr)
+    {
+        (void) sr;
+
+    float* in1 = L;
+    float* in2 = R;
+    float* out1 = L;
+    float* out2 = R;
+
+	double overallscale = 1.0;
+	overallscale /= 44100.0;
+	overallscale *= sr;
+	
+	double distScaling = pow(1.0-A,2);
+	if (distScaling < 0.0001) distScaling = 0.0001;
+	biquadA[0] = 600.0/sr;
+	biquadA[1] = 0.01+(pow(B,2)*0.5);
+	double iirAmount = biquadA[1]/overallscale;
+	double K = tan(M_PI * biquadA[0]);
+	double norm = 1.0 / (1.0 + K / biquadA[1] + K * K);
+	biquadA[2] = K / biquadA[1] * norm;
+	biquadA[4] = -biquadA[2];
+	biquadA[5] = 2.0 * (K * K - 1.0) * norm;
+	biquadA[6] = (1.0 - K / biquadA[1] + K * K) * norm;
+	biquadB[0] = (21890.0-(biquadA[1]*890.0))/sr;
+	biquadB[1] = 0.89;
+	K = tan(M_PI * biquadB[0]);
+	norm = 1.0 / (1.0 + K / biquadB[1] + K * K);
+	biquadB[2] = K * K * norm;
+	biquadB[3] = 2.0 * biquadB[2];
+	biquadB[4] = biquadB[2];
+	biquadB[5] = 2.0 * (K * K - 1.0) * norm;
+	biquadB[6] = (1.0 - K / biquadB[1] + K * K) * norm;
+	double wet = C;
+    
+    while (--sampleFrames >= 0)
+    {
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
+		if (fabs(inputSampleL)<1.18e-23) inputSampleL = fpdL * 1.18e-17;
+		if (fabs(inputSampleR)<1.18e-23) inputSampleR = fpdR * 1.18e-17;
+		double drySampleL = inputSampleL;
+		double drySampleR = inputSampleR;
+		
+		if (biquadA[0] < 0.49999) {
+			double tempSample = (inputSampleL * biquadA[2]) + biquadA[7];
+			biquadA[7] = -(tempSample * biquadA[5]) + biquadA[8];
+			biquadA[8] = (inputSampleL * biquadA[4]) - (tempSample * biquadA[6]);
+			inputSampleL = tempSample;			
+			tempSample = (inputSampleR * biquadA[2]) + biquadA[9];
+			biquadA[9] = -(tempSample * biquadA[5]) + biquadA[10];
+			biquadA[10] = (inputSampleR * biquadA[4]) - (tempSample * biquadA[6]);
+			inputSampleR = tempSample; //create bandpass of clean tone
+		}
+		double diffSampleL = (drySampleL-inputSampleL)/distScaling;
+		double diffSampleR = (drySampleR-inputSampleR)/distScaling; //mids notched out		
+		if (biquadB[0] < 0.49999) {
+			double tempSample = (diffSampleL * biquadB[2]) + biquadB[7];
+			biquadB[7] = (diffSampleL * biquadB[3]) - (tempSample * biquadB[5]) + biquadB[8];
+			biquadB[8] = (diffSampleL * biquadB[4]) - (tempSample * biquadB[6]);
+			diffSampleL = tempSample;
+			tempSample = (diffSampleR * biquadB[2]) + biquadB[9];
+			biquadB[9] = (diffSampleR * biquadB[3]) - (tempSample * biquadB[5]) + biquadB[10];
+			biquadB[10] = (diffSampleR * biquadB[4]) - (tempSample * biquadB[6]);
+			diffSampleR = tempSample;
+		}		
+		hysteresisL = (hysteresisL * (1.0-iirAmount)) + (diffSampleL * iirAmount);
+		if (fabs(hysteresisL)<1.18e-37) hysteresisL = 0.0; else diffSampleL -= hysteresisL;
+		if (diffSampleL > 1.571) diffSampleL = 1.571; else if (diffSampleL < -1.571) diffSampleL = -1.571;
+		if (hysteresisL > 1.571) hysteresisL = 1.571; else if (hysteresisL < -1.571) hysteresisL = -1.571;
+		hysteresisR = (hysteresisR * (1.0-iirAmount)) + (diffSampleR * iirAmount);
+		if (fabs(hysteresisR)<1.18e-37) hysteresisR = 0.0; else diffSampleR -= hysteresisR;
+		if (diffSampleR > 1.571) diffSampleR = 1.571; else if (diffSampleR < -1.571) diffSampleR = -1.571;
+		if (hysteresisR > 1.571) hysteresisR = 1.571; else if (hysteresisR < -1.571) hysteresisR = -1.571;
+		inputSampleL += (sin(diffSampleL)-sin(hysteresisL))*distScaling;
+		inputSampleR += (sin(diffSampleR)-sin(hysteresisR))*distScaling; //apply transformer distortions
+		
+		if (wet !=1.0) {
+			inputSampleL = (inputSampleL * wet) + (drySampleL * (1.0-wet));
+			inputSampleR = (inputSampleR * wet) + (drySampleR * (1.0-wet));
+		}
+		
+		
+		
+		*out1 = inputSampleL;
+		*out2 = inputSampleR;
+
+		*in1++;
+		*in2++;
+		*out1++;
+		*out2++;
+    }
+
+    }
+};
+
+// ---------------------------------------------------------------- Interstage
+struct AwInterstage
+{
+    // parameters : 0..1, declared below as in the original
+    double iirSampleAL;
+    double iirSampleBL;
+    double iirSampleCL;
+    double iirSampleDL;
+    double iirSampleEL;
+    double iirSampleFL;
+    double lastSampleL;
+    double iirSampleAR;
+    double iirSampleBR;
+    double iirSampleCR;
+    double iirSampleDR;
+    double iirSampleER;
+    double iirSampleFR;
+    double lastSampleR;
+    uint32_t fpdL;
+    uint32_t fpdR;
+    bool flip;
+    void reset()
+    {
+        iirSampleAL = 0.0;
+        iirSampleBL = 0.0;
+        iirSampleCL = 0.0;
+        iirSampleDL = 0.0;
+        iirSampleEL = 0.0;
+        iirSampleFL = 0.0;
+        lastSampleL = 0.0;
+        iirSampleAR = 0.0;
+        iirSampleBR = 0.0;
+        iirSampleCR = 0.0;
+        iirSampleDR = 0.0;
+        iirSampleER = 0.0;
+        iirSampleFR = 0.0;
+        lastSampleR = 0.0;
+        flip = true;
+        fpdL = 1.0; while (fpdL < 16386) fpdL = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+        fpdR = 1.0; while (fpdR < 16386) fpdR = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+    }
+    void process (float* L, float* R, int sampleFrames, double sr)
+    {
+        (void) sr;
+
+    float* in1 = L;
+    float* in2 = R;
+    float* out1 = L;
+    float* out2 = R;
+
+	double overallscale = 1.0;
+	overallscale /= 44100.0;
+	overallscale *= sr;
+
+	double firstStage = 0.381966011250105 / overallscale;
+	double iirAmount = 0.00295 / overallscale;
+	double threshold = 0.381966011250105;
+    
+    while (--sampleFrames >= 0)
+    {
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
+		if (fabs(inputSampleL)<1.18e-23) inputSampleL = fpdL * 1.18e-17;
+		if (fabs(inputSampleR)<1.18e-23) inputSampleR = fpdR * 1.18e-17;
+		double drySampleL = inputSampleL;
+		double drySampleR = inputSampleR;
+		
+		inputSampleL = (inputSampleL+lastSampleL)*0.5;
+		inputSampleR = (inputSampleR+lastSampleR)*0.5; //start the lowpassing with an average
+		
+		if (flip) {
+			iirSampleAL = (iirSampleAL * (1 - firstStage)) + (inputSampleL * firstStage); inputSampleL = iirSampleAL;
+			iirSampleCL = (iirSampleCL * (1 - iirAmount)) + (inputSampleL * iirAmount); inputSampleL = iirSampleCL;
+			iirSampleEL = (iirSampleEL * (1 - iirAmount)) + (inputSampleL * iirAmount); inputSampleL = iirSampleEL;
+			inputSampleL = drySampleL - inputSampleL;
+			//make highpass
+			if (inputSampleL - iirSampleAL > threshold) inputSampleL = iirSampleAL + threshold;
+			if (inputSampleL - iirSampleAL < -threshold) inputSampleL = iirSampleAL - threshold;
+			//slew limit against lowpassed reference point
+			
+			iirSampleAR = (iirSampleAR * (1 - firstStage)) + (inputSampleR * firstStage); inputSampleR = iirSampleAR;
+			iirSampleCR = (iirSampleCR * (1 - iirAmount)) + (inputSampleR * iirAmount); inputSampleR = iirSampleCR;
+			iirSampleER = (iirSampleER * (1 - iirAmount)) + (inputSampleR * iirAmount); inputSampleR = iirSampleER;
+			inputSampleR = drySampleR - inputSampleR;
+			//make highpass
+			if (inputSampleR - iirSampleAR > threshold) inputSampleR = iirSampleAR + threshold;
+			if (inputSampleR - iirSampleAR < -threshold) inputSampleR = iirSampleAR - threshold;
+			//slew limit against lowpassed reference point
+		} else {
+			iirSampleBL = (iirSampleBL * (1 - firstStage)) + (inputSampleL * firstStage); inputSampleL = iirSampleBL;
+			iirSampleDL = (iirSampleDL * (1 - iirAmount)) + (inputSampleL * iirAmount); inputSampleL = iirSampleDL;
+			iirSampleFL = (iirSampleFL * (1 - iirAmount)) + (inputSampleL * iirAmount); inputSampleL = iirSampleFL;
+			inputSampleL = drySampleL - inputSampleL;
+			//make highpass
+			if (inputSampleL - iirSampleBL > threshold) inputSampleL = iirSampleBL + threshold;
+			if (inputSampleL - iirSampleBL < -threshold) inputSampleL = iirSampleBL - threshold;
+			//slew limit against lowpassed reference point
+			
+			iirSampleBR = (iirSampleBR * (1 - firstStage)) + (inputSampleR * firstStage); inputSampleR = iirSampleBR;
+			iirSampleDR = (iirSampleDR * (1 - iirAmount)) + (inputSampleR * iirAmount); inputSampleR = iirSampleDR;
+			iirSampleFR = (iirSampleFR * (1 - iirAmount)) + (inputSampleR * iirAmount); inputSampleR = iirSampleFR;
+			inputSampleR = drySampleR - inputSampleR;
+			//make highpass
+			if (inputSampleR - iirSampleBR > threshold) inputSampleR = iirSampleBR + threshold;
+			if (inputSampleR - iirSampleBR < -threshold) inputSampleR = iirSampleBR - threshold;
+			//slew limit against lowpassed reference point
+		}
+		flip = !flip;
+		lastSampleL = inputSampleL;
+		lastSampleR = inputSampleR;
+		
+		
+		
+		*out1 = inputSampleL;
+		*out2 = inputSampleR;
+
+		*in1++;
+		*in2++;
+		*out1++;
+		*out2++;
+    }
+
+    }
+};
+
+// ---------------------------------------------------------------- Huge
+struct AwHuge
+{
+    // parameters A, B: 0..1, declared below as in the original
+    uint32_t fpdL;
+    uint32_t fpdR;
+    double prev3L;
+    double prev5L;
+    double prev7L;
+    double prev9L;
+    double prev11L;
+    double prev13L;
+    double prevOutL;
+    double limit3L;
+    double limit5L;
+    double limit7L;
+    double limit9L;
+    double limit11L;
+    double limit13L;
+    double prev3R;
+    double prev5R;
+    double prev7R;
+    double prev9R;
+    double prev11R;
+    double prev13R;
+    double prevOutR;
+    double limit3R;
+    double limit5R;
+    double limit7R;
+    double limit9R;
+    double limit11R;
+    double limit13R;
+    float A;
+    float B;
+    void reset()
+    {
+        A = 0.2;
+        B = 0.2;
+        prev3L = prev5L = prev7L = prev9L = prev11L = prev13L = prevOutL = 0.0;
+        limit3L = limit5L = limit7L = limit9L = limit11L = limit13L = 1.0;
+        prev3R = prev5R = prev7R = prev9R = prev11R = prev13R = prevOutR = 0.0;
+        limit3R = limit5R = limit7R = limit9R = limit11R = limit13R = 1.0;
+        fpdL = 1.0; while (fpdL < 16386) fpdL = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+        fpdR = 1.0; while (fpdR < 16386) fpdR = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+    }
+    void process (float* L, float* R, int sampleFrames, double sr)
+    {
+        (void) sr;
+
+    float* in1 = L;
+    float* in2 = R;
+    float* out1 = L;
+    float* out2 = R;
+
+	double overallscale = 1.0;
+	overallscale /= 44100.0;
+	overallscale *= sr;
+
+	double huge = A;
+	double threshold = (B * 0.05) + 0.05;
+	double attack = (threshold * 8.0) / overallscale;
+	double release = (threshold * 8.0) / overallscale;
+	    
+    while (--sampleFrames >= 0)
+    {
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
+		if (fabs(inputSampleL)<1.18e-23) inputSampleL = fpdL * 1.18e-17;
+		if (fabs(inputSampleR)<1.18e-23) inputSampleR = fpdR * 1.18e-17;
+		
+		inputSampleL *= huge;
+		inputSampleR *= huge;
+		
+		double inP3L = inputSampleL * inputSampleL * inputSampleL;
+		double outP3L = ((4.0*inP3L)-(3.0*inputSampleL))*-0.36;
+		double inP5L = inP3L * inputSampleL * inputSampleL;
+		double outP5L = ((16.0*inP5L)-(20.0*inP3L)+(5.0*inputSampleL))*0.2025;
+		double inP7L = inP5L * inputSampleL * inputSampleL;
+		double outP7L = ((64.0*inP7L)-(112.0*inP5L)+(56.0*inP3L)-(7.0*inputSampleL))*-0.1444;
+		double inP9L = inP7L * inputSampleL * inputSampleL;
+		double outP9L = ((256.0*inP9L)-(576.0*inP7L)+(432.0*inP5L)-(120.0*inP3L)+(9.0*inputSampleL))*0.1225;
+		double inP11L = inP9L * inputSampleL * inputSampleL;
+		double outP11L = ((1024.0*inP11L)-(2816.0*inP9L)+(2816.0*inP7L)-(1232.0*inP5L)+(220.0*inP3L)-(11.0*inputSampleL))*-0.1024;
+		double inP13L = inP11L * inputSampleL * inputSampleL;
+		double outP13L = ((4096.0*inP13L)-(13312.0*inP11L)+(16640.0*inP9L)-(9984.0*inP7L)+(2912.0*inP5L)-(364.0*inP3L)+(13.0*inputSampleL))*0.09;
+		
+		double inP3R = inputSampleR * inputSampleR * inputSampleR;
+		double outP3R = ((4.0*inP3R)-(3.0*inputSampleR))*-0.36;
+		double inP5R = inP3R * inputSampleR * inputSampleR;
+		double outP5R = ((16.0*inP5R)-(20.0*inP3R)+(5.0*inputSampleR))*0.2025;
+		double inP7R = inP5R * inputSampleR * inputSampleR;
+		double outP7R = ((64.0*inP7R)-(112.0*inP5R)+(56.0*inP3R)-(7.0*inputSampleR))*-0.1444;
+		double inP9R = inP7R * inputSampleR * inputSampleR;
+		double outP9R = ((256.0*inP9R)-(576.0*inP7R)+(432.0*inP5R)-(120.0*inP3R)+(9.0*inputSampleR))*0.1225;
+		double inP11R = inP9R * inputSampleR * inputSampleR;
+		double outP11R = ((1024.0*inP11R)-(2816.0*inP9R)+(2816.0*inP7R)-(1232.0*inP5R)+(220.0*inP3R)-(11.0*inputSampleR))*-0.1024;
+		double inP13R = inP11R * inputSampleR * inputSampleR;
+		double outP13R = ((4096.0*inP13R)-(13312.0*inP11R)+(16640.0*inP9R)-(9984.0*inP7R)+(2912.0*inP5R)-(364.0*inP3R)+(13.0*inputSampleR))*0.09;
+		
+		double slew3L = fabs(outP3L - prev3L); prev3L = outP3L;
+		double slew5L = fabs(outP5L - prev5L); prev5L = outP5L;
+		double slew7L = fabs(outP7L - prev7L); prev7L = outP7L;
+		double slew9L = fabs(outP9L - prev9L); prev9L = outP9L;
+		double slew11L = fabs(outP11L - prev11L); prev11L = outP11L;
+		double slew13L = fabs(outP13L - prev13L); prev13L = outP13L;
+		
+		double slew3R = fabs(outP3R - prev3R); prev3R = outP3R;
+		double slew5R = fabs(outP5R - prev5R); prev5R = outP5R;
+		double slew7R = fabs(outP7R - prev7R); prev7R = outP7R;
+		double slew9R = fabs(outP9R - prev9R); prev9R = outP9R;
+		double slew11R = fabs(outP11R - prev11R); prev11R = outP11R;
+		double slew13R = fabs(outP13R - prev13R); prev13R = outP13R;
+		
+		if (slew3L < threshold) limit3L += release;
+		else limit3L -= attack;
+		if (slew5L < threshold) limit5L += release;
+		else limit5L -= attack;
+		if (slew7L < threshold) limit7L += release;
+		else limit7L -= attack;
+		if (slew9L < threshold) limit9L += release;
+		else limit9L -= attack;
+		if (slew11L < threshold) limit11L += release;
+		else limit11L -= attack;
+		if (slew13L < threshold) limit13L += release;
+		else limit13L -= attack;
+		
+		if (slew3R < threshold) limit3R += release;
+		else limit3R -= attack;
+		if (slew5R < threshold) limit5R += release;
+		else limit5R -= attack;
+		if (slew7R < threshold) limit7R += release;
+		else limit7R -= attack;
+		if (slew9R < threshold) limit9R += release;
+		else limit9R -= attack;
+		if (slew11R < threshold) limit11R += release;
+		else limit11R -= attack;
+		if (slew13R < threshold) limit13R += release;
+		else limit13R -= attack;
+		
+		if (limit3L > 1.0)  {limit3L = 1.0;}
+		if (limit5L > 1.0)  {limit3L = 1.0; limit5L = 1.0;}
+		if (limit7L > 1.0)  {limit3L = 1.0; limit5L = 1.0; limit7L = 1.0;}
+		if (limit9L > 1.0)  {limit3L = 1.0; limit5L = 1.0; limit7L = 1.0; limit9L = 1.0;}
+		if (limit11L > 1.0) {limit3L = 1.0; limit5L = 1.0; limit7L = 1.0; limit9L = 1.0; limit11L = 1.0;}
+		if (limit13L > 1.0) {limit3L = 1.0; limit5L = 1.0; limit7L = 1.0; limit9L = 1.0; limit11L = 1.0; limit13L = 1.0;}
+		if (limit3L < 0.0) {limit3L = 0.0; limit5L = 0.0; limit7L = 0.0; limit9L = 0.0; limit11L = 0.0; limit13L = 0.0;}
+		if (limit5L < 0.0) {limit5L = 0.0; limit7L = 0.0; limit9L = 0.0; limit11L = 0.0; limit13L = 0.0;}
+		if (limit7L < 0.0) {limit7L = 0.0; limit9L = 0.0; limit11L = 0.0; limit13L = 0.0;}
+		if (limit9L < 0.0) {limit9L = 0.0; limit11L = 0.0; limit13L = 0.0;}
+		if (limit11L < 0.0) {limit11L = 0.0; limit13L = 0.0;}
+		if (limit13L < 0.0) {limit13L = 0.0;}
+		
+		if (limit3R > 1.0)  {limit3R = 1.0;}
+		if (limit5R > 1.0)  {limit3R = 1.0; limit5R = 1.0;}
+		if (limit7R > 1.0)  {limit3R = 1.0; limit5R = 1.0; limit7R = 1.0;}
+		if (limit9R > 1.0)  {limit3R = 1.0; limit5R = 1.0; limit7R = 1.0; limit9R = 1.0;}
+		if (limit11R > 1.0) {limit3R = 1.0; limit5R = 1.0; limit7R = 1.0; limit9R = 1.0; limit11R = 1.0;}
+		if (limit13R > 1.0) {limit3R = 1.0; limit5R = 1.0; limit7R = 1.0; limit9R = 1.0; limit11R = 1.0; limit13R = 1.0;}
+		if (limit3R < 0.0) {limit3R = 0.0; limit5R = 0.0; limit7R = 0.0; limit9R = 0.0; limit11R = 0.0; limit13R = 0.0;}
+		if (limit5R < 0.0) {limit5R = 0.0; limit7R = 0.0; limit9R = 0.0; limit11R = 0.0; limit13R = 0.0;}
+		if (limit7R < 0.0) {limit7R = 0.0; limit9R = 0.0; limit11R = 0.0; limit13R = 0.0;}
+		if (limit9R < 0.0) {limit9R = 0.0; limit11R = 0.0; limit13R = 0.0;}
+		if (limit11R < 0.0) {limit11R = 0.0; limit13R = 0.0;}
+		if (limit13R < 0.0) {limit13R = 0.0;}
+		
+		double chebyshev = (outP3L * limit3L);
+		chebyshev += (outP5L * limit5L);
+		chebyshev += (outP7L * limit7L);
+		chebyshev += (outP9L * limit9L);
+		chebyshev += (outP11L * limit11L);
+		chebyshev += (outP13L * limit13L);
+		inputSampleL += ((chebyshev+prevOutL)*0.5);
+		prevOutL = chebyshev;
+		
+		chebyshev = (outP3R * limit3R);
+		chebyshev += (outP5R * limit5R);
+		chebyshev += (outP7R * limit7R);
+		chebyshev += (outP9R * limit9R);
+		chebyshev += (outP11R * limit11R);
+		chebyshev += (outP13R * limit13R);
+		inputSampleR += ((chebyshev+prevOutR)*0.5);
+		prevOutR = chebyshev;
+		
+		
+		
+		*out1 = inputSampleL;
+		*out2 = inputSampleR;
+
+		in1++;
+		in2++;
+		out1++;
+		out2++;
+    }
+
+    }
+};
+
+// ---------------------------------------------------------------- Gringer
+struct AwGringer
+{
+    // parameters : 0..1, declared below as in the original
+    uint32_t fpdL;
+    uint32_t fpdR;
+    double inbandL[9];
+    double outbandL[9];
+    double inbandR[9];
+    double outbandR[9];
+    void reset()
+    {
+        for (int x = 0; x < 9; x++) {inbandL[x] = 0.0; outbandL[x] = 0.0; inbandR[x] = 0.0; outbandR[x] = 0.0;}
+        fpdL = 1.0; while (fpdL < 16386) fpdL = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+        fpdR = 1.0; while (fpdR < 16386) fpdR = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+    }
+    void process (float* L, float* R, int sampleFrames, double sr)
+    {
+        (void) sr;
+
+    float* in1 = L;
+    float* in2 = R;
+    float* out1 = L;
+    float* out2 = R;
+
+	double overallscale = 1.0;
+	overallscale /= 44100.0;
+	overallscale *= sr;
+	
+	inbandL[0] = 0.025/overallscale;
+	outbandL[0] = 0.025/overallscale;
+	inbandL[1] = 0.001;
+	outbandL[1] = 0.001;	
+	inbandR[0] = 0.025/overallscale;
+	outbandR[0] = 0.025/overallscale;
+	inbandR[1] = 0.001;
+	outbandR[1] = 0.001;	
+	//hardwired for wide bandpass around the rectification
+	
+	double K = tan(M_PI * inbandL[0]);
+	double norm = 1.0 / (1.0 + K / inbandL[1] + K * K);
+	inbandL[2] = K / inbandL[1] * norm;
+	inbandL[4] = -inbandL[2];
+	inbandL[5] = 2.0 * (K * K - 1.0) * norm;
+	inbandL[6] = (1.0 - K / inbandL[1] + K * K) * norm;
+	
+	K = tan(M_PI * outbandL[0]);
+	norm = 1.0 / (1.0 + K / outbandL[1] + K * K);
+	outbandL[2] = K / outbandL[1] * norm;
+	outbandL[4] = -outbandL[2];
+	outbandL[5] = 2.0 * (K * K - 1.0) * norm;
+	outbandL[6] = (1.0 - K / outbandL[1] + K * K) * norm;
+    
+	K = tan(M_PI * inbandR[0]);
+	norm = 1.0 / (1.0 + K / inbandR[1] + K * K);
+	inbandR[2] = K / inbandR[1] * norm;
+	inbandR[4] = -inbandR[2];
+	inbandR[5] = 2.0 * (K * K - 1.0) * norm;
+	inbandR[6] = (1.0 - K / inbandR[1] + K * K) * norm;
+	
+	K = tan(M_PI * outbandR[0]);
+	norm = 1.0 / (1.0 + K / outbandR[1] + K * K);
+	outbandR[2] = K / outbandR[1] * norm;
+	outbandR[4] = -outbandR[2];
+	outbandR[5] = 2.0 * (K * K - 1.0) * norm;
+	outbandR[6] = (1.0 - K / outbandR[1] + K * K) * norm;
+    
+    while (--sampleFrames >= 0)
+    {
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
+		if (fabs(inputSampleL)<1.18e-23) inputSampleL = fpdL * 1.18e-17;
+		if (fabs(inputSampleR)<1.18e-23) inputSampleR = fpdR * 1.18e-17;
+		
+		inputSampleL = sin(inputSampleL);
+		inputSampleR = sin(inputSampleR);
+		//encode Console5: good cleanness
+		
+		double tempSample = (inputSampleL * inbandL[2]) + inbandL[7];
+		inbandL[7] = -(tempSample * inbandL[5]) + inbandL[8];
+		inbandL[8] = (inputSampleL * inbandL[4]) - (tempSample * inbandL[6]);
+		inputSampleL = fabs(tempSample);
+		//this is all you gotta do to make the Green Ringer fullwave rectification effect
+		//the rest is about making it work within a DAW context w. filtering and such
+		
+		tempSample = (inputSampleR * inbandR[2]) + inbandR[7];
+		inbandR[7] = -(tempSample * inbandR[5]) + inbandR[8];
+		inbandR[8] = (inputSampleR * inbandR[4]) - (tempSample * inbandR[6]);
+		inputSampleR = fabs(tempSample);
+		//this is all you gotta do to make the Green Ringer fullwave rectification effect
+		//the rest is about making it work within a DAW context w. filtering and such
+		
+		tempSample = (inputSampleL * outbandL[2]) + outbandL[7];
+		outbandL[7] = -(tempSample * outbandL[5]) + outbandL[8];
+		outbandL[8] = (inputSampleL * outbandL[4]) - (tempSample * outbandL[6]);
+		inputSampleL = tempSample;
+		
+		tempSample = (inputSampleR * outbandR[2]) + outbandR[7];
+		outbandR[7] = -(tempSample * outbandR[5]) + outbandR[8];
+		outbandR[8] = (inputSampleR * outbandR[4]) - (tempSample * outbandR[6]);
+		inputSampleR = tempSample;
+		
+		if (inputSampleL > 1.0) inputSampleL = 1.0;
+		if (inputSampleL < -1.0) inputSampleL = -1.0;
+		//without this, you can get a NaN condition where it spits out DC offset at full blast!
+		inputSampleL = asin(inputSampleL);
+		//amplitude aspect
+		
+		if (inputSampleR > 1.0) inputSampleR = 1.0;
+		if (inputSampleR < -1.0) inputSampleR = -1.0;
+		//without this, you can get a NaN condition where it spits out DC offset at full blast!
+		inputSampleR = asin(inputSampleR);
+		//amplitude aspect
+		
+		
+		
+		*out1 = inputSampleL;
+		*out2 = inputSampleR;
+
+		*in1++;
+		*in2++;
+		*out1++;
+		*out2++;
+    }
+
+    }
+};
+
+// ---------------------------------------------------------------- Chamber
+struct AwChamber
+{
+    // parameters A, B, C, D, E: 0..1, declared below as in the original
+    double iirAL;
+    double iirBL;
+    double iirCL;
+    double aEL[20000];
+    double aFL[12361];
+    double aGL[7640];
+    double aHL[4722];
+    double aAL[2916];
+    double aBL[1804];
+    double aCL[1115];
+    double aDL[689];
+    double aIL[426];
+    double aJL[264];
+    double aKL[163];
+    double aLL[101];
+    double feedbackAL;
+    double feedbackBL;
+    double feedbackCL;
+    double feedbackDL;
+    double previousAL;
+    double previousBL;
+    double previousCL;
+    double previousDL;
+    double lastRefL[10];
+    double iirAR;
+    double iirBR;
+    double iirCR;
+    double aER[20000];
+    double aFR[12361];
+    double aGR[7640];
+    double aHR[4722];
+    double aAR[2916];
+    double aBR[1804];
+    double aCR[1115];
+    double aDR[689];
+    double aIR[426];
+    double aJR[264];
+    double aKR[163];
+    double aLR[101];
+    double feedbackAR;
+    double feedbackBR;
+    double feedbackCR;
+    double feedbackDR;
+    double previousAR;
+    double previousBR;
+    double previousCR;
+    double previousDR;
+    double lastRefR[10];
+    int countA, delayA;
+    int countB, delayB;
+    int countC, delayC;
+    int countD, delayD;
+    int countE, delayE;
+    int countF, delayF;
+    int countG, delayG;
+    int countH, delayH;
+    int countI, delayI;
+    int countJ, delayJ;
+    int countK, delayK;
+    int countL, delayL;
+    int cycle;
+    uint32_t fpdL;
+    uint32_t fpdR;
+    float A;
+    float B;
+    float C;
+    float D;
+    float E;
+    void reset()
+    {
+        A = 0.35;
+        B = 0.35;
+        C = 0.35;
+        D = 0.35;
+        E = 0.35;
+        iirAL = 0.0; iirAR = 0.0;
+        iirBL = 0.0; iirBR = 0.0;
+        iirCL = 0.0; iirCR = 0.0;
+        for(int count = 0; count < 19999; count++) {aEL[count] = 0.0;aER[count] = 0.0;}
+        for(int count = 0; count < 12360; count++) {aFL[count] = 0.0;aFR[count] = 0.0;}
+        for(int count = 0; count < 7639; count++) {aGL[count] = 0.0;aGR[count] = 0.0;}
+        for(int count = 0; count < 4721; count++) {aHL[count] = 0.0;aHR[count] = 0.0;}
+        for(int count = 0; count < 2915; count++) {aAL[count] = 0.0;aAR[count] = 0.0;}
+        for(int count = 0; count < 1803; count++) {aBL[count] = 0.0;aBR[count] = 0.0;}
+        for(int count = 0; count < 1114; count++) {aCL[count] = 0.0;aCR[count] = 0.0;}
+        for(int count = 0; count < 688; count++) {aDL[count] = 0.0;aDR[count] = 0.0;}
+        for(int count = 0; count < 425; count++) {aIL[count] = 0.0;aIR[count] = 0.0;}
+        for(int count = 0; count < 263; count++) {aJL[count] = 0.0;aJR[count] = 0.0;}
+        for(int count = 0; count < 162; count++) {aKL[count] = 0.0;aKR[count] = 0.0;}
+        for(int count = 0; count < 100; count++) {aLL[count] = 0.0;aLR[count] = 0.0;}
+        feedbackAL = 0.0; feedbackAR = 0.0;
+        feedbackBL = 0.0; feedbackBR = 0.0;
+        feedbackCL = 0.0; feedbackCR = 0.0;
+        feedbackDL = 0.0; feedbackDR = 0.0;
+        previousAL = 0.0; previousAR = 0.0;
+        previousBL = 0.0; previousBR = 0.0;
+        previousCL = 0.0; previousCR = 0.0;
+        previousDL = 0.0; previousDR = 0.0;
+        for(int count = 0; count < 9; count++) {lastRefL[count] = 0.0;lastRefR[count] = 0.0;}
+        countI = 1;
+        countJ = 1;
+        countK = 1;
+        countL = 1;
+        countA = 1;
+        countB = 1;
+        countC = 1;
+        countD = 1;
+        countE = 1;
+        countF = 1;
+        countG = 1;
+        countH = 1;
+        cycle = 0;
+        fpdL = 1.0; while (fpdL < 16386) fpdL = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+        fpdR = 1.0; while (fpdR < 16386) fpdR = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+    }
+    void process (float* L, float* R, int sampleFrames, double sr)
+    {
+        (void) sr;
+
+    float* in1 = L;
+    float* in2 = R;
+    float* out1 = L;
+    float* out2 = R;
+
+	double overallscale = 1.0;
+	overallscale /= 44100.0;
+	overallscale *= sr;
+	int cycleEnd = floor(overallscale);
+	if (cycleEnd < 1) cycleEnd = 1;
+	if (cycleEnd > 4) cycleEnd = 4;
+	//this is going to be 2 for 88.1 or 96k, 3 for silly people, 4 for 176 or 192k
+	if (cycle > cycleEnd-1) cycle = cycleEnd-1; //sanity check
+		
+	double size = (pow(A,2)*0.9)+0.1;
+	double regen = (1.0-(pow(1.0-B,6)))*0.123;
+	double highpass = (pow(C,2.0))/sqrt(overallscale);
+	double lowpass = (1.0-pow(D,2.0))/sqrt(overallscale);
+	double interpolate = size*0.381966011250105;
+	double wet = E*2.0;
+	double dry = 2.0 - wet;
+	if (wet > 1.0) wet = 1.0;
+	if (wet < 0.0) wet = 0.0;
+	if (dry > 1.0) dry = 1.0;
+	if (dry < 0.0) dry = 0.0;
+	//this reverb makes 50% full dry AND full wet, not crossfaded.
+	//that's so it can be on submixes without cutting back dry channel when adjusted:
+	//unless you go super heavy, you are only adjusting the added verb loudness.
+	
+	delayE = 19900*size;
+	delayF = delayE*0.618033988749894848204586; 
+	delayG = delayF*0.618033988749894848204586;
+	delayH = delayG*0.618033988749894848204586;
+	delayA = delayH*0.618033988749894848204586;
+	delayB = delayA*0.618033988749894848204586;
+	delayC = delayB*0.618033988749894848204586;
+	delayD = delayC*0.618033988749894848204586;
+	delayI = delayD*0.618033988749894848204586;
+	delayJ = delayI*0.618033988749894848204586;
+	delayK = delayJ*0.618033988749894848204586;
+	delayL = delayK*0.618033988749894848204586;
+	//initially designed around the Fibonnaci series, Chamber uses
+	//delay coefficients that are all related to the Golden Ratio,
+	//Turns out that as you continue to sustain them, it turns from a
+	//chunky slapback effect into a smoother reverb tail that can
+	//sustain infinitely.	
+    
+    while (--sampleFrames >= 0)
+    {
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
+		if (fabs(inputSampleL)<1.18e-23) inputSampleL = fpdL * 1.18e-17;
+		if (fabs(inputSampleR)<1.18e-23) inputSampleR = fpdR * 1.18e-17;
+		double drySampleL = inputSampleL;
+		double drySampleR = inputSampleR;
+		
+		iirCL = (iirCL*(1.0-highpass))+(inputSampleL*highpass); inputSampleL -= iirCL;
+		iirCR = (iirCR*(1.0-highpass))+(inputSampleR*highpass); inputSampleR -= iirCR;
+		//initial highpass
+		
+		iirAL = (iirAL*(1.0-lowpass))+(inputSampleL*lowpass); inputSampleL = iirAL;
+		iirAR = (iirAR*(1.0-lowpass))+(inputSampleR*lowpass); inputSampleR = iirAR;
+		//initial filter
+		
+		cycle++;
+		if (cycle == cycleEnd) { //hit the end point and we do a reverb sample
+			feedbackAL = (feedbackAL*(1.0-interpolate))+(previousAL*interpolate); previousAL = feedbackAL;
+			feedbackBL = (feedbackBL*(1.0-interpolate))+(previousBL*interpolate); previousBL = feedbackBL;
+			feedbackCL = (feedbackCL*(1.0-interpolate))+(previousCL*interpolate); previousCL = feedbackCL;
+			feedbackDL = (feedbackDL*(1.0-interpolate))+(previousDL*interpolate); previousDL = feedbackDL;
+			feedbackAR = (feedbackAR*(1.0-interpolate))+(previousAR*interpolate); previousAR = feedbackAR;
+			feedbackBR = (feedbackBR*(1.0-interpolate))+(previousBR*interpolate); previousBR = feedbackBR;
+			feedbackCR = (feedbackCR*(1.0-interpolate))+(previousCR*interpolate); previousCR = feedbackCR;
+			feedbackDR = (feedbackDR*(1.0-interpolate))+(previousDR*interpolate); previousDR = feedbackDR;
+						
+			aIL[countI] = inputSampleL + (feedbackAL * regen);
+			aJL[countJ] = inputSampleL + (feedbackBL * regen);
+			aKL[countK] = inputSampleL + (feedbackCL * regen);
+			aLL[countL] = inputSampleL + (feedbackDL * regen);
+			aIR[countI] = inputSampleR + (feedbackAR * regen);
+			aJR[countJ] = inputSampleR + (feedbackBR * regen);
+			aKR[countK] = inputSampleR + (feedbackCR * regen);
+			aLR[countL] = inputSampleR + (feedbackDR * regen);
+			
+			countI++; if (countI < 0 || countI > delayI) countI = 0;
+			countJ++; if (countJ < 0 || countJ > delayJ) countJ = 0;
+			countK++; if (countK < 0 || countK > delayK) countK = 0;
+			countL++; if (countL < 0 || countL > delayL) countL = 0;
+			
+			double outIL = aIL[countI-((countI > delayI)?delayI+1:0)];
+			double outJL = aJL[countJ-((countJ > delayJ)?delayJ+1:0)];
+			double outKL = aKL[countK-((countK > delayK)?delayK+1:0)];
+			double outLL = aLL[countL-((countL > delayL)?delayL+1:0)];
+			double outIR = aIR[countI-((countI > delayI)?delayI+1:0)];
+			double outJR = aJR[countJ-((countJ > delayJ)?delayJ+1:0)];
+			double outKR = aKR[countK-((countK > delayK)?delayK+1:0)];
+			double outLR = aLR[countL-((countL > delayL)?delayL+1:0)];
+			//first block: now we have four outputs
+			
+			aAL[countA] = (outIL - (outJL + outKL + outLL));
+			aBL[countB] = (outJL - (outIL + outKL + outLL));
+			aCL[countC] = (outKL - (outIL + outJL + outLL));
+			aDL[countD] = (outLL - (outIL + outJL + outKL));
+			aAR[countA] = (outIR - (outJR + outKR + outLR));
+			aBR[countB] = (outJR - (outIR + outKR + outLR));
+			aCR[countC] = (outKR - (outIR + outJR + outLR));
+			aDR[countD] = (outLR - (outIR + outJR + outKR));
+			
+			countA++; if (countA < 0 || countA > delayA) countA = 0;
+			countB++; if (countB < 0 || countB > delayB) countB = 0;
+			countC++; if (countC < 0 || countC > delayC) countC = 0;
+			countD++; if (countD < 0 || countD > delayD) countD = 0;
+			
+			double outAL = aAL[countA-((countA > delayA)?delayA+1:0)];
+			double outBL = aBL[countB-((countB > delayB)?delayB+1:0)];
+			double outCL = aCL[countC-((countC > delayC)?delayC+1:0)];
+			double outDL = aDL[countD-((countD > delayD)?delayD+1:0)];
+			double outAR = aAR[countA-((countA > delayA)?delayA+1:0)];
+			double outBR = aBR[countB-((countB > delayB)?delayB+1:0)];
+			double outCR = aCR[countC-((countC > delayC)?delayC+1:0)];
+			double outDR = aDR[countD-((countD > delayD)?delayD+1:0)];
+			//second block: four more outputs
+			
+			aEL[countE] = (outAL - (outBL + outCL + outDL));
+			aFL[countF] = (outBL - (outAL + outCL + outDL));
+			aGL[countG] = (outCL - (outAL + outBL + outDL));
+			aHL[countH] = (outDL - (outAL + outBL + outCL));
+			aER[countE] = (outAR - (outBR + outCR + outDR));
+			aFR[countF] = (outBR - (outAR + outCR + outDR));
+			aGR[countG] = (outCR - (outAR + outBR + outDR));
+			aHR[countH] = (outDR - (outAR + outBR + outCR));
+			
+			countE++; if (countE < 0 || countE > delayE) countE = 0;
+			countF++; if (countF < 0 || countF > delayF) countF = 0;
+			countG++; if (countG < 0 || countG > delayG) countG = 0;
+			countH++; if (countH < 0 || countH > delayH) countH = 0;
+			
+			double outEL = aEL[countE-((countE > delayE)?delayE+1:0)];
+			double outFL = aFL[countF-((countF > delayF)?delayF+1:0)];
+			double outGL = aGL[countG-((countG > delayG)?delayG+1:0)];
+			double outHL = aHL[countH-((countH > delayH)?delayH+1:0)];
+			double outER = aER[countE-((countE > delayE)?delayE+1:0)];
+			double outFR = aFR[countF-((countF > delayF)?delayF+1:0)];
+			double outGR = aGR[countG-((countG > delayG)?delayG+1:0)];
+			double outHR = aHR[countH-((countH > delayH)?delayH+1:0)];
+			//third block: final outputs
+			
+			feedbackAL = (outEL - (outFL + outGL + outHL));
+			feedbackBL = (outFL - (outEL + outGL + outHL));
+			feedbackCL = (outGL - (outEL + outFL + outHL));
+			feedbackDL = (outHL - (outEL + outFL + outGL));
+			feedbackAR = (outER - (outFR + outGR + outHR));
+			feedbackBR = (outFR - (outER + outGR + outHR));
+			feedbackCR = (outGR - (outER + outFR + outHR));
+			feedbackDR = (outHR - (outER + outFR + outGR));
+			//which we need to feed back into the input again, a bit
+			
+			inputSampleL = (outEL + outFL + outGL + outHL)/8.0;
+			inputSampleR = (outER + outFR + outGR + outHR)/8.0;
+			//and take the final combined sum of outputs
+			if (cycleEnd == 4) {
+				lastRefL[0] = lastRefL[4]; //start from previous last
+				lastRefL[2] = (lastRefL[0] + inputSampleL)/2; //half
+				lastRefL[1] = (lastRefL[0] + lastRefL[2])/2; //one quarter
+				lastRefL[3] = (lastRefL[2] + inputSampleL)/2; //three quarters
+				lastRefL[4] = inputSampleL; //full
+				lastRefR[0] = lastRefR[4]; //start from previous last
+				lastRefR[2] = (lastRefR[0] + inputSampleR)/2; //half
+				lastRefR[1] = (lastRefR[0] + lastRefR[2])/2; //one quarter
+				lastRefR[3] = (lastRefR[2] + inputSampleR)/2; //three quarters
+				lastRefR[4] = inputSampleR; //full
+			}
+			if (cycleEnd == 3) {
+				lastRefL[0] = lastRefL[3]; //start from previous last
+				lastRefL[2] = (lastRefL[0]+lastRefL[0]+inputSampleL)/3; //third
+				lastRefL[1] = (lastRefL[0]+inputSampleL+inputSampleL)/3; //two thirds
+				lastRefL[3] = inputSampleL; //full
+				lastRefR[0] = lastRefR[3]; //start from previous last
+				lastRefR[2] = (lastRefR[0]+lastRefR[0]+inputSampleR)/3; //third
+				lastRefR[1] = (lastRefR[0]+inputSampleR+inputSampleR)/3; //two thirds
+				lastRefR[3] = inputSampleR; //full
+			}
+			if (cycleEnd == 2) {
+				lastRefL[0] = lastRefL[2]; //start from previous last
+				lastRefL[1] = (lastRefL[0] + inputSampleL)/2; //half
+				lastRefL[2] = inputSampleL; //full
+				lastRefR[0] = lastRefR[2]; //start from previous last
+				lastRefR[1] = (lastRefR[0] + inputSampleR)/2; //half
+				lastRefR[2] = inputSampleR; //full
+			}
+			if (cycleEnd == 1) {
+				lastRefL[0] = inputSampleL;
+				lastRefR[0] = inputSampleR;
+			}
+			cycle = 0; //reset
+			inputSampleL = lastRefL[cycle];
+			inputSampleR = lastRefR[cycle];
+		} else {
+			inputSampleL = lastRefL[cycle];
+			inputSampleR = lastRefR[cycle];
+			//we are going through our references now
+		}
+		
+		switch (cycleEnd) //multi-pole average using lastRef[] variables
+		{
+			case 4:
+				lastRefL[8] = inputSampleL; inputSampleL = (inputSampleL+lastRefL[7])*0.5;
+				lastRefL[7] = lastRefL[8]; //continue, do not break
+				lastRefR[8] = inputSampleR; inputSampleR = (inputSampleR+lastRefR[7])*0.5;
+				lastRefR[7] = lastRefR[8]; //continue, do not break
+			case 3:
+				lastRefL[8] = inputSampleL; inputSampleL = (inputSampleL+lastRefL[6])*0.5;
+				lastRefL[6] = lastRefL[8]; //continue, do not break
+				lastRefR[8] = inputSampleR; inputSampleR = (inputSampleR+lastRefR[6])*0.5;
+				lastRefR[6] = lastRefR[8]; //continue, do not break
+			case 2:
+				lastRefL[8] = inputSampleL; inputSampleL = (inputSampleL+lastRefL[5])*0.5;
+				lastRefL[5] = lastRefL[8]; //continue, do not break
+				lastRefR[8] = inputSampleR; inputSampleR = (inputSampleR+lastRefR[5])*0.5;
+				lastRefR[5] = lastRefR[8]; //continue, do not break
+			case 1:
+				break; //no further averaging
+		}
+		
+		iirBL = (iirBL*(1.0-lowpass))+(inputSampleL*lowpass); inputSampleL = iirBL;
+		iirBR = (iirBR*(1.0-lowpass))+(inputSampleR*lowpass); inputSampleR = iirBR;
+		//end filter
+		
+		if (wet < 1.0) {inputSampleL *= wet; inputSampleR *= wet;}
+		if (dry < 1.0) {drySampleL *= dry; drySampleR *= dry;}
+		inputSampleL += drySampleL;
+		inputSampleR += drySampleR;
+		//this is our submix verb dry/wet: 0.5 is BOTH at FULL VOLUME
+		//purpose is that, if you're adding verb, you're not altering other balances
+		
+		
+		
+		*out1 = inputSampleL;
+		*out2 = inputSampleR;
+
+		*in1++;
+		*in2++;
+		*out1++;
+		*out2++;
+    }
+
+    }
+};
+
+// ---------------------------------------------------------------- Verbity
+struct AwVerbity
+{
+    // parameters A, B, C, D: 0..1, declared below as in the original
+    double iirAL;
+    double iirBL;
+    double aIL[6480];
+    double aJL[3660];
+    double aKL[1720];
+    double aLL[680];
+    double aAL[9700];
+    double aBL[6000];
+    double aCL[2320];
+    double aDL[940];
+    double aEL[15220];
+    double aFL[8460];
+    double aGL[4540];
+    double aHL[3200];
+    double feedbackAL;
+    double feedbackBL;
+    double feedbackCL;
+    double feedbackDL;
+    double previousAL;
+    double previousBL;
+    double previousCL;
+    double previousDL;
+    double lastRefL[7];
+    double thunderL;
+    double iirAR;
+    double iirBR;
+    double aIR[6480];
+    double aJR[3660];
+    double aKR[1720];
+    double aLR[680];
+    double aAR[9700];
+    double aBR[6000];
+    double aCR[2320];
+    double aDR[940];
+    double aER[15220];
+    double aFR[8460];
+    double aGR[4540];
+    double aHR[3200];
+    double feedbackAR;
+    double feedbackBR;
+    double feedbackCR;
+    double feedbackDR;
+    double previousAR;
+    double previousBR;
+    double previousCR;
+    double previousDR;
+    double lastRefR[7];
+    double thunderR;
+    int countA, delayA;
+    int countB, delayB;
+    int countC, delayC;
+    int countD, delayD;
+    int countE, delayE;
+    int countF, delayF;
+    int countG, delayG;
+    int countH, delayH;
+    int countI, delayI;
+    int countJ, delayJ;
+    int countK, delayK;
+    int countL, delayL;
+    int cycle;
+    uint32_t fpdL;
+    uint32_t fpdR;
+    float A;
+    float B;
+    float C;
+    float D;
+    void reset()
+    {
+        A = 0.25;
+        B = 0.0;
+        C = 0.25;
+        D = 0.25;
+        iirAL = 0.0; iirAR = 0.0;
+        iirBL = 0.0; iirBR = 0.0;
+        for(int count = 0; count < 6479; count++) {aIL[count] = 0.0;aIR[count] = 0.0;}
+        for(int count = 0; count < 3659; count++) {aJL[count] = 0.0;aJR[count] = 0.0;}
+        for(int count = 0; count < 1719; count++) {aKL[count] = 0.0;aKR[count] = 0.0;}
+        for(int count = 0; count < 679; count++) {aLL[count] = 0.0;aLR[count] = 0.0;}
+        for(int count = 0; count < 9699; count++) {aAL[count] = 0.0;aAR[count] = 0.0;}
+        for(int count = 0; count < 5999; count++) {aBL[count] = 0.0;aBR[count] = 0.0;}
+        for(int count = 0; count < 2319; count++) {aCL[count] = 0.0;aCR[count] = 0.0;}
+        for(int count = 0; count < 939; count++) {aDL[count] = 0.0;aDR[count] = 0.0;}
+        for(int count = 0; count < 15219; count++) {aEL[count] = 0.0;aER[count] = 0.0;}
+        for(int count = 0; count < 8459; count++) {aFL[count] = 0.0;aFR[count] = 0.0;}
+        for(int count = 0; count < 4539; count++) {aGL[count] = 0.0;aGR[count] = 0.0;}
+        for(int count = 0; count < 3199; count++) {aHL[count] = 0.0;aHR[count] = 0.0;}
+        feedbackAL = 0.0; feedbackAR = 0.0;
+        feedbackBL = 0.0; feedbackBR = 0.0;
+        feedbackCL = 0.0; feedbackCR = 0.0;
+        feedbackDL = 0.0; feedbackDR = 0.0;
+        previousAL = 0.0; previousAR = 0.0;
+        previousBL = 0.0; previousBR = 0.0;
+        previousCL = 0.0; previousCR = 0.0;
+        previousDL = 0.0; previousDR = 0.0;
+        for(int count = 0; count < 6; count++) {lastRefL[count] = 0.0;lastRefR[count] = 0.0;}
+        thunderL = 0; thunderR = 0;
+        countI = 1;
+        countJ = 1;
+        countK = 1;
+        countL = 1;
+        countA = 1;
+        countB = 1;
+        countC = 1;
+        countD = 1;
+        countE = 1;
+        countF = 1;
+        countG = 1;
+        countH = 1;
+        cycle = 0;
+        fpdL = 1.0; while (fpdL < 16386) fpdL = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+        fpdR = 1.0; while (fpdR < 16386) fpdR = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+    }
+    void process (float* L, float* R, int sampleFrames, double sr)
+    {
+        (void) sr;
+
+    float* in1 = L;
+    float* in2 = R;
+    float* out1 = L;
+    float* out2 = R;
+
+	double overallscale = 1.0;
+	overallscale /= 44100.0;
+	overallscale *= sr;
+	
+	int cycleEnd = floor(overallscale);
+	if (cycleEnd < 1) cycleEnd = 1;
+	if (cycleEnd > 4) cycleEnd = 4;
+	//this is going to be 2 for 88.1 or 96k, 3 for silly people, 4 for 176 or 192k
+	if (cycle > cycleEnd-1) cycle = cycleEnd-1; //sanity check
+	
+	double size = (A*1.77)+0.1;
+	double regen = 0.0625+(B*0.03125); //0.09375 max;
+	double lowpass = (1.0-pow(C,2.0))/sqrt(overallscale);
+	double interpolate = pow(C,2.0)*0.618033988749894848204586; //has IIRlike qualities
+	double thunderAmount = (0.3-(B*0.22))*C*0.1;
+	double wet = D*2.0;
+	double dry = 2.0 - wet;
+	if (wet > 1.0) wet = 1.0;
+	if (wet < 0.0) wet = 0.0;
+	if (dry > 1.0) dry = 1.0;
+	if (dry < 0.0) dry = 0.0;
+	//this reverb makes 50% full dry AND full wet, not crossfaded.
+	//that's so it can be on submixes without cutting back dry channel when adjusted:
+	//unless you go super heavy, you are only adjusting the added verb loudness.
+	
+	delayI = 3407.0*size;
+	delayJ = 1823.0*size;
+	delayK = 859.0*size;
+	delayL = 331.0*size;
+	
+	delayA = 4801.0*size;
+	delayB = 2909.0*size;
+	delayC = 1153.0*size;
+	delayD = 461.0*size;
+	
+	delayE = 7607.0*size;
+	delayF = 4217.0*size;
+	delayG = 2269.0*size;
+	delayH = 1597.0*size;
+    
+    while (--sampleFrames >= 0)
+    {
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
+		if (fabs(inputSampleL)<1.18e-23) inputSampleL = fpdL * 1.18e-17;
+		if (fabs(inputSampleR)<1.18e-23) inputSampleR = fpdR * 1.18e-17;
+		double drySampleL = inputSampleL;
+		double drySampleR = inputSampleR;
+		
+		if (fabs(iirAL)<1.18e-37) iirAL = 0.0;
+		iirAL = (iirAL*(1.0-lowpass))+(inputSampleL*lowpass); inputSampleL = iirAL;
+		if (fabs(iirAR)<1.18e-37) iirAR = 0.0;
+		iirAR = (iirAR*(1.0-lowpass))+(inputSampleR*lowpass); inputSampleR = iirAR;
+		//initial filter
+		
+		cycle++;
+		if (cycle == cycleEnd) { //hit the end point and we do a reverb sample
+			feedbackAL = (feedbackAL*(1.0-interpolate))+(previousAL*interpolate); previousAL = feedbackAL;
+			feedbackBL = (feedbackBL*(1.0-interpolate))+(previousBL*interpolate); previousBL = feedbackBL;
+			feedbackCL = (feedbackCL*(1.0-interpolate))+(previousCL*interpolate); previousCL = feedbackCL;
+			feedbackDL = (feedbackDL*(1.0-interpolate))+(previousDL*interpolate); previousDL = feedbackDL;
+			feedbackAR = (feedbackAR*(1.0-interpolate))+(previousAR*interpolate); previousAR = feedbackAR;
+			feedbackBR = (feedbackBR*(1.0-interpolate))+(previousBR*interpolate); previousBR = feedbackBR;
+			feedbackCR = (feedbackCR*(1.0-interpolate))+(previousCR*interpolate); previousCR = feedbackCR;
+			feedbackDR = (feedbackDR*(1.0-interpolate))+(previousDR*interpolate); previousDR = feedbackDR;
+			
+			thunderL = (thunderL*0.99)-(feedbackAL*thunderAmount);
+			thunderR = (thunderR*0.99)-(feedbackAR*thunderAmount);
+			
+			aIL[countI] = inputSampleL + ((feedbackAL+thunderL) * regen);
+			aJL[countJ] = inputSampleL + (feedbackBL * regen);
+			aKL[countK] = inputSampleL + (feedbackCL * regen);
+			aLL[countL] = inputSampleL + (feedbackDL * regen);
+			aIR[countI] = inputSampleR + ((feedbackAR+thunderR) * regen);
+			aJR[countJ] = inputSampleR + (feedbackBR * regen);
+			aKR[countK] = inputSampleR + (feedbackCR * regen);
+			aLR[countL] = inputSampleR + (feedbackDR * regen);
+			
+			countI++; if (countI < 0 || countI > delayI) countI = 0;
+			countJ++; if (countJ < 0 || countJ > delayJ) countJ = 0;
+			countK++; if (countK < 0 || countK > delayK) countK = 0;
+			countL++; if (countL < 0 || countL > delayL) countL = 0;
+			
+			double outIL = aIL[countI-((countI > delayI)?delayI+1:0)];
+			double outJL = aJL[countJ-((countJ > delayJ)?delayJ+1:0)];
+			double outKL = aKL[countK-((countK > delayK)?delayK+1:0)];
+			double outLL = aLL[countL-((countL > delayL)?delayL+1:0)];
+			double outIR = aIR[countI-((countI > delayI)?delayI+1:0)];
+			double outJR = aJR[countJ-((countJ > delayJ)?delayJ+1:0)];
+			double outKR = aKR[countK-((countK > delayK)?delayK+1:0)];
+			double outLR = aLR[countL-((countL > delayL)?delayL+1:0)];
+			//first block: now we have four outputs
+			
+			aAL[countA] = (outIL - (outJL + outKL + outLL));
+			aBL[countB] = (outJL - (outIL + outKL + outLL));
+			aCL[countC] = (outKL - (outIL + outJL + outLL));
+			aDL[countD] = (outLL - (outIL + outJL + outKL));
+			aAR[countA] = (outIR - (outJR + outKR + outLR));
+			aBR[countB] = (outJR - (outIR + outKR + outLR));
+			aCR[countC] = (outKR - (outIR + outJR + outLR));
+			aDR[countD] = (outLR - (outIR + outJR + outKR));
+			
+			countA++; if (countA < 0 || countA > delayA) countA = 0;
+			countB++; if (countB < 0 || countB > delayB) countB = 0;
+			countC++; if (countC < 0 || countC > delayC) countC = 0;
+			countD++; if (countD < 0 || countD > delayD) countD = 0;
+			
+			double outAL = aAL[countA-((countA > delayA)?delayA+1:0)];
+			double outBL = aBL[countB-((countB > delayB)?delayB+1:0)];
+			double outCL = aCL[countC-((countC > delayC)?delayC+1:0)];
+			double outDL = aDL[countD-((countD > delayD)?delayD+1:0)];
+			double outAR = aAR[countA-((countA > delayA)?delayA+1:0)];
+			double outBR = aBR[countB-((countB > delayB)?delayB+1:0)];
+			double outCR = aCR[countC-((countC > delayC)?delayC+1:0)];
+			double outDR = aDR[countD-((countD > delayD)?delayD+1:0)];
+			//second block: four more outputs
+			
+			aEL[countE] = (outAL - (outBL + outCL + outDL));
+			aFL[countF] = (outBL - (outAL + outCL + outDL));
+			aGL[countG] = (outCL - (outAL + outBL + outDL));
+			aHL[countH] = (outDL - (outAL + outBL + outCL));
+			aER[countE] = (outAR - (outBR + outCR + outDR));
+			aFR[countF] = (outBR - (outAR + outCR + outDR));
+			aGR[countG] = (outCR - (outAR + outBR + outDR));
+			aHR[countH] = (outDR - (outAR + outBR + outCR));
+			
+			countE++; if (countE < 0 || countE > delayE) countE = 0;
+			countF++; if (countF < 0 || countF > delayF) countF = 0;
+			countG++; if (countG < 0 || countG > delayG) countG = 0;
+			countH++; if (countH < 0 || countH > delayH) countH = 0;
+			
+			double outEL = aEL[countE-((countE > delayE)?delayE+1:0)];
+			double outFL = aFL[countF-((countF > delayF)?delayF+1:0)];
+			double outGL = aGL[countG-((countG > delayG)?delayG+1:0)];
+			double outHL = aHL[countH-((countH > delayH)?delayH+1:0)];
+			double outER = aER[countE-((countE > delayE)?delayE+1:0)];
+			double outFR = aFR[countF-((countF > delayF)?delayF+1:0)];
+			double outGR = aGR[countG-((countG > delayG)?delayG+1:0)];
+			double outHR = aHR[countH-((countH > delayH)?delayH+1:0)];
+			//third block: final outputs
+			
+			feedbackAL = (outEL - (outFL + outGL + outHL));
+			feedbackBL = (outFL - (outEL + outGL + outHL));
+			feedbackCL = (outGL - (outEL + outFL + outHL));
+			feedbackDL = (outHL - (outEL + outFL + outGL));
+			feedbackAR = (outER - (outFR + outGR + outHR));
+			feedbackBR = (outFR - (outER + outGR + outHR));
+			feedbackCR = (outGR - (outER + outFR + outHR));
+			feedbackDR = (outHR - (outER + outFR + outGR));
+			//which we need to feed back into the input again, a bit
+			
+			inputSampleL = (outEL + outFL + outGL + outHL)/8.0;
+			inputSampleR = (outER + outFR + outGR + outHR)/8.0;
+			//and take the final combined sum of outputs
+			if (cycleEnd == 4) {
+				lastRefL[0] = lastRefL[4]; //start from previous last
+				lastRefL[2] = (lastRefL[0] + inputSampleL)/2; //half
+				lastRefL[1] = (lastRefL[0] + lastRefL[2])/2; //one quarter
+				lastRefL[3] = (lastRefL[2] + inputSampleL)/2; //three quarters
+				lastRefL[4] = inputSampleL; //full
+				lastRefR[0] = lastRefR[4]; //start from previous last
+				lastRefR[2] = (lastRefR[0] + inputSampleR)/2; //half
+				lastRefR[1] = (lastRefR[0] + lastRefR[2])/2; //one quarter
+				lastRefR[3] = (lastRefR[2] + inputSampleR)/2; //three quarters
+				lastRefR[4] = inputSampleR; //full
+			}
+			if (cycleEnd == 3) {
+				lastRefL[0] = lastRefL[3]; //start from previous last
+				lastRefL[2] = (lastRefL[0]+lastRefL[0]+inputSampleL)/3; //third
+				lastRefL[1] = (lastRefL[0]+inputSampleL+inputSampleL)/3; //two thirds
+				lastRefL[3] = inputSampleL; //full
+				lastRefR[0] = lastRefR[3]; //start from previous last
+				lastRefR[2] = (lastRefR[0]+lastRefR[0]+inputSampleR)/3; //third
+				lastRefR[1] = (lastRefR[0]+inputSampleR+inputSampleR)/3; //two thirds
+				lastRefR[3] = inputSampleR; //full
+			}
+			if (cycleEnd == 2) {
+				lastRefL[0] = lastRefL[2]; //start from previous last
+				lastRefL[1] = (lastRefL[0] + inputSampleL)/2; //half
+				lastRefL[2] = inputSampleL; //full
+				lastRefR[0] = lastRefR[2]; //start from previous last
+				lastRefR[1] = (lastRefR[0] + inputSampleR)/2; //half
+				lastRefR[2] = inputSampleR; //full
+			}
+			if (cycleEnd == 1) {
+				lastRefL[0] = inputSampleL;
+				lastRefR[0] = inputSampleR;
+			}
+			cycle = 0; //reset
+			inputSampleL = lastRefL[cycle];
+			inputSampleR = lastRefR[cycle];
+		} else {
+			inputSampleL = lastRefL[cycle];
+			inputSampleR = lastRefR[cycle];
+			//we are going through our references now
+		}
+		
+		if (fabs(iirBL)<1.18e-37) iirBL = 0.0;
+		iirBL = (iirBL*(1.0-lowpass))+(inputSampleL*lowpass); inputSampleL = iirBL;
+		if (fabs(iirBR)<1.18e-37) iirBR = 0.0;
+		iirBR = (iirBR*(1.0-lowpass))+(inputSampleR*lowpass); inputSampleR = iirBR;
+		//end filter
+		
+		if (wet < 1.0) {inputSampleL *= wet; inputSampleR *= wet;}
+		if (dry < 1.0) {drySampleL *= dry; drySampleR *= dry;}
+		inputSampleL += drySampleL;
+		inputSampleR += drySampleR;
+		//this is our submix verb dry/wet: 0.5 is BOTH at FULL VOLUME
+		//purpose is that, if you're adding verb, you're not altering other balances
+		
+		
+		
+		*out1 = inputSampleL;
+		*out2 = inputSampleR;
+
+		*in1++;
+		*in2++;
+		*out1++;
+		*out2++;
+    }
+
+    }
+};
+
+// ---------------------------------------------------------------- DeEss
+struct AwDeEss
+{
+    // parameters A, B, C: 0..1, declared below as in the original
+    double s1L;
+    double s2L;
+    double s3L;
+    double s4L;
+    double s5L;
+    double s6L;
+    double s7L;
+    double m1L;
+    double m2L;
+    double m3L;
+    double m4L;
+    double m5L;
+    double m6L;
+    double c1L;
+    double c2L;
+    double c3L;
+    double c4L;
+    double c5L;
+    double ratioAL;
+    double ratioBL;
+    double iirSampleAL;
+    double iirSampleBL;
+    double s1R;
+    double s2R;
+    double s3R;
+    double s4R;
+    double s5R;
+    double s6R;
+    double s7R;
+    double m1R;
+    double m2R;
+    double m3R;
+    double m4R;
+    double m5R;
+    double m6R;
+    double c1R;
+    double c2R;
+    double c3R;
+    double c4R;
+    double c5R;
+    double ratioAR;
+    double ratioBR;
+    double iirSampleAR;
+    double iirSampleBR;
+    bool flip;
+    uint32_t fpdL;
+    uint32_t fpdR;
+    float A;
+    float B;
+    float C;
+    void reset()
+    {
+        A = 0.0;
+        B = 0.5;
+        C = 0.5;
+        s1L = s2L = s3L = s4L = s5L = s6L= s7L = 0.0;
+        m1L = m2L = m3L = m4L = m5L = m6L = 0.0;
+        c1L = c2L = c3L = c4L = c5L = 0.0;
+        ratioAL = ratioBL = 1.0;
+        iirSampleAL = 0.0;
+        iirSampleBL = 0.0;
+        s1R = s2R = s3R = s4R = s5R = s6R = s7R = 0.0;
+        m1R = m2R = m3R = m4R = m5R = m6R = 0.0;
+        c1R = c2R = c3R = c4R = c5R = 0.0;
+        ratioAR = ratioBR = 1.0;
+        iirSampleAR = 0.0;
+        iirSampleBR = 0.0;
+        flip = false;
+        fpdL = 1.0; while (fpdL < 16386) fpdL = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+        fpdR = 1.0; while (fpdR < 16386) fpdR = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+    }
+    void process (float* L, float* R, int sampleFrames, double sr)
+    {
+        (void) sr;
+
+    float* in1 = L;
+    float* in2 = R;
+    float* out1 = L;
+    float* out2 = R;
+
+	double overallscale = 1.0;
+	overallscale /= 44100.0;
+	overallscale *= sr;
+
+	double intensity = pow(A,5)*(8192/overallscale);
+	double maxdess = 1.0 / pow(10.0,((B-1.0)*48.0)/20);
+	double iirAmount = pow(C,2)/overallscale;
+	double offset;
+	double sense;
+	double recovery;
+	double attackspeed;
+    
+    while (--sampleFrames >= 0)
+    {
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
+
+		static int noisesourceL = 0;
+		static int noisesourceR = 850010;
+		int residue;
+		double applyresidue;
+		
+		noisesourceL = noisesourceL % 1700021; noisesourceL++;
+		residue = noisesourceL * noisesourceL;
+		residue = residue % 170003; residue *= residue;
+		residue = residue % 17011; residue *= residue;
+		residue = residue % 1709; residue *= residue;
+		residue = residue % 173; residue *= residue;
+		residue = residue % 17;
+		applyresidue = residue;
+		applyresidue *= 0.00000001;
+		applyresidue *= 0.00000001;
+		inputSampleL += applyresidue;
+		if (inputSampleL<1.2e-38 && -inputSampleL<1.2e-38) {
+			inputSampleL -= applyresidue;
+		}
+		
+		noisesourceR = noisesourceR % 1700021; noisesourceR++;
+		residue = noisesourceR * noisesourceR;
+		residue = residue % 170003; residue *= residue;
+		residue = residue % 17011; residue *= residue;
+		residue = residue % 1709; residue *= residue;
+		residue = residue % 173; residue *= residue;
+		residue = residue % 17;
+		applyresidue = residue;
+		applyresidue *= 0.00000001;
+		applyresidue *= 0.00000001;
+		inputSampleR += applyresidue;
+		if (inputSampleR<1.2e-38 && -inputSampleR<1.2e-38) {
+			inputSampleR -= applyresidue;
+		}
+		//for live air, we always apply the dither noise. Then, if our result is 
+		//effectively digital black, we'll subtract it aDeEss. We want a 'air' hiss
+		
+		s3L = s2L;
+		s2L = s1L;
+		s1L = inputSampleL;
+		m1L = (s1L-s2L)*((s1L-s2L)/1.3);
+		m2L = (s2L-s3L)*((s1L-s2L)/1.3);
+		sense = fabs((m1L-m2L)*((m1L-m2L)/1.3));
+		//this will be 0 for smooth, high for SSS
+		attackspeed = 7.0+(sense*1024);
+		//this does not vary with intensity, but it does react to onset transients
+		
+		sense = 1.0+(intensity*intensity*sense);
+		if (sense > intensity) {sense = intensity;}
+		//this will be 1 for smooth, 'intensity' for SSS
+		recovery = 1.0+(0.01/sense);
+		//this will be 1.1 for smooth, 1.0000000...1 for SSS
+		
+		offset = 1.0-fabs(inputSampleL);
+		
+		if (flip) {
+			iirSampleAL = (iirSampleAL * (1 - (offset * iirAmount))) + (inputSampleL * (offset * iirAmount));
+			if (ratioAL < sense)
+			{ratioAL = ((ratioAL*attackspeed)+sense)/(attackspeed+1.0);}
+			else
+			{ratioAL = 1.0+((ratioAL-1.0)/recovery);}
+			//returny to 1/1 code
+			if (ratioAL > maxdess){ratioAL = maxdess;}
+			inputSampleL = iirSampleAL+((inputSampleL-iirSampleAL)/ratioAL);
+		}
+		else {
+			iirSampleBL = (iirSampleBL * (1 - (offset * iirAmount))) + (inputSampleL * (offset * iirAmount));	
+			if (ratioBL < sense)
+			{ratioBL = ((ratioBL*attackspeed)+sense)/(attackspeed+1.0);}
+			else
+			{ratioBL = 1.0+((ratioBL-1.0)/recovery);}
+			//returny to 1/1 code
+			if (ratioBL > maxdess){ratioBL = maxdess;}
+			inputSampleL = iirSampleBL+((inputSampleL-iirSampleBL)/ratioBL);
+		} //have the ratio chase Sense
+		
+		s3R = s2R;
+		s2R = s1R;
+		s1R = inputSampleR;
+		m1R = (s1R-s2R)*((s1R-s2R)/1.3);
+		m2R = (s2R-s3R)*((s1R-s2R)/1.3);
+		sense = fabs((m1R-m2R)*((m1R-m2R)/1.3));
+		//this will be 0 for smooth, high for SSS
+		attackspeed = 7.0+(sense*1024);
+		//this does not vary with intensity, but it does react to onset transients
+		
+		sense = 1.0+(intensity*intensity*sense);
+		if (sense > intensity) {sense = intensity;}
+		//this will be 1 for smooth, 'intensity' for SSS
+		recovery = 1.0+(0.01/sense);
+		//this will be 1.1 for smooth, 1.0000000...1 for SSS
+		
+		offset = 1.0-fabs(inputSampleR);
+		
+		if (flip) {
+			iirSampleAR = (iirSampleAR * (1 - (offset * iirAmount))) + (inputSampleR * (offset * iirAmount));
+			if (ratioAR < sense)
+			{ratioAR = ((ratioAR*attackspeed)+sense)/(attackspeed+1.0);}
+			else
+			{ratioAR = 1.0+((ratioAR-1.0)/recovery);}
+			//returny to 1/1 code
+			if (ratioAR > maxdess){ratioAR = maxdess;}
+			inputSampleR = iirSampleAR+((inputSampleR-iirSampleAR)/ratioAR);
+		}
+		else {
+			iirSampleBR = (iirSampleBR * (1 - (offset * iirAmount))) + (inputSampleR * (offset * iirAmount));	
+			if (ratioBR < sense)
+			{ratioBR = ((ratioBR*attackspeed)+sense)/(attackspeed+1.0);}
+			else
+			{ratioBR = 1.0+((ratioBR-1.0)/recovery);}
+			//returny to 1/1 code
+			if (ratioBR > maxdess){ratioBR = maxdess;}
+			inputSampleR = iirSampleBR+((inputSampleR-iirSampleBR)/ratioBR);
+		} //have the ratio chase Sense
+		
+		flip = !flip;
+		
+		
+		
+		*out1 = inputSampleL;
+		*out2 = inputSampleR;
+
+		*in1++;
+		*in2++;
+		*out1++;
+		*out2++;
+    }
+
+    }
+};
+
+// ---------------------------------------------------------------- Flutter
+struct AwFlutter
+{
+    // parameters A: 0..1, declared below as in the original
+    double dL[1002];
+    double dR[1002];
+    int gcount;
+    double rateof;
+    double sweep;
+    double nextmax;
+    uint32_t fpdL;
+    uint32_t fpdR;
+    float A;
+    void reset()
+    {
+        A = 0.0;
+        for (int temp = 0; temp < 1001; temp++) {dL[temp] = 0.0;dR[temp] = 0.0;}
+        gcount = 0;
+        sweep = M_PI;
+        rateof = 0.5;
+        nextmax = 0.5;
+        fpdL = 1.0; while (fpdL < 16386) fpdL = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+        fpdR = 1.0; while (fpdR < 16386) fpdR = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+    }
+    void process (float* L, float* R, int sampleFrames, double sr)
+    {
+        (void) sr;
+
+    float* in1 = L;
+    float* in2 = R;
+    float* out1 = L;
+    float* out2 = R;
+
+	double overallscale = 1.0;
+	overallscale /= 44100.0;
+	overallscale *= sr;
+	
+	double depth = pow(A,2)*overallscale*70;
+	double fluttertrim = (0.0024*pow(A,2))/overallscale;
+	
+    while (--sampleFrames >= 0)
+    {
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
+		if (fabs(inputSampleL)<1.18e-23) inputSampleL = fpdL * 1.18e-17;
+		if (fabs(inputSampleR)<1.18e-23) inputSampleR = fpdR * 1.18e-17;
+		
+		if (gcount < 0 || gcount > 999) gcount = 999;
+		dL[gcount] = inputSampleL; dR[gcount] = inputSampleR;
+		int count = gcount;
+		double offset = depth + (depth * pow(rateof,2) * sin(sweep));
+		count += (int)floor(offset);
+		
+		inputSampleL = (dL[count-((count > 999)?1000:0)] * (1-(offset-floor(offset))));
+		inputSampleL += (dL[count+1-((count+1 > 999)?1000:0)] * (offset-floor(offset)));
+		inputSampleR = (dR[count-((count > 999)?1000:0)] * (1-(offset-floor(offset))));
+		inputSampleR += (dR[count+1-((count+1 > 999)?1000:0)] * (offset-floor(offset)));
+		
+		rateof = (rateof * (1.0-fluttertrim)) + (nextmax * fluttertrim);
+		sweep += rateof * fluttertrim;
+		if (sweep >= (M_PI*2.0)) {sweep -= M_PI; nextmax = 0.24 + (fpdL / (double)UINT32_MAX * 0.74);}
+		//apply to input signal only when flutter is present, interpolate samples
+		gcount--;
+		
+		
+		
+		*out1 = inputSampleL;
+		*out2 = inputSampleR;
+
+		in1++;
+		in2++;
+		out1++;
+		out2++;
+    }
+
+    }
+};
+
+// ---------------------------------------------------------------- StereoChorus
+struct AwStereoChorus
+{
+    // parameters A, B: 0..1, declared below as in the original
+    int pL[65536];
+    int pR[65536];
+    double sweepL;
+    double sweepR;
+    int gcount;
+    double airPrevL;
+    double airEvenL;
+    double airOddL;
+    double airFactorL;
+    double airPrevR;
+    double airEvenR;
+    double airOddR;
+    double airFactorR;
+    bool flip;
+    double lastRefL[7];
+    double lastRefR[7];
+    int cycle;
+    uint32_t fpdL;
+    uint32_t fpdR;
+    float A;
+    float B;
+    void reset()
+    {
+        A = 0.0;
+        B = 0.0;
+        for(int count = 0; count < 65535; count++) {pL[count] = 0;pR[count] = 0;}
+        sweepL = 3.141592653589793238 / 2.7;
+        sweepR = 3.141592653589793238;
+        gcount = 0;
+        airPrevL = 0.0;
+        airEvenL = 0.0;
+        airOddL = 0.0;
+        airFactorL = 0.0;
+        airPrevR = 0.0;
+        airEvenR = 0.0;
+        airOddR = 0.0;
+        airFactorR = 0.0;
+        flip = false;
+        for(int count = 0; count < 6; count++) {lastRefL[count] = 0.0;lastRefR[count] = 0.0;}
+        cycle = 0;
+        fpdL = 1.0; while (fpdL < 16386) fpdL = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+        fpdR = 1.0; while (fpdR < 16386) fpdR = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+    }
+    void process (float* L, float* R, int sampleFrames, double sr)
+    {
+        (void) sr;
+
+    float* in1 = L;
+    float* in2 = R;
+    float* out1 = L;
+    float* out2 = R;
+
+	double overallscale = 1.0;
+	overallscale /= 44100.0;
+	overallscale *= sr;
+	
+	int cycleEnd = floor(overallscale);
+	if (cycleEnd < 1) cycleEnd = 1;
+	if (cycleEnd > 4) cycleEnd = 4;
+	//this is going to be 2 for 88.1 or 96k, 3 for silly people, 4 for 176 or 192k
+	if (cycle > cycleEnd-1) cycle = cycleEnd-1; //sanity check
+	
+	double speed = pow(0.32+(A/6),10);
+	double depth = (B/60) / speed;
+	double tupi = 3.141592653589793238 * 2.0;
+	
+    while (--sampleFrames >= 0)
+    {
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
+		if (fabs(inputSampleL)<1.18e-23) inputSampleL = fpdL * 1.18e-17;
+		if (fabs(inputSampleR)<1.18e-23) inputSampleR = fpdR * 1.18e-17;
+		
+		cycle++;
+		if (cycle == cycleEnd) { //hit the end point and we do a chorus sample
+			//assign working variables
+			airFactorL = airPrevL - inputSampleL;
+			if (flip) {airEvenL += airFactorL; airOddL -= airFactorL; airFactorL = airEvenL;}
+			else {airOddL += airFactorL; airEvenL -= airFactorL; airFactorL = airOddL;}
+			airOddL = (airOddL - ((airOddL - airEvenL)/256.0)) / 1.0001;
+			airEvenL = (airEvenL - ((airEvenL - airOddL)/256.0)) / 1.0001;
+			airPrevL = inputSampleL;
+			inputSampleL += airFactorL;
+			//left
+			airFactorR = airPrevR - inputSampleR;
+			if (flip) {airEvenR += airFactorR; airOddR -= airFactorR; airFactorR = airEvenR;}
+			else {airOddR += airFactorR; airEvenR -= airFactorR; airFactorR = airOddR;}
+			airOddR = (airOddR - ((airOddR - airEvenR)/256.0)) / 1.0001;
+			airEvenR = (airEvenR - ((airEvenR - airOddR)/256.0)) / 1.0001;
+			airPrevR = inputSampleR;
+			inputSampleR += airFactorR;
+			//right
+			flip = !flip;
+			//air, compensates for loss of highs in flanger's interpolation
+			
+			int tempL = 0;
+			int tempR = 0;
+			if (gcount < 1 || gcount > 32760) {gcount = 32760;}
+			int count = gcount;
+			pL[count+32760] = pL[count] = (int)(inputSampleL*8388352.0);
+			//double buffer -8388352 to 8388352 is equal to 24 bit linear space
+			double offset = depth + (depth * sin(sweepL));
+			count += (int)floor(offset);
+			tempL += (int)(pL[count] * (1-(offset-floor(offset)))); //less as value moves away from .0
+			tempL += pL[count+1]; //we can assume always using this in one way or another?
+			tempL += (int)(pL[count+2] * (offset-floor(offset))); //greater as value moves away from .0
+			tempL -= (int)(((pL[count]-pL[count+1])-(pL[count+1]-pL[count+2]))/50); //interpolation hacks 'r us
+			//left
+			
+			count = gcount;
+			pR[count+32760] = pR[count] = (int)(inputSampleR*8388352.0);
+			//double buffer -8388352 to 8388352 is equal to 24 bit linear space
+			offset = depth + (depth * sin(sweepR));
+			count += (int)floor(offset);
+			tempR += (int)(pR[count] * (1-(offset-floor(offset)))); //less as value moves away from .0
+			tempR += pR[count+1]; //we can assume always using this in one way or another?
+			tempR += (int)(pR[count+2] * (offset-floor(offset))); //greater as value moves away from .0
+			tempR -= (int)(((pR[count]-pR[count+1])-(pR[count+1]-pR[count+2]))/50); //interpolation hacks 'r us
+			//right
+			
+			sweepL += speed;
+			sweepR += speed;
+			if (sweepL > tupi){sweepL -= tupi;}
+			if (sweepR > tupi){sweepR -= tupi;}
+			gcount--;
+			//still scrolling through the samples, remember
+			
+			inputSampleL = ((double)(tempL/16776704.0));
+			inputSampleR = ((double)(tempR/16776704.0));
+			if (cycleEnd == 4) {
+				lastRefL[0] = lastRefL[4]; //start from previous last
+				lastRefL[2] = (lastRefL[0] + inputSampleL)/2; //half
+				lastRefL[1] = (lastRefL[0] + lastRefL[2])/2; //one quarter
+				lastRefL[3] = (lastRefL[2] + inputSampleL)/2; //three quarters
+				lastRefL[4] = inputSampleL; //full
+				lastRefR[0] = lastRefR[4]; //start from previous last
+				lastRefR[2] = (lastRefR[0] + inputSampleR)/2; //half
+				lastRefR[1] = (lastRefR[0] + lastRefR[2])/2; //one quarter
+				lastRefR[3] = (lastRefR[2] + inputSampleR)/2; //three quarters
+				lastRefR[4] = inputSampleR; //full
+			}
+			if (cycleEnd == 3) {
+				lastRefL[0] = lastRefL[3]; //start from previous last
+				lastRefL[2] = (lastRefL[0]+lastRefL[0]+inputSampleL)/3; //third
+				lastRefL[1] = (lastRefL[0]+inputSampleL+inputSampleL)/3; //two thirds
+				lastRefL[3] = inputSampleL; //full
+				lastRefR[0] = lastRefR[3]; //start from previous last
+				lastRefR[2] = (lastRefR[0]+lastRefR[0]+inputSampleR)/3; //third
+				lastRefR[1] = (lastRefR[0]+inputSampleR+inputSampleR)/3; //two thirds
+				lastRefR[3] = inputSampleR; //full
+			}
+			if (cycleEnd == 2) {
+				lastRefL[0] = lastRefL[2]; //start from previous last
+				lastRefL[1] = (lastRefL[0] + inputSampleL)/2; //half
+				lastRefL[2] = inputSampleL; //full
+				lastRefR[0] = lastRefR[2]; //start from previous last
+				lastRefR[1] = (lastRefR[0] + inputSampleR)/2; //half
+				lastRefR[2] = inputSampleR; //full
+			}
+			if (cycleEnd == 1) {
+				lastRefL[0] = inputSampleL;
+				lastRefR[0] = inputSampleR;
+			}
+			cycle = 0; //reset
+			inputSampleL = lastRefL[cycle];
+			inputSampleR = lastRefR[cycle];
+		} else {
+			inputSampleL = lastRefL[cycle];
+			inputSampleR = lastRefR[cycle];
+			//we are going through our references now
+		}
+		
+		
+		
+		*out1 = inputSampleL;
+		*out2 = inputSampleR;
+
+		in1++;
+		in2++;
+		out1++;
+		out2++;
+    }
+
+    }
+};
+
+// ---------------------------------------------------------------- PurestEcho
+struct AwPurestEcho
+{
+    // parameters A, B, C, D, E: 0..1, declared below as in the original
+    static constexpr int totalsamples = 65535;
+    double dL[totalsamples];
+    double dR[totalsamples];
+    int gcount;
+    uint32_t fpdL;
+    uint32_t fpdR;
+    float A;
+    float B;
+    float C;
+    float D;
+    float E;
+    void reset()
+    {
+        A = 1.0;
+        B = 1.0;
+        C = 0.0;
+        D = 0.0;
+        E = 0.0;
+        for(int count = 0; count < totalsamples-1; count++) {dL[count] = 0;dR[count] = 0;}
+        gcount = 0;
+        fpdL = 1.0; while (fpdL < 16386) fpdL = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+        fpdR = 1.0; while (fpdR < 16386) fpdR = (double) (1 + (std::rand() % 1000000)) * 4000.0;
+    }
+    void process (float* L, float* R, int sampleFrames, double sr)
+    {
+        (void) sr;
+
+    float* in1 = L;
+    float* in2 = R;
+    float* out1 = L;
+    float* out2 = R;
+
+	int loopLimit = (int)(totalsamples * 0.499);
+	//this is a double buffer so we will be splitting it in two
+	
+	double time = pow(A,2) * 0.999;
+	double tap1 = B;
+	double tap2 = C;
+	double tap3 = D;
+	double tap4 = E;
+	
+	double gainTrim = 1.0 / (1.0 + tap1 + tap2 + tap3 + tap4);
+	//this becomes our equal-loudness mechanic. 0.2 to 1.0 gain on all things.
+	double tapsTrim = gainTrim * 0.5;
+	//the taps interpolate and require half that gain: 0.1 to 0.5 on all taps.
+	
+	int position1 = (int)(loopLimit * time * 0.25);
+	int position2 = (int)(loopLimit * time * 0.5);
+	int position3 = (int)(loopLimit * time * 0.75);
+	int position4 = (int)(loopLimit * time);
+	//basic echo information: we're taking four equally spaced echoes and setting their levels as desired.
+	//position4 is what you'd have for 'just set a delay time'
+	
+	double volAfter1 = (loopLimit * time * 0.25) - position1;
+	double volAfter2 = (loopLimit * time * 0.5) - position2;
+	double volAfter3 = (loopLimit * time * 0.75) - position3;
+	double volAfter4 = (loopLimit * time) - position4;
+	//these are 0-1: casting to an (int) truncates fractional numbers towards zero (and is faster than floor() )
+	//so, when we take the integer number (all above zero) and subtract it from the real value, we get 0-1
+	double volBefore1 = (1.0 - volAfter1) * tap1;
+	double volBefore2 = (1.0 - volAfter2) * tap2;
+	double volBefore3 = (1.0 - volAfter3) * tap3;
+	double volBefore4 = (1.0 - volAfter4) * tap4;
+	//and if we are including a bit of the previous/next sample to interpolate, then if the sample position is 1.0001
+	//we'll be leaning most heavily on the 'before' sample which is nearer to us, and the 'after' sample is almost not used.
+	//if the sample position is 1.9999, the 'after' sample is strong and 'before' is almost not used.
+	
+	volAfter1 *= tap1;
+	volAfter2 *= tap2;
+	volAfter3 *= tap3;
+	volAfter4 *= tap4;
+	//and like with volBefore, we also want to scale this 'interpolate' to the loudness of this tap.
+	//We do it here because we can do it only once per audio buffer, not on every sample. This assumes we're
+	//not moving the tap every sample: if so we'd have to do this every sample as well.	
+	
+	int oneBefore1 = position1 - 1;
+	int oneBefore2 = position2 - 1;
+	int oneBefore3 = position3 - 1;
+	int oneBefore4 = position4 - 1;
+	if (oneBefore1 < 0) oneBefore1 = 0;
+	if (oneBefore2 < 0) oneBefore2 = 0;
+	if (oneBefore3 < 0) oneBefore3 = 0;
+	if (oneBefore4 < 0) oneBefore4 = 0;
+	int oneAfter1 = position1 + 1;
+	int oneAfter2 = position2 + 1;
+	int oneAfter3 = position3 + 1;
+	int oneAfter4 = position4 + 1;
+	//this is setting up the way we interpolate samples: we're doing an echo-darkening thing
+	//to make it sound better. Pretty much no acoustic delay in human-breathable air will give
+	//you zero attenuation at 22 kilohertz: forget this at your peril ;)
+	
+	double delaysBufferL;
+	double delaysBufferR;
+	
+
+	double inputSampleL;
+	double inputSampleR;
+	    
+    while (--sampleFrames >= 0)
+    {
+		inputSampleL = *in1;
+		inputSampleR = *in2;
+		if (fabs(inputSampleL)<1.18e-23) inputSampleL = fpdL * 1.18e-17;
+		if (fabs(inputSampleR)<1.18e-23) inputSampleR = fpdR * 1.18e-17;
+
+		if (gcount < 0 || gcount > loopLimit) gcount = loopLimit;
+		dL[gcount+loopLimit] = dL[gcount] = inputSampleL * tapsTrim;
+		dR[gcount+loopLimit] = dR[gcount] = inputSampleR * tapsTrim; //this is how the double buffer works:
+		//we can look for delay taps without ever having to 'wrap around' within our calculation.
+		//As long as the delay tap is less than our loop limit we can always just add it to where we're
+		//at, and get a valid sample back right away, no matter where we are in the buffer.
+		//The 0.5 is taking into account the interpolation, by padding down the whole buffer.
+		
+		delaysBufferL = (dL[gcount+oneBefore4]*volBefore4);
+		delaysBufferL += (dL[gcount+oneAfter4]*volAfter4);
+		delaysBufferL += (dL[gcount+oneBefore3]*volBefore3);
+		delaysBufferL += (dL[gcount+oneAfter3]*volAfter3);
+		delaysBufferL += (dL[gcount+oneBefore2]*volBefore2);
+		delaysBufferL += (dL[gcount+oneAfter2]*volAfter2);
+		delaysBufferL += (dL[gcount+oneBefore1]*volBefore1);
+		delaysBufferL += (dL[gcount+oneAfter1]*volAfter1);
+
+		delaysBufferR = (dR[gcount+oneBefore4]*volBefore4);
+		delaysBufferR += (dR[gcount+oneAfter4]*volAfter4);
+		delaysBufferR += (dR[gcount+oneBefore3]*volBefore3);
+		delaysBufferR += (dR[gcount+oneAfter3]*volAfter3);
+		delaysBufferR += (dR[gcount+oneBefore2]*volBefore2);
+		delaysBufferR += (dR[gcount+oneAfter2]*volAfter2);
+		delaysBufferR += (dR[gcount+oneBefore1]*volBefore1);
+		delaysBufferR += (dR[gcount+oneAfter1]*volAfter1);
+		//These are the interpolated samples. We're adding them first, because we know they're smaller
+		//and while the value of delaysBuffer is small we'll add similarly small values to it. Note the order.
+		
+		delaysBufferL += (dL[gcount+position4]*tap4);
+		delaysBufferL += (dL[gcount+position3]*tap3);
+		delaysBufferL += (dL[gcount+position2]*tap2);
+		delaysBufferL += (dL[gcount+position1]*tap1);
+
+		delaysBufferR += (dR[gcount+position4]*tap4);
+		delaysBufferR += (dR[gcount+position3]*tap3);
+		delaysBufferR += (dR[gcount+position2]*tap2);
+		delaysBufferR += (dR[gcount+position1]*tap1);
+		//These are the primary samples for the echo, and we're adding them last. As before we're starting with the
+		//most delayed echoes, and ending with what we think might be the loudest echo. We're building this delaybuffer
+		//from the faintest noises to the loudest, to avoid adding a bunch of teeny values at the end.
+		//You can of course put the last echo as loudest, but with diminishing echo volumes this is optimal.
+		//This technique is also present in other plugins such as Iron Oxide.
+		
+		inputSampleL = (inputSampleL * gainTrim) + delaysBufferL;
+		inputSampleR = (inputSampleR * gainTrim) + delaysBufferR;
+		//this could be just inputSample += d[gcount+position1];
+		//for literally a single, full volume echo combined with dry.
+		//What I'm doing is making the echoes more interesting.
+		
+		gcount--;
+		
+		
+
+		*out1 = inputSampleL;
+		*out2 = inputSampleR;
+
+		*in1++;
+		*in2++;
+		*out1++;
+		*out2++;
+    }
+
+    }
+};
+
 } // namespace detec::awfx

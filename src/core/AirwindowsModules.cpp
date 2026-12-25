@@ -15,6 +15,9 @@ using namespace awfx;
 AW1 (AwConsole7Channel) AW1 (AwConsole7Buss) AW3 (AwChannel9) AW4 (AwBussColors4)
 AW2 (AwTube2) AW2 (AwMackity) AW4 (AwDistortion) AW6 (AwCabs)
 AW3 (AwChorusEnsemble) AW5 (AwVibrato) AW4 (AwMelt) AW7 (AwMatrixVerb) AW6 (AwTapeDelay2) AW6 (AwAir)
+#define AW0(T) template <> void AwModule<T>::apply() {}
+AW1 (AwRighteous4) AW6 (AwDesk4) AW3 (AwCoils2) AW0 (AwInterstage) AW2 (AwHuge) AW0 (AwGringer)
+AW5 (AwChamber) AW4 (AwVerbity) AW3 (AwDeEss) AW1 (AwFlutter) AW2 (AwStereoChorus) AW5 (AwPurestEcho)
 template <> void AwModule<AwCapacitor2>::apply() { engine->A = v ("a"); engine->B = v ("b"); engine->C = v ("c"); engine->D = v ("d"); }
 template <> void AwModule<AwPressure4>::apply()  { engine->A = v ("a"); engine->B = v ("b"); engine->C = v ("c"); engine->D = v ("d"); }
 template <> void AwModule<AwPoint>::apply()      { engine->A = v ("a"); engine->B = v ("b"); engine->C = v ("c"); }
@@ -341,5 +344,173 @@ std::unique_ptr<Module> makeAir()
             { "SPARKLE",   { { "a", .8f }, { "b", .75f }, { "c", .6f } } },
             { "TAME TOP",  { { "a", .35f }, { "b", .35f }, { "c", .3f } } },
             { "DE-HARSH",  { { "c", .2f }, { "d", .5f } } } });
+}
+
+// ============================================================ ROUND 3 (v0.13)
+std::unique_ptr<Module> makeRighteous()
+{
+    return std::make_unique<AwModule<AwRighteous4>> ("Righteous",
+        "AIRWINDOWS RIGHTEOUS4 - MIX-BUS SATURATION THAT ALSO LEVELS YOUR MIX TOWARDS A TARGET LOUDNESS",
+        std::vector<AwParam> {
+            { "a", "Target", 0.f, "TARGET - HOW LOUD IT PUSHES THE MIX, -28 TO -4 DB. HIGHER = LOUDER AND DENSER" } },
+        std::vector<Preset> {
+            { "GENTLE",  { { "a", .2f } } },
+            { "MEDIUM",  { { "a", .5f } } },
+            { "HOT",     { { "a", .8f } } },
+            { "SLAMMED", { { "a", 1.f } } } });
+}
+
+std::unique_ptr<Module> makeDesk()
+{
+    return std::make_unique<AwModule<AwDesk4>> ("Desk",
+        "AIRWINDOWS DESK4 - AN OLD MIXING DESK DRIVEN HARD: THICK MIDS, TIRED HIGHS, SAGGING POWER",
+        std::vector<AwParam> {
+            { "a", "Overdrive", 0.27f, "OVERDRIVE - HOW HARD THE DESK IS PUSHED" },
+            { "b", "Hi Choke", 0.18f, "HI CHOKE - HOW MUCH THE HIGHS GET SQUEEZED WHEN IT IS LOUD" },
+            { "c", "Power Sag", 0.26f, "POWER SAG - THE SUPPLY SAGS ON LOUD PARTS: SOFTER, BREATHING" },
+            { "d", "Frequency", 0.54f, "FREQUENCY - WHERE THE CHOKE STARTS" },
+            { "e", "Output", 0.84f, "OUTPUT - LEVEL AFTER" },
+            { "f", "Dry/Wet", 1.f, "DRY/WET - BLEND WITH THE CLEAN SIGNAL" } },
+        std::vector<Preset> {
+            { "WARM DESK",  { { "a", .27f } } },
+            { "PUSHED", { { "a", .5f }, { "c", .4f }, { "trim", -1.5f } } },
+            { "CHOKED", { { "a", .6f }, { "b", .6f }, { "trim", -8.0f } } },
+            { "TIRED TAPE", { { "a", .4f }, { "b", .4f }, { "c", .6f }, { "d", .35f }, { "trim", -1.5f } } } });
+}
+
+std::unique_ptr<Module> makeCoils()
+{
+    return std::make_unique<AwModule<AwCoils2>> ("Coils",
+        "AIRWINDOWS COILS2 - A TRANSFORMER: IRON THAT THICKENS THE LOWS AND ROUNDS THE EDGES",
+        std::vector<AwParam> {
+            { "a", "Saturate", 0.f, "SATURATE - HOW HARD THE IRON SATURATES" },
+            { "b", "Cheapness", 0.f, "CHEAPNESS - A SMALLER, CHEAPER TRANSFORMER: LESS BASS, MORE MID GRIT" },
+            { "c", "Dry/Wet", 1.f, "DRY/WET - BLEND WITH THE CLEAN SIGNAL" } },
+        std::vector<Preset> {
+            { "IRON",       { { "a", .4f } } },
+            { "THICK",      { { "a", .7f } } },
+            { "CHEAP BOX",  { { "a", .5f }, { "b", .6f } } },
+            { "TINY",       { { "a", .3f }, { "b", 1.f } } } });
+}
+
+std::unique_ptr<Module> makeInterstage()
+{
+    return std::make_unique<AwModule<AwInterstage>> ("Interstage",
+        "AIRWINDOWS INTERSTAGE - THE SOUND OF SIGNAL PASSING BETWEEN ANALOG STAGES. NO KNOBS: JUST PUT IT ON",
+        std::vector<AwParam> {},
+        std::vector<Preset> { { "ON", {} } });
+}
+
+std::unique_ptr<Module> makeHuge()
+{
+    return std::make_unique<AwModule<AwHuge>> ("Huge",
+        "AIRWINDOWS HUGE - BIG, LOUD SATURATION THAT STACKS HARMONICS. NASTY ADDS THE UGLY ONES",
+        std::vector<AwParam> {
+            { "a", "Huge", 0.2f, "HUGE - HOW MUCH. FROM FATTER TO ENORMOUS" },
+            { "b", "Nasty", 0.2f, "NASTY - ADDS ODD, AGGRESSIVE HARMONICS" } },
+        std::vector<Preset> {
+            { "FAT", { { "a", .3f }, { "b", 0.f }, { "trim", -6.5f } } },
+            { "BIG", { { "a", .6f }, { "b", .2f }, { "trim", -11.0f } } },
+            { "NASTY", { { "a", .5f }, { "b", .8f }, { "trim", -10.5f } } },
+            { "ENORMOUS", { { "a", 1.f }, { "b", .4f }, { "trim", -12.0f } } } });
+}
+
+std::unique_ptr<Module> makeGringer()
+{
+    return std::make_unique<AwModule<AwGringer>> ("Gringer",
+        "AIRWINDOWS GRINGER - FULL-WAVE RECTIFIER: ADDS AN OCTAVE-UP FUZZ. NO KNOBS, USE TRIM AND A DRY BLEND ELSEWHERE",
+        std::vector<AwParam> {},
+        std::vector<Preset> { { "OCTAVE FUZZ", {} } });
+}
+
+std::unique_ptr<Module> makeChamber()
+{
+    return std::make_unique<AwModule<AwChamber>> ("Chamber",
+        "AIRWINDOWS CHAMBER - A REVERB CHAMBER: A REAL ROOM WITH HARD WALLS, DENSE AND NATURAL",
+        std::vector<AwParam> {
+            { "b", "Longness", 0.35f, "LONGNESS - HOW LONG IT RINGS" },
+            { "a", "Bigness", 0.35f, "BIGNESS - HOW BIG THE ROOM IS" },
+            { "c", "Liteness", 0.35f, "LITENESS - HOW EARLY AND LIGHT THE FIRST REFLECTIONS ARE" },
+            { "d", "Darkness", 0.35f, "DARKNESS - HOW MUCH THE WALLS SOAK UP THE HIGHS" },
+            { "e", "Wetness", 0.35f, "WETNESS - HOW MUCH REVERB" } },
+        std::vector<Preset> {
+            { "STUDIO ROOM", { { "a", .3f }, { "b", .3f }, { "e", .25f } } },
+            { "STONE ROOM", { { "a", .5f }, { "b", .55f }, { "d", .2f }, { "e", .3f }, { "trim", -3.5f } } },
+            { "DARK CHAMBER", { { "a", .6f }, { "b", .6f }, { "d", .7f }, { "e", .35f }, { "trim", -4.0f } } },
+            { "BIG HALL", { { "a", .9f }, { "b", .8f }, { "e", .4f }, { "trim", -4.0f } } } });
+}
+
+std::unique_ptr<Module> makeVerbity()
+{
+    return std::make_unique<AwModule<AwVerbity>> ("Verbity",
+        "AIRWINDOWS VERBITY - A SMOOTH, MUSICAL ALL-ROUND REVERB. GOOD FIRST CHOICE",
+        std::vector<AwParam> {
+            { "a", "Bigness", 0.25f, "BIGNESS - SIZE OF THE SPACE" },
+            { "b", "Longness", 0.f, "LONGNESS - HOW LONG IT RINGS" },
+            { "c", "Darkness", 0.25f, "DARKNESS - HOW DARK THE TAIL IS" },
+            { "d", "Wetness", 0.25f, "WETNESS - HOW MUCH REVERB" } },
+        std::vector<Preset> {
+            { "SMALL", { { "a", .2f }, { "b", .1f }, { "d", .2f }, { "trim", -1.0f } } },
+            { "MEDIUM", { { "a", .5f }, { "b", .4f }, { "d", .3f }, { "trim", -2.0f } } },
+            { "LARGE", { { "a", .8f }, { "b", .7f }, { "d", .35f }, { "trim", -3.0f } } },
+            { "DARK", { { "a", .6f }, { "b", .6f }, { "c", .7f }, { "d", .35f }, { "trim", -2.5f } } } });
+}
+
+std::unique_ptr<Module> makeDeEss()
+{
+    return std::make_unique<AwModule<AwDeEss>> ("DeEss",
+        "AIRWINDOWS DEESS - TAKES THE SHARP S AND T SOUNDS OUT OF A VOICE WITHOUT DULLING IT",
+        std::vector<AwParam> {
+            { "a", "Intense", 0.f, "INTENSE - HOW STRONGLY IT GRABS THE ESSES. START AROUND THE MIDDLE" },
+            { "b", "Max DS", 0.5f, "MAX DS - THE MOST IT MAY TURN AN S DOWN, -48 TO 0 DB" },
+            { "c", "Freq", 0.5f, "FREQ - WHERE THE ESSES ARE. LOWER FOR DEEP VOICES" } },
+        std::vector<Preset> {
+            { "LIGHT",     { { "a", .3f } } },
+            { "VOCAL",     { { "a", .5f } } },
+            { "STRONG",    { { "a", .8f }, { "b", .3f } } },
+            { "DEEP VOICE",{ { "a", .5f }, { "c", .3f } } } });
+}
+
+std::unique_ptr<Module> makeFlutter()
+{
+    return std::make_unique<AwModule<AwFlutter>> ("Flutter",
+        "AIRWINDOWS FLUTTER - THE FAST WOBBLE OF A TAPE MACHINE. ONE KNOB",
+        std::vector<AwParam> {
+            { "a", "Flutter", 0.f, "FLUTTER - HOW MUCH THE PITCH WOBBLES. A LITTLE = OLD TAPE, A LOT = BROKEN" } },
+        std::vector<Preset> {
+            { "OLD TAPE", { { "a", .3f } } },
+            { "WORN",     { { "a", .6f } } },
+            { "BROKEN",   { { "a", 1.f } } } });
+}
+
+std::unique_ptr<Module> makeStereoChorus()
+{
+    return std::make_unique<AwModule<AwStereoChorus>> ("Chorus",
+        "AIRWINDOWS STEREOCHORUS - A CLEAN, WIDE STEREO CHORUS",
+        std::vector<AwParam> {
+            { "b", "Depth", 0.f, "DEPTH - HOW STRONG THE CHORUS IS. START HERE" },
+            { "a", "Speed", 0.f, "SPEED - HOW FAST IT MOVES" } },
+        std::vector<Preset> {
+            { "SOFT",   { { "a", .2f }, { "b", .3f } } },
+            { "LUSH",   { { "a", .35f }, { "b", .6f } } },
+            { "FAST",   { { "a", .8f }, { "b", .3f } } },
+            { "DEEP",   { { "a", .15f }, { "b", 1.f } } } });
+}
+
+std::unique_ptr<Module> makePurestEcho()
+{
+    return std::make_unique<AwModule<AwPurestEcho>> ("Taps",
+        "AIRWINDOWS PURESTECHO - FOUR CLEAN ECHO TAPS WITHOUT FEEDBACK. TAPS 1-4 SET HOW LOUD EACH ONE IS",
+        std::vector<AwParam> {
+            { "a", "Time", 1.f, "TIME - LENGTH OF THE WHOLE ECHO PATTERN. TAPS SIT AT 1/4, 2/4, 3/4 AND 4/4 OF IT" },
+            { "b", "Tap 1", 1.f, "TAP 1 - LEVEL OF THE FIRST ECHO" },
+            { "c", "Tap 2", 0.f, "TAP 2 - LEVEL OF THE SECOND ECHO" },
+            { "d", "Tap 3", 0.f, "TAP 3 - LEVEL OF THE THIRD ECHO" },
+            { "e", "Tap 4", 0.f, "TAP 4 - LEVEL OF THE FOURTH ECHO" } },
+        std::vector<Preset> {
+            { "SLAP", { { "a", .2f }, { "b", .5f }, { "trim", 3.5f } } },
+            { "FADING 4", { { "a", .7f }, { "b", .5f }, { "c", .35f }, { "d", .22f }, { "e", .12f }, { "trim", 5.5f } } },
+            { "OFFBEAT", { { "a", .6f }, { "b", 0.f }, { "c", .5f }, { "e", .3f }, { "trim", 3.5f } } },
+            { "LONG LAST", { { "a", 1.f }, { "b", 0.f }, { "e", .5f }, { "trim", 2.5f } } } });
 }
 } // namespace detec

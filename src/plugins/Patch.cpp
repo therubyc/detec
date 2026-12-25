@@ -72,6 +72,7 @@ void PatchProcessor::prepareToPlay (double s, int block)
     nodeIn.setSize (ch, block); inCopy.setSize (ch, block); wet.setSize (ch, block);
     for (auto* v : { &inGain, &outGain, &mix }) v->reset (s, 0.02);
     for (int k = 0; k < numNodes; ++k) { lvlL[(size_t) k].reset (s, 0.02); lvlR[(size_t) k].reset (s, 0.02); }
+    for (auto& d : dryDelay) d.setSize ((int) (s * 0.5));
     mods->prepare (s);
 }
 
@@ -154,6 +155,15 @@ void PatchProcessor::processBlock (AudioBuffer<float>& b, MidiBuffer&)
             else out.setSample (0, i, out.getSample (0, i) * g);
         }
     }
+
+    // latency: the slowest active node decides; the dry signal is delayed to match
+    int lat = 0;
+    for (int k = 0; k < numNodes; ++k)
+        if (auto* m = nodeModule (k)) if (state.getRawParameterValue ("n" + String (k + 1) + "_on")->load() > 0.5f) lat = jmax (lat, m->latency());
+    lat = jmin (lat, dryDelay[0].mask - 1);
+    if (lat != latency) { latency = lat; setLatencySamples (lat); }
+    for (int c = 0; c < chans && c < 2; ++c)
+        for (int i = 0; i < n; ++i) { dryDelay[(size_t) c].push (inCopy.getSample (c, i)); inCopy.setSample (c, i, dryDelay[(size_t) c].at (latency)); }
 
     const uint32_t om = outMask.load();
     wet.clear();
@@ -258,6 +268,17 @@ const std::vector<PatchProcessor::PatchPreset>& PatchProcessor::patchPresets()
           { { { "filter", "SINGING STEPS" }, { "echo", "DOTTED LEAD" }, { "filter2", "ROBOT CHOIR" }, { "pan", "8TH BOUNCE" }, {}, {}, {}, {} } },
           { IN, N (1), IN, N (2) | N (3), 0, 0, 0, 0 }, N (4),
           { { 0, "n1_filter_reso", .15f }, { 3, "n3_filter2_cuta", .4f } }, std4 },
+        { "CRYSTAL NETWORK", "PRISM CRYSTALS INTO A PLATE THAT FEEDS BACK INTO THE PRISM, PLUS A WIDE DRY COPY",
+          { { { "prism", "OCTAVE GLASS" }, { "plate", "DARK LONG" }, { "shift", "CLASSIC WIDE" }, {}, {}, {}, {}, {} } },
+          { IN | N (2), N (1), IN, 0, 0, 0, 0, 0 }, N (2) | N (3),
+          { { 0, "n1_prism_mix", .3f } }, M { { { 0, 2, 0 }, { 1, 4, 0 }, { 2, 6, 0 }, { 3, 5, 0 } } } },
+        { "VOX MACHINE", "THE VOICE AN OCTAVE DOWN AND A FIFTH UP AT ONCE, BOTH INTO ONE PLATE, DRY VOICE ON TOP",
+          { { { "alter", "OCTAVE DOWN" }, { "alter", "CHIPMUNK" }, { "plate", "VOCAL PLATE" }, {}, {}, {}, {}, {} } },
+          { IN, IN, N (1) | N (2), 0, 0, 0, 0, 0 }, IN | N (3), {}, std4 },
+        { "PHASE GARDEN", "TWO PHASERS ON TWO PATHS: ONE INTO A DUB ECHO THAT FEEDS BACK, ONE INTO A BIG REVERB",
+          { { { "phaser", "SLOW SWOOSH" }, { "phaser", "STEP PHASE" }, { "tapedelay", "DUB" }, { "verbity", "LARGE" }, {}, {}, {}, {} } },
+          { IN | N (3), IN, N (1), N (2), 0, 0, 0, 0 }, N (3) | N (4),
+          { { 0, "n3_tapedelay_c", .4f } }, std4 },
     };
     return p;
 }

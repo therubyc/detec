@@ -138,6 +138,14 @@ int main()
       for (int i = 0; i < (int) detec::RackProcessor::rackPresets().size(); ++i)
           if (String (detec::RackProcessor::rackPresets()[(size_t) i].name) == "SHIMMER WASH") r.applyRackPreset (i);
       run (r, "rack_fx"); }
+    { detec::RackProcessor r;   // new own effects
+      for (int i = 0; i < (int) detec::RackProcessor::rackPresets().size(); ++i)
+          if (String (detec::RackProcessor::rackPresets()[(size_t) i].name) == "VOCAL CHAIN") r.applyRackPreset (i);
+      run (r, "rack_vocal"); }
+    { detec::RackProcessor r;
+      for (int i = 0; i < (int) detec::RackProcessor::rackPresets().size(); ++i)
+          if (String (detec::RackProcessor::rackPresets()[(size_t) i].name) == "HARMONY CLOUD") r.applyRackPreset (i);
+      run (r, "rack_new"); }
     for (int i = 0; i < (int) detec::PatchProcessor::patchPresets().size(); ++i)
     {
         detec::PatchProcessor pp; pp.applyPatchPreset (i);

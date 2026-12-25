@@ -76,6 +76,7 @@ public:
         std::array<bool, numSlots> parallel {};
         std::vector<ModRoute> routes {};
         ModSetup mods { { { 0, 4, 0 }, { 1, 4, 0 }, { 2, 6, 0 }, { 3, 5, 0 } } };
+        float outDb = 0.f;   // rack OUT for this preset (level match)
     };
     static const std::vector<RackPreset>& rackPresets();
     void applyRackPreset (int index);

@@ -35,6 +35,27 @@ Danach in Ableton: Einstellungen → Plug-ins → "VST3 Custom Folder" auf
   Feedback bis 115 %, Saturation, Wobble, Diffuse (Richtung Hall), Groove (Shuffle), Feel (rush/drag), Low/High Cut im Loop,
   Duck, Freeze, Mix. 28 Presets. Höhere Frontplatte mit Tap-Display.
 
+## Eigene Effekte (v0.13)
+- **Prism** (Kristall-Echo): schneidet den Klang in Stücke und schickt sie zurück.
+  PITCH = Verschiebung in Halbtönen, SPLICE = Stücklänge (kurz = Glitzern, lang = Phrasen), DELAY frei oder im Takt,
+  RECYCLE = Rückführung (sie klettern Runde für Runde weiter), REVERSE = rückwärts, FINE = Verstimmung in Cent,
+  SPREAD = links/rechts verschieden, TONE = dunkler, MIX.
+- **Phase** (Phaser): DEPTH = wie weit, SOURCE = LFO / ENV (folgt deiner Lautstärke) / STEPS, RATE im Takt oder FREE + HZ,
+  STAGES 4–16 (mehr = tiefer, mehr Jet), CENTER, FEEDBACK (singt; negativ = hohle Kerben), COLOR Vintage = warm sättigend,
+  SPREAD = Stereo-Versatz, MIX (0.5 = klassisch).
+- **Shift** (Verbreiterer): DETUNE = wie weit verstimmt (bis 30 Cent), STYLE I still / II atmend / III tief,
+  DELAY = wie spät die Kopien kommen, FOCUS = Bass bleibt mittig, MIX.
+- **Plate** (Plattenhall): DECAY = Länge, PREDELAY = Lücke vor dem Hall, DAMPING = Höhen sterben schneller,
+  TONE = Helligkeit rein, LOW CUT = Matsch raus, MOTION = Bewegung, weniger metallisch, MIX.
+- **Crush** (Quetsch-Kompressor): CRUSH = wie hart, DARKNESS = Höhen zähmen, RELEASE schnell = pumpt,
+  CHARACTER Grind / Punch (lässt die Schläge zuerst durch), MIX für Parallel-Kompression, OUTPUT.
+- **Alter** (Tonhöhe + Formant): PITCH = Note in Halbtönen, FORMANT = Stimmcharakter (runter = größer, hoch = kleiner),
+  MODE Transpose / Robot (fester Ton), DRIVE, MIX (halb = Harmonie mit sich selbst), OUTPUT.
+  Für einzelne Stimmen oder Linien gedacht (erkennt die Tonhöhe). Hat ca. 70 ms Latenz, die Ableton automatisch ausgleicht.
+
+Die Modulauswahl ist jetzt nach Kategorien sortiert: Drive & Dirt, Filter & EQ, Dynamics, Modulation, Delay & Echo,
+Reverb, Pitch, Console & Color.
+
 ## Airwindows-Module (MIT, Chris Johnson)
 Original-Algorithmen, automatisch portiert (`tools/port_airwindows.py`). Alle Regler 0..1 wie im Original; dazu
 TRIM (Detec-Zusatz, ±12 dB nach dem Effekt), damit Presets gleich laut sind und A/B fair bleibt. Jeder Regler hat
@@ -90,6 +111,20 @@ einen Hilfetext im Display (Maus drüber).
 - **TapeDelay**: Band-Echo, Zeit frei (nicht synchron). REGEN = Wiederholungen, FREQ + RESO = Farbe und Singen der Echos, FLUTTER.
 - **Air**: Höhen-EQ bei 22k/15k/11k, Mitte = neutral. Q = Bandbreite.
 
+### Runde 3 (v0.13)
+- **Righteous**: Mixbus-Sättigung, verdichtet auf eine Ziellautheit (TARGET).
+- **Desk**: altes Pult hart gefahren. OVERDRIVE, HI CHOKE (Höhen werden bei Lautem gedrückt), POWER SAG, FREQUENCY, OUTPUT, DRY/WET.
+- **Coils**: Übertrager. SATURATE, CHEAPNESS (kleiner Trafo: weniger Bass, mehr Mitten), DRY/WET.
+- **Interstage**: Klang zwischen zwei analogen Stufen, ohne Regler.
+- **Huge**: große Sättigung, NASTY bringt hässliche Obertöne.
+- **Gringer**: Gleichrichter-Fuzz eine Oktave höher, ohne Regler.
+- **Chamber**: Hallraum mit harten Wänden. LONGNESS, BIGNESS, LITENESS (frühe Reflexionen), DARKNESS, WETNESS.
+- **Verbity**: weicher Allround-Hall. BIGNESS, LONGNESS, DARKNESS, WETNESS.
+- **DeEss**: nimmt S- und T-Laute raus. INTENSE (in der Mitte anfangen), MAX DS, FREQ (tiefer für tiefe Stimmen).
+- **Flutter**: schnelles Bandleiern, ein Knopf.
+- **Chorus**: sauberer Stereo-Chorus. DEPTH, SPEED.
+- **Taps**: vier saubere Echos ohne Feedback, TIME + Lautstärke je Tap.
+
 Wählbare Modi (Konsole, Farbe, Box, Mode) sind Tasten statt Knöpfe. Lange Erklärungen laufen im Display durch.
 
 ## Automation in Ableton (ab v0.12)
@@ -122,7 +157,9 @@ So einfach wie möglich, ohne Kabelsalat:
 
 ## Presets
 Drive 14, Gate 16, Echo 28, Pan 12, Filter 22, Dual 16, dazu 3–6 Presets pro Airwindows-Modul (19 Module),
-23 Rack-Presets (ab Nr. 17 mit Airwindows und teils Mod-Kabeln) und 9 Patch-Presets. `tests/Render.cpp` + `tests/make_sources.py` rendern jedes Preset als Hörbeispiel.
+65 Rack-Presets (ab Nr. 31 nach Thema: Vocals, Drums, Bass, Synth/Keys, Gitarre, Ambient, Mixbus; teils mit Mod-Kabeln;
+leise Presets heben RACK OUT selbst an) und 12 Patch-Presets. Detec Patch gleicht jetzt die Latenz von Alter aus
+(das trockene Signal wartet; Wege mit und ohne Alter, die sich mischen, laufen aber weiterhin versetzt). `tests/Render.cpp` + `tests/make_sources.py` rendern jedes Preset als Hörbeispiel.
 
 ## Rack
 - Pro Slot SER/PAR: PAR läuft parallel zum Slot darüber (gleicher Eingang, Ausgänge gemittelt, Laufzeiten ausgeglichen).

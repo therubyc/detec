@@ -43,6 +43,16 @@ private:
 };
 
 // One rack slot: ears, header with module picker, bypass and move buttons, then the module panel.
+// module chooser grouped by category (DRIVE & DIRT, FILTER & EQ ...). Item id = type index + 1 (0 = empty)
+class TypePicker : public juce::ComboBox
+{
+public:
+    TypePicker (juce::AudioProcessorValueTreeState&, const juce::String& paramId);
+    std::function<void()> onPicked;
+private:
+    std::unique_ptr<juce::ParameterAttachment> att;
+};
+
 class SlotView : public juce::Component, public juce::DragAndDropTarget, private juce::Timer
 {
 public:
@@ -68,8 +78,7 @@ private:
     juce::AudioProcessorValueTreeState& inner;
     int index;
     std::vector<std::unique_ptr<Module>>& modules;
-    juce::ComboBox picker;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> pickerAtt;
+    std::unique_ptr<TypePicker> picker;
     std::unique_ptr<LitKey> power;
     std::unique_ptr<ChoiceChips> route;
     juce::TextButton up { "UP" }, down { "DN" };

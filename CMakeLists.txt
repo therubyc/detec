@@ -25,6 +25,7 @@ set(DETEC_SOURCES
     src/core/AirwindowsModules.cpp
     src/core/ModEngine.cpp
     src/core/SlotParams.cpp
+    src/core/DetecFx.cpp
     src/ui/Look.cpp
     src/ui/Views.cpp
     src/ui/DriveParts.cpp

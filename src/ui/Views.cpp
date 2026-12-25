@@ -14,6 +14,10 @@ Panel panelFor (const String& t)
     if (t == "Capacitor" || t == "Pressure" || t == "Point" || t == "Galactic" || t == "ToTape") return Panel::Petrol;
     if (t == "Console Ch" || t == "Console Buss" || t == "Channel9" || t == "Buss Colors") return Panel::Grey;   // consoles: desk cream
     if (t == "Ensemble" || t == "Vibrato" || t == "Melt" || t == "MatrixVerb" || t == "TapeDelay" || t == "Air") return Panel::Navy;   // fx
+    if (t == "Prism" || t == "Phase" || t == "Shift" || t == "Plate" || t == "Chamber" || t == "Verbity"
+        || t == "Flutter" || t == "Chorus" || t == "Taps") return Panel::Navy;
+    if (t == "Righteous" || t == "Desk" || t == "Coils" || t == "Interstage") return Panel::Grey;
+    if (t == "Alter" || t == "DeEss") return Panel::Petrol;
     return Panel::Black;
 }
 
@@ -202,6 +206,28 @@ void ModuleView::resized()
     }
 }
 
+// =================================================================== TypePicker
+TypePicker::TypePicker (AudioProcessorValueTreeState& st, const String& pid)
+{
+    auto* root = getRootMenu();
+    root->addItem (1, "EMPTY");
+    for (auto& cat : moduleCategories())
+    {
+        PopupMenu sub;
+        for (size_t t = 0; t < moduleTypes().size(); ++t)
+            if (moduleCategory (moduleTypes()[t].id) == cat) sub.addItem ((int) t + 2, moduleTypes()[t].name.toUpperCase());
+        if (sub.getNumItems() > 0) root->addSubMenu (cat, sub);
+    }
+    setTextWhenNothingSelected ("EMPTY");
+    att = std::make_unique<ParameterAttachment> (*st.getParameter (pid),
+        [this] (float v) { setSelectedId ((int) std::round (v) + 1, dontSendNotification); });
+    onChange = [this] {
+        if (getSelectedId() > 0) att->setValueAsCompleteGesture ((float) (getSelectedId() - 1));
+        if (onPicked) onPicked();
+    };
+    att->sendInitialUpdate();
+}
+
 // =================================================================== SlotView
 SlotView::SlotView (AudioProcessorValueTreeState& st, AudioProcessorValueTreeState& in, int idx, std::vector<std::unique_ptr<Module>>& mods,
                     std::function<void (int, int)> onSwap, std::function<float (const String&)> mo)
@@ -209,10 +235,8 @@ SlotView::SlotView (AudioProcessorValueTreeState& st, AudioProcessorValueTreeSta
       typeWatch (*st.getParameter ("s" + String (idx + 1) + "_type"), [this] (float v) { rebuild ((int) v); })
 {
     const auto pre = "s" + String (idx + 1) + "_";
-    picker.addItem ("EMPTY", 1);
-    for (auto& t : moduleTypes()) picker.addItem (t.name.toUpperCase(), picker.getNumItems() + 1);
-    addAndMakeVisible (picker);
-    pickerAtt = std::make_unique<AudioProcessorValueTreeState::ComboBoxAttachment> (st, pre + "type", picker);
+    picker = std::make_unique<TypePicker> (st, pre + "type");
+    addAndMakeVisible (*picker);
     power = std::make_unique<LitKey> (st, pre + "on", "ON", Panel::Black, nullptr, String());
     addAndMakeVisible (*power);
     route = std::make_unique<ChoiceChips> (st, pre + "route", nullptr, String());
@@ -304,7 +328,7 @@ void SlotView::resized()
     auto r = getLocalBounds().reduced (36, 0);
     auto side = r.removeFromLeft (96).reduced (10, 0);
     side.removeFromTop (34);
-    picker.setBounds (side.removeFromTop (24));
+    picker->setBounds (side.removeFromTop (24));
     side.removeFromTop (12);
     power->setBounds (side.removeFromTop (76));
     side.removeFromTop (8);

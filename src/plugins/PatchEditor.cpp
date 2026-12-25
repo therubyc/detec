@@ -20,16 +20,15 @@ public:
     NodeTile (PatchProcessor& p, int k, std::function<void (int)> sel, Tip tip) : proc (p), index (k), select (std::move (sel))
     {
         const auto pre = "n" + String (k + 1) + "_";
-        type.addItemList (dynamic_cast<AudioParameterChoice*> (p.state.getParameter (pre + "type"))->choices, 1);
-        type.setTooltip ("Which effect sits in this node");
-        typeAtt = std::make_unique<AudioProcessorValueTreeState::ComboBoxAttachment> (p.state, pre + "type", type);
-        type.onChange = [this] { select (index); };
+        type = std::make_unique<TypePicker> (p.state, pre + "type");
+        type->setTooltip ("Which effect sits in this node");
+        type->onPicked = [this] { select (index); };
         on = std::make_unique<VfdChip> (p.state, pre + "on", "ON", tip, "ON - OFF = THE NODE PASSES AUDIO THROUGH UNTOUCHED");
         level = std::make_unique<Knob> (p.state, pre + "level", "LEVEL", KnobStyle::Black, Panel::Black, tip,
                                         "LEVEL - HOW LOUD THIS NODE SENDS ITS SOUND ON. GREAT FOR TAMING FEEDBACK");
         pan = std::make_unique<Knob> (p.state, pre + "pan", "PAN", KnobStyle::Black, Panel::Black, tip,
                                       "PAN - PUTS THIS NODE LEFT OR RIGHT IN THE STEREO PICTURE");
-        for (auto* c : std::initializer_list<Component*> { &type, on.get(), level.get(), pan.get() }) addAndMakeVisible (c);
+        for (auto* c : std::initializer_list<Component*> { type.get(), on.get(), level.get(), pan.get() }) addAndMakeVisible (c);
     }
 
     void resized() override
@@ -39,7 +38,7 @@ public:
         head.removeFromLeft (30);
         on->setBounds (head.removeFromRight (38));
         head.removeFromRight (4);
-        type.setBounds (head);
+        type->setBounds (head);
         r.removeFromTop (18);
         auto kn = r.removeFromLeft (r.getWidth() / 2);
         level->setBounds (kn); pan->setBounds (r);
@@ -65,8 +64,7 @@ private:
     PatchProcessor& proc;
     int index;
     std::function<void (int)> select;
-    ComboBox type;
-    std::unique_ptr<AudioProcessorValueTreeState::ComboBoxAttachment> typeAtt;
+    std::unique_ptr<TypePicker> type;
     std::unique_ptr<VfdChip> on;
     std::unique_ptr<Knob> level, pan;
 };
